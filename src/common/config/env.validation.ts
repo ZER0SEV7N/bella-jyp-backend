@@ -30,8 +30,8 @@ export const EnvSchema = z.object({
   DIRECT_URL: z.string().optional(),
   // Tamaño del pool nativo de conexiones. Bajo carga evita el 500 por agotamiento del pool.
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
-  // Concurrencia del cálculo masivo de planillas (se mantiene por debajo del pool).
-  PLANILLA_CONCURRENCIA: z.coerce.number().int().min(1).max(50).default(4),
+  // Concurrencia del cálculo masivo de planillas (regla: < DB_POOL_MAX / 2).
+  PLANILLA_CONCURRENCIA: z.coerce.number().int().min(1).max(50).default(6),
 
   // Infraestructura Redis (BullMQ, Caché y Notificaciones)
   REDIS_HOST: z.string().default('localhost'),

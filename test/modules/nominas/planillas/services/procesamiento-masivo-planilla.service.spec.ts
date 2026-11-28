@@ -1,5 +1,17 @@
 import { ProcesamientoMasivoPlanillasService } from '@/modules/nomina/planillas/services/procesamiento-masivo-planilla.service';
+import { cargarComunesPlanilla } from '@/modules/nomina/planillas/helpers/comunes-planilla.helper';
 import { ConflictException } from '@nestjs/common';
+
+jest.mock('@/modules/nomina/planillas/helpers/comunes-planilla.helper', () => ({
+  cargarComunesPlanilla: jest.fn(),
+}));
+
+const comunesDelLote = {
+  parametros: [],
+  valores: {},
+  comisiones: [],
+  descansos: [],
+} as never;
 
 /**
  * Pruebas unitarias del orquestador de cálculo masivo (Mejora 1 / RNF-01).
@@ -33,6 +45,7 @@ describe('ProcesamientoMasivoPlanillasService', () => {
     jest.clearAllMocks();
     // Por defecto no hay planilla previa para ningún colaborador.
     prisma.historial_planillas.findMany.mockResolvedValue([]);
+    jest.mocked(cargarComunesPlanilla).mockResolvedValue(comunesDelLote);
   });
 
   it('Debe informar una falla de negocio y continuar con el grupo', async () => {
@@ -51,8 +64,69 @@ describe('ProcesamientoMasivoPlanillasService', () => {
 
     // Assert: el lote termina PARCIAL y se intentó calcular a los dos colaboradores.
     expect(resultado.estado).toBe('PARCIAL');
+    expect(resultado.fallidos).toBe(1);
+    expect(resultado.errores).toEqual([
+      { empleado_id: 'b', detalle: 'Sin incidencia aprobada' },
+    ]);
     expect(generar.execute).toHaveBeenCalledTimes(2);
     expect(job.updateProgress).toHaveBeenCalled();
+  });
+
+  it('Debe aislar el ConflictException de reintentos agotados sin fallar el trabajo', async () => {
+    // Arrange: un colaborador agota los reintentos de `transaccionAuditada` (409) y otro termina bien.
+    prisma.empleados.count.mockResolvedValue(2);
+    prisma.empleados.findMany
+      .mockResolvedValueOnce([{ id: 'a' }, { id: 'b' }])
+      .mockResolvedValue([]);
+    generar.execute.mockImplementation(async (empleadoId: string) => {
+      if (empleadoId === 'a')
+        throw new ConflictException('Conflicto de concurrencia al guardar la operación.');
+      return { id: 'planilla' };
+    });
+    const job = crearJob();
+
+    // Act: procesar el lote completo.
+    const resultado = await caso.procesar(job as never);
+
+    // Assert: el job termina PARCIAL, no se relanza el conflicto y el otro colaborador se guarda.
+    expect(resultado.estado).toBe('PARCIAL');
+    expect(resultado.correctos).toBe(1);
+    expect(resultado.fallidos).toBe(1);
+    expect(resultado.errores[0].empleado_id).toBe('a');
+    expect(job.updateProgress).toHaveBeenCalledWith(
+      expect.objectContaining({ correctos: 1, fallidos: 1 })
+    );
+  });
+
+  it('Debe cargar una sola vez los datos comunes y pasarlos a cada colaborador', async () => {
+    // Arrange: dos colaboradores del mismo período.
+    prisma.empleados.count.mockResolvedValue(2);
+    prisma.empleados.findMany
+      .mockResolvedValueOnce([{ id: 'a' }, { id: 'b' }])
+      .mockResolvedValue([]);
+    generar.execute.mockResolvedValue({ id: 'planilla' });
+    const job = crearJob('2026-10');
+
+    // Act: procesar el lote.
+    await caso.procesar(job as never);
+
+    // Assert: parámetros, comisiones y calendario se leen una vez por lote, no por persona.
+    expect(cargarComunesPlanilla).toHaveBeenCalledTimes(1);
+    expect(cargarComunesPlanilla).toHaveBeenCalledWith(prisma, '2026-10');
+    expect(generar.execute).toHaveBeenCalledWith(
+      'a',
+      '2026-10',
+      actor,
+      'job',
+      comunesDelLote
+    );
+    expect(generar.execute).toHaveBeenCalledWith(
+      'b',
+      '2026-10',
+      actor,
+      'job',
+      comunesDelLote
+    );
   });
 
   it('Debe relanzar los errores técnicos para que BullMQ reintente el trabajo', async () => {

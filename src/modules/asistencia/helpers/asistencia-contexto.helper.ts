@@ -6,6 +6,16 @@ import { ServerTime } from '@/common/utils/server-time';
 import type { ContextoAsistencia, DecisionAsistencia, HorarioDia, JornadaHistorica } from '../domain/asistencia.types';
 import { VERSION_MOTOR_ASISTENCIA } from '../domain/calcular-asistencia';
 
+/** Convierte las filas del calendario al formato de descansos del contexto de asistencia. */
+export function mapearDescansosCalendario(
+  filas: Array<{ fecha: Date; nombre: string }>
+): ContextoAsistencia['descansos'] {
+  return filas.map((fila) => ({
+    fecha: fila.fecha.toISOString().slice(0, 10),
+    nombre: fila.nombre,
+  }));
+}
+
 /**
  * Carga el contexto de asistencia para un empleado en un período específico, incluyendo marcaciones, solicitudes, jornadas, decisiones y descansos.
  * Este contexto es utilizado para calcular la asistencia del empleado y generar un resumen de incidencias.
@@ -13,11 +23,18 @@ import { VERSION_MOTOR_ASISTENCIA } from '../domain/calcular-asistencia';
  * @param empleadoId - Identificador del empleado para el cual se desea cargar el contexto de asistencia.
  * @param periodo - Período en formato 'YYYY-MM' para el cual se desea cargar el contexto de asistencia.
  * @param ahora - Fecha y hora actual que se utilizará para determinar el estado de las solicitudes y decisiones.
+ * @param descansosPrevios - Descansos del período precargados por el lote; si se omiten se consultan en la BD.
  * @returns - Promesa que se resuelve con el contexto de asistencia cargado para el empleado en el período especificado.
  * @throws NotFoundException si el empleado no existe o fue eliminado.
  * @throws BadRequestException si el empleado no tiene registrada la fecha de ingreso.
  */
-export async function cargarContextoAsistencia(tx: Prisma.TransactionClient, empleadoId: string, periodo: string, ahora: Date): Promise<ContextoAsistencia> {
+export async function cargarContextoAsistencia(
+  tx: Prisma.TransactionClient,
+  empleadoId: string,
+  periodo: string,
+  ahora: Date,
+  descansosPrevios?: ContextoAsistencia['descansos']
+): Promise<ContextoAsistencia> {
     //Se valida el período proporcionado y se obtiene el rango de fechas correspondiente al mes.
     const { year, month } = ServerTime.validarPeriodo(periodo);
 
@@ -37,7 +54,8 @@ export async function cargarContextoAsistencia(tx: Prisma.TransactionClient, emp
     if (!empleado.fecha_inicio) 
         throw new BadRequestException('Debe registrar la fecha de ingreso del colaborador antes de calcular su asistencia.');
 
-    //Se ejecutan consultas paralelas para obtener las marcaciones, solicitudes, jornadas, decisiones y descansos del empleado en el período especificado.
+    //Se ejecutan consultas paralelas para obtener marcaciones, solicitudes, jornadas y decisiones.
+    //Los descansos se consultan una sola vez por lote y se reutilizan cuando el llamador los aporta.
     const [marcas, solicitudes, jornadas, decisiones, descansos] = await Promise.all([
         tx.asistencia_marcacion.findMany({ 
             where: { empleado_id: empleadoId, 
@@ -54,7 +72,10 @@ export async function cargarContextoAsistencia(tx: Prisma.TransactionClient, emp
                     orderBy: { id: 'asc' } }),
         tx.asistencia_jornada.findMany({ where: { empleado_id: empleadoId, desde: { lte: ultimo } }, orderBy: { desde: 'asc' } }),
         tx.asistencia_decision.findMany({ where: { empleado_id: empleadoId, fecha: { gte: primero, lte: ultimo } }, orderBy: [{ fecha: 'asc' }, { tipo: 'asc' }] }),
-        tx.asistencia_calendario.findMany({ where: { activo: true, fecha: { gte: primero, lte: ultimo } }, orderBy: { fecha: 'asc' } })
+        descansosPrevios ??
+            tx.asistencia_calendario
+                .findMany({ where: { activo: true, fecha: { gte: primero, lte: ultimo } }, orderBy: { fecha: 'asc' } })
+                .then(mapearDescansosCalendario)
     ]);
 
     //Se define una función auxiliar para convertir fechas a formato ISO y manejar valores nulos.
@@ -78,7 +99,7 @@ export async function cargarContextoAsistencia(tx: Prisma.TransactionClient, emp
             politica_tolerancia: j.politica_tolerancia as JornadaHistorica['politica_tolerancia'], 
             minutos_semana: j.minutos_semana })),
         decisiones: decisiones.map(d => ({ fecha: civil(d.fecha), tipo: d.tipo, datos: d.datos as DecisionAsistencia['datos'], motivo: d.motivo })),
-        descansos: descansos.map(d => ({ fecha: civil(d.fecha), nombre: d.nombre }))
+        descansos
     };
 }
 

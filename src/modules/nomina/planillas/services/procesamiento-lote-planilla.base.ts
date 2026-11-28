@@ -6,6 +6,8 @@ import type { JobPayrollData } from '@/workers/calculo-masivo/payroll.processor'
 import { HttpException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Job } from 'bullmq';
+import type { ComunesPlanilla } from '../helpers/comunes-planilla.helper';
+import { cargarComunesPlanilla } from '../helpers/comunes-planilla.helper';
 import { GenerarPlanillaUseCase } from '../use-case/planillas/generarPlanilla.useCase';
 
 /** Detalle acotado de un error de negocio ocurrido al calcular un colaborador. */
@@ -40,10 +42,10 @@ const MAX_ERRORES_INFORME = 100;
 const ESTADOS_INMUTABLES = new Set(['CONGELADO', 'DECLARADO']);
 
 /**
- * Concurrencia por defecto del cálculo masivo. Coincide con los hilos de Piscina y se mantiene
- * por debajo del `DB_POOL_MAX` para dejar margen a las peticiones HTTP (Mejora 1 / RNF-01).
+ * Concurrencia por defecto del cálculo masivo. Se mantiene por debajo de `DB_POOL_MAX / 2`
+ * (20/2) para dejar margen a las peticiones HTTP y al trigger de auditoría (RNF-01/RNF-02).
  */
-export const CONCURRENCIA_DEFECTO = 4;
+export const CONCURRENCIA_DEFECTO = 6;
 
 /**
  * Clase base protegida con las operaciones unitarias y de lote del procesamiento masivo de planillas.
@@ -93,11 +95,13 @@ export abstract class ProcesamientoLotePlanillaBase {
       select: { empleado_id: true, estado: true, snapshot_calculo: true },
     });
     const mapa = new Map(previas.map((p) => [p.empleado_id, p]));
+    // Parámetros, comisiones y calendario se leen una vez por lote, no una vez por colaborador.
+    const comunes = await cargarComunesPlanilla(this.prisma, periodo);
 
     const resultados = await mapConLimite(
       empleados,
       this.concurrencia,
-      (empleado) => this.procesarEmpleado(job, empleado.id, mapa)
+      (empleado) => this.procesarEmpleado(job, empleado.id, mapa, comunes)
     );
 
     acumularResultadosLote(resumen, resultados);
@@ -114,12 +118,14 @@ export abstract class ProcesamientoLotePlanillaBase {
   /**
    * Genera la planilla de un colaborador individual, separando errores de negocio (4xx) de fallos técnicos (5xx).
    * @param mapa - Historial precargado del lote, indexado por `empleado_id`.
+   * @param comunes - Datos del período cargados una sola vez por lote.
    * @throws Error si ocurre un fallo técnico para que BullMQ reintente el trabajo.
    */
   protected async procesarEmpleado(
     job: Job<JobPayrollData>,
     empleadoId: string,
-    mapa: Map<string, PlanillaPrevia>
+    mapa: Map<string, PlanillaPrevia>,
+    comunes?: ComunesPlanilla
   ): Promise<ResultadoEmpleado> {
     const { dto, actor } = job.data;
 
@@ -138,13 +144,15 @@ export abstract class ProcesamientoLotePlanillaBase {
           empleadoId,
           dto.periodo,
           actor,
-          job.id
+          job.id,
+          comunes
         );
       }
 
       return { tipo: 'PROCESADA' };
     } catch (error) {
-      // Los errores técnicos se relanzan para reintento en BullMQ; los de negocio se registran por empleado.
+      // Los errores técnicos se relanzan para reintento en BullMQ; los de negocio (incluido el
+      // ConflictException que devuelve `transaccionAuditada` al agotar reintentos) se registran por empleado.
       if (!(error instanceof HttpException) || error.getStatus() >= 500) {
         throw error;
       }
