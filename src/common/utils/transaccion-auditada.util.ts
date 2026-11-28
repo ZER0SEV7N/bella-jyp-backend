@@ -1,6 +1,5 @@
 //src/common/utils/transaccion-auditada.util.ts
 import { PrismaService } from '@/common/prisma/prisma.service';
-import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
 

@@ -1,6 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
 //src/modules/RRHH/organizacion/use-cases/derechohabiente/listarDerechohabientes.useCase.ts
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 
 /**
@@ -21,7 +20,7 @@ export class ListarDerechohabientesUseCase {
    */
   async listarPorEmpleado(empleadoId: string, incluirInactivos = false) {
     try {
-      return await this.prisma.derechohabientes.findMany({
+      const derechohabientes = await this.prisma.derechohabientes.findMany({
         where: {
           empleado_id: empleadoId,
           //Por defecto solo activos; con `incluir_inactivos` se conservan también los dados de baja.
@@ -36,9 +35,17 @@ export class ListarDerechohabientesUseCase {
           vinculo: true,
           fecha_nacimiento: true,
           tipo_documento: { select: { id: true, tipo_documento: true } },
+          // DH-F3: se consulta solo para derivar `activo`; no se expone en la respuesta.
+          deleted_at: true,
         },
         orderBy: { created_at: 'desc' },
       });
+
+      // DH-F3: con `incluir_inactivos` el cliente distingue las bajas lógicas sin recibir `deleted_at`.
+      return derechohabientes.map(({ deleted_at, ...derechohabiente }) => ({
+        ...derechohabiente,
+        activo: deleted_at === null,
+      }));
     } catch (error) {
       throw new InternalServerErrorException({
         title: 'Error al Listar Derechohabientes',

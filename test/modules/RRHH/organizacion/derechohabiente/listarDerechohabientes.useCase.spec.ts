@@ -32,6 +32,7 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
         {
           id: 'dh-1',
           empleado_id: empleadoId,
+          deleted_at: null,
           nombres: 'Mateo',
           apellidos: 'Ramírez Vargas',
           vinculo: 'HIJO_MENOR',
@@ -59,6 +60,8 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
       // Assert
       expect(result).toHaveLength(1);
       expect(result[0].nombres).toBe('Mateo');
+      expect(result[0].activo).toBe(true);
+      expect(result[0]).not.toHaveProperty('deleted_at');
       expect(mockPrisma.derechohabientes.findMany).toHaveBeenCalledWith({
         where: { empleado_id: empleadoId, deleted_at: null },
         select: {
@@ -70,6 +73,7 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
           vinculo: true,
           fecha_nacimiento: true,
           tipo_documento: { select: { id: true, tipo_documento: true } },
+          deleted_at: true,
         },
         orderBy: { created_at: 'desc' },
       });
@@ -86,6 +90,45 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
       expect(mockPrisma.derechohabientes.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { empleado_id: empleadoId } })
       );
+    });
+
+    it('Debe devolver activo=false para un derechohabiente dado de baja', async () => {
+      // Arrange
+      const fechaBaja = new Date('2026-11-20T12:00:00.000Z');
+      mockPrisma.derechohabientes.findMany.mockResolvedValue([
+        {
+          id: 'dh-baja',
+          empleado_id: empleadoId,
+          deleted_at: fechaBaja,
+          nombres: 'Lucía',
+          apellidos: 'Ramírez Vargas',
+          nro_documento: '87654321',
+          vinculo: 'CONYUGE',
+          fecha_nacimiento: new Date('1990-05-10T00:00:00.000Z'),
+          tipo_documento: { id: 'tdoc-1', tipo_documento: 'DNI' },
+        },
+        {
+          id: 'dh-activo',
+          empleado_id: empleadoId,
+          deleted_at: null,
+          nombres: 'Mateo',
+          apellidos: 'Ramírez Vargas',
+          nro_documento: '12345678',
+          vinculo: 'HIJO_MENOR',
+          fecha_nacimiento: new Date('2015-03-08T00:00:00.000Z'),
+          tipo_documento: { id: 'tdoc-1', tipo_documento: 'DNI' },
+        },
+      ]);
+
+      // Act
+      const result = await useCase.listarPorEmpleado(empleadoId, true);
+
+      // Assert
+      expect(result.map(({ nombres, activo }) => ({ nombres, activo }))).toEqual([
+        { nombres: 'Lucía', activo: false },
+        { nombres: 'Mateo', activo: true },
+      ]);
+      expect(result.every((derechohabiente) => !('deleted_at' in derechohabiente))).toBe(true);
     });
   });
 

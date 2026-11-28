@@ -132,6 +132,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
           id_regimen: mockRegimenId,
           id_tipo_afp: mockAfpId,
           sueldo_basico: 2500.0,
+          cuspp: expect.stringMatching(/^enc:v1:/) as unknown,
           id_banco_sueldo: mockBancoSueldoId,
           tipo_cuenta_sueldo: 'SUELDO',
           id_banco_cts: mockBancoCtsId,
@@ -150,6 +151,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
         [
           {
             data: {
+              cuspp: string;
               nro_cuenta_sueldo: string;
               cci_sueldo: string;
               nro_cuenta_cts: string;
@@ -159,6 +161,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
         ],
       ];
       const callData = createCalls[0][0].data;
+      expect(CryptoUtil.decrypt(callData.cuspp)).toBe('123456ABCDEF');
       expect(CryptoUtil.decrypt(callData.nro_cuenta_sueldo)).toBe(
         '191-12345678-0-12'
       );
