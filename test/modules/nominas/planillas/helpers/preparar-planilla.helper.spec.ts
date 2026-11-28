@@ -1,0 +1,160 @@
+import { prepararPlanilla } from '@/modules/nomina/planillas/helpers/preparar-planilla.helper';
+import { cargarFuentesPlanilla } from '@/modules/nomina/planillas/helpers/fuentes-planilla.helper';
+import { cargarParametrosPlanilla } from '@/modules/nomina/planillas/helpers/parametros-planilla.helper';
+import { cargarPensionPlanilla } from '@/modules/nomina/planillas/helpers/pension-planilla.helper';
+import { cargarHistorialPlanilla } from '@/modules/nomina/planillas/helpers/historial-planilla.helper';
+import { cargarNovedadesPlanilla } from '@/modules/nomina/planillas/helpers/novedades-planilla.helper';
+
+jest.mock('@/modules/nomina/planillas/helpers/fuentes-planilla.helper', () => ({
+  cargarFuentesPlanilla: jest.fn(),
+}));
+jest.mock('@/modules/nomina/planillas/helpers/parametros-planilla.helper', () => ({
+  cargarParametrosPlanilla: jest.fn(),
+}));
+jest.mock('@/modules/nomina/planillas/helpers/pension-planilla.helper', () => ({
+  cargarPensionPlanilla: jest.fn(),
+}));
+jest.mock('@/modules/nomina/planillas/helpers/historial-planilla.helper', () => ({
+  cargarHistorialPlanilla: jest.fn(),
+  sumarHistorial: jest.fn(() => '0'),
+}));
+jest.mock('@/modules/nomina/planillas/helpers/novedades-planilla.helper', () => ({
+  cargarNovedadesPlanilla: jest.fn(),
+}));
+jest.mock('@/modules/nomina/planillas/helpers/gratificacion-planilla.helper', () => ({
+  obtenerMesesGratificacion: jest.fn(() => []),
+}));
+
+describe('prepararPlanilla - reutilización de comunes', () => {
+  const tx = {} as never;
+  const decimal = (valor: string) => ({ toString: () => valor });
+  const incidencia = {
+    dias_vinculo: 30,
+    dias_trabajados: 30,
+    faltas: 0,
+    dias_sin_goce: 0,
+    minutos_tardanza: 0,
+    minutos_salida_anticipada: 0,
+    minutos_sin_goce: 0,
+    minutos_extras_25: 0,
+    minutos_extras_35: 0,
+    version: 1,
+    fuente_hash: 'hash-asistencia',
+  };
+  const empleado = {
+    nombre: 'Ana',
+    apellido: 'Pérez',
+    nro_documento: '12345678',
+    asig_familiar: false,
+    cargo: { nombre: 'Operaria' },
+    area: { nombre: 'Producción' },
+  };
+  const financiero = {
+    sueldo_basico: decimal('1000'),
+    tipo_comision: 'FLUJO',
+    regimen_salud: 'EPS',
+    eps_costo_adicional: null,
+  };
+  const contexto = {
+    periodo: '2026-09',
+    jornadas: [
+      {
+        desde: '2026-01-01',
+        horario: [
+          {
+            dia: 'LUN',
+            laborable: true,
+            entrada: '08:00',
+            salida: '17:00',
+            inicio_descanso: '12:00',
+            fin_descanso: '13:00',
+          },
+        ],
+      },
+    ],
+  };
+  const comunes = {
+    parametros: [{ id: 'p1', valor: decimal('1000') }],
+    valores: { RMV: '1000' },
+    comisiones: [{ id: 'c1' }],
+    descansos: [{ fecha: '2026-09-01', nombre: 'Feriado' }],
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(cargarFuentesPlanilla).mockResolvedValue({
+      incidencia,
+      empleado,
+      financiero,
+      contexto,
+    } as never);
+    jest.mocked(cargarParametrosPlanilla).mockResolvedValue({
+      parametros: [],
+      valores: {},
+    } as never);
+    jest.mocked(cargarPensionPlanilla).mockResolvedValue({
+      pension: 'AFP',
+      esOnp: false,
+      comisiones: [],
+    } as never);
+    jest.mocked(cargarHistorialPlanilla).mockResolvedValue({
+      cerradas: [],
+      ingresos: decimal('0'),
+      retenciones: decimal('0'),
+    } as never);
+    jest.mocked(cargarNovedadesPlanilla).mockResolvedValue({
+      pagos: [],
+      aprobadas: [],
+      adelantos: decimal('0'),
+      bono: decimal('0'),
+      autorizado: decimal('0'),
+      dso: null,
+    } as never);
+  });
+
+  it('Debe reutilizar parámetros, comisiones y descansos precargados', async () => {
+    // Arrange: el lote ya cargó los datos comunes del período.
+    // Act: preparar la planilla con el caché compartido.
+    await prepararPlanilla(tx, 'empleado', '2026-09', comunes as never);
+
+    // Assert: no se consultan las fuentes comunes por colaborador.
+    expect(cargarFuentesPlanilla).toHaveBeenCalledWith(
+      tx,
+      'empleado',
+      '2026-09',
+      comunes.descansos
+    );
+    expect(cargarParametrosPlanilla).not.toHaveBeenCalled();
+    expect(cargarPensionPlanilla).toHaveBeenCalledWith(
+      tx,
+      financiero,
+      expect.any(Date),
+      comunes.comisiones
+    );
+  });
+
+  it('Debe conservar la carga individual cuando no hay comunes', async () => {
+    // Arrange: uso individual del caso de uso, sin caché de lote.
+    // Act: preparar la planilla sin el cuarto argumento.
+    await prepararPlanilla(tx, 'empleado', '2026-09');
+
+    // Assert: se mantiene el comportamiento previo de carga completa.
+    expect(cargarFuentesPlanilla).toHaveBeenCalledWith(
+      tx,
+      'empleado',
+      '2026-09',
+      undefined
+    );
+    expect(cargarParametrosPlanilla).toHaveBeenCalledWith(
+      tx,
+      expect.any(Date),
+      '2026-09'
+    );
+    expect(cargarPensionPlanilla).toHaveBeenCalledWith(
+      tx,
+      financiero,
+      expect.any(Date),
+      undefined
+    );
+  });
+});

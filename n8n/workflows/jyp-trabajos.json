@@ -32,7 +32,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://backend:3000/api/v1/integraciones/n8n/validar",
+        "url": "={{$env.JYP_BACKEND_URL}}/api/v1/integraciones/n8n/validar",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

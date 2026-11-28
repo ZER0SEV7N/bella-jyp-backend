@@ -2,6 +2,7 @@
 import { ServerTime } from '@/common/utils/server-time';
 import { cargarContextoAsistencia, huellaAsistencia } from '@/modules/asistencia/helpers/asistencia-contexto.helper';
 import { bloquearEmpleado } from '@/common/utils/transaccion-auditada.util';
+import type { ContextoAsistencia } from '@/modules/asistencia/domain/asistencia.types';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -12,9 +13,15 @@ import { Prisma } from '@prisma/client';
  * @param tx - Cliente de transacción de Prisma para realizar consultas a la base de datos de manera atómica.
  * @param empleadoId - Identificador único del empleado para el cual se cargan las fuentes de planilla.
  * @param periodo - Período de cálculo de la planilla en formato 'YYYY-MM', utilizado para validar y cargar la asistencia y los datos financieros.
+ * @param descansos - Descansos del período precargados por el lote; si se omiten se consultan en la BD.
  * @returns - Un objeto que contiene la incidencia de asistencia, los datos del empleado, los datos financieros y el contexto de asistencia cargado.
  */
-export async function cargarFuentesPlanilla(tx: Prisma.TransactionClient, empleadoId: string, periodo: string) {
+export async function cargarFuentesPlanilla(
+    tx: Prisma.TransactionClient,
+    empleadoId: string,
+    periodo: string,
+    descansos?: ContextoAsistencia['descansos']
+) {
     //Valida que el período tenga el formato correcto y que no sea un período futuro.
     ServerTime.validarPeriodo(periodo);
 
@@ -43,7 +50,7 @@ export async function cargarFuentesPlanilla(tx: Prisma.TransactionClient, emplea
         throw new ConflictException('Se requiere una asistencia aprobada, vigente, completa y sin pendientes.');
 
     //Carga el contexto de asistencia del empleado para el período especificado y valida que la huella de asistencia coincida con la fuente registrada.
-    const contexto = await cargarContextoAsistencia(tx, empleadoId, periodo, new Date());
+    const contexto = await cargarContextoAsistencia(tx, empleadoId, periodo, new Date(), descansos);
     if (huellaAsistencia(contexto) !== incidencia.fuente_hash)
         throw new ConflictException('La asistencia aprobada no corresponde a sus fuentes actuales.');
 

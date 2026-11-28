@@ -98,15 +98,22 @@ pnpm prisma generate
 
 Cuando se desarrolla localmente ejecutando NestJS desde la terminal con recarga en caliente (`pnpm start:dev`), **solo se deben levantar los contenedores de infraestructura** (evitando iniciar el contenedor `backend` para no ocupar el puerto `3000`).
 
-### 4.1 Verificar `JYP_BACKEND_URL` en `docker-compose.yml` (Modo Desarrollo Local)
-Para que el contenedor `n8n` pueda comunicarse con el backend que corre en su máquina host (`localhost:3000`), asegúrese de que en `docker-compose.yml` dentro del servicio `n8n` la variable `JYP_BACKEND_URL` apunte a `host.docker.internal`:
+### 4.1 Definir `JYP_BACKEND_URL` (Modo Desarrollo Local)
+El workflow de n8n llama al backend usando la expresión `{{$env.JYP_BACKEND_URL}}`; el valor se toma de la variable de entorno del contenedor `n8n`, que `docker-compose.yml` lee desde `.env`. **No edite el `docker-compose.yml` ni el JSON del workflow:** cambie `.env` y recree el contenedor.
 
-```yaml
-  n8n:
-    # ...
-    environment:
-      JYP_BACKEND_URL: http://host.docker.internal:3000
-```
+- Backend en el host (`pnpm start:dev`, escucha en `localhost:3000`):
+
+  ```dotenv
+  JYP_BACKEND_URL=http://host.docker.internal:3000
+  ```
+
+- Backend dentro de Docker Compose (servicio `backend`):
+
+  ```dotenv
+  JYP_BACKEND_URL=http://backend:3000
+  ```
+
+Tras cambiar `.env`, ejecute `docker compose up -d --force-recreate n8n` para que el nodo lea el nuevo valor. En Podman rootless, `host.docker.internal` requiere `extra_hosts: host.docker.internal:host-gateway` en `docker-compose.override.yml` (o el `backend:host-gateway` que ya se usa en ese equipo).
 
 ### 4.2 Iniciar los contenedores de infraestructura
 Ejecute el siguiente comando desde la raíz del proyecto:
@@ -189,10 +196,15 @@ docker exec -i planillas_db psql -v ON_ERROR_STOP=1 -U postgres -d planillas_db 
 
 Si va a probar la exportación de archivos bancarios (BCP / Interbank), PLAME (`.rem` / `.jor`) o el despacho de boletas de pago por correo:
 
-1. Ingrese a `http://localhost:5678` en su navegador y complete el registro inicial de propietario de n8n.
-2. Importe el archivo de flujo ubicado en `n8n/workflows/` desde el menú **Workflows -> Import from File**.
-3. Active el flujo cambiando el interruptor superior derecho de **Inactive** a **Active** (modo publicado) para que el webhook `/webhook/jyp/trabajos` escuche de forma permanente sin necesidad de presionar *Execute workflow* manualmente.
-4. Abra `http://localhost:8025` (Mailpit) para visualizar en tiempo real las boletas PDF cifradas y reportes enviados por correo.
+1. Confirme `JYP_BACKEND_URL` en `.env` según el modo descrito en **§ 4.1** y recree n8n:
+   `docker compose up -d --force-recreate n8n`. El nodo "Verificar HMAC en backend" del workflow usa
+   `={{$env.JYP_BACKEND_URL}}/api/v1/integraciones/n8n/validar`; no modifique ese JSON.
+2. Ingrese a `http://localhost:5678` en su navegador y complete el registro inicial de propietario de n8n.
+3. Importe **`n8n/workflows/jyp-trabajos.json`** desde **Workflows -> Import from File** (o desde
+   *Workflows -> Add workflow -> Import from File*). El nombre importado es *JYP - Archivos y correos locales*.
+4. Active el flujo cambiando el interruptor superior derecho de **Inactive** a **Active** (modo publicado) para que el webhook `POST /webhook/jyp/trabajos` escuche de forma permanente sin necesidad de presionar *Execute workflow* manualmente. Sin este paso ninguna exportación avanza de `PENDIENTE`.
+5. Compruebe que el nodo HMAC responde 200 ejecutando una exportación desde el backend; si devuelve error de conexión, revise `JYP_BACKEND_URL` y vuelva al paso 1.
+6. Abra `http://localhost:8025` (Mailpit) para visualizar en tiempo real las boletas PDF cifradas y reportes enviados por correo.
 
 ## 8. Ejecución del Servidor Backend en Modo Desarrollo
 

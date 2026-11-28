@@ -59,7 +59,8 @@ export class AgregarDatoFinancieroUseCase {
     await this.validarPrevisionYBancos(dto, empleado.afp_fecha_filiacion);
 
     try {
-      // 4. Encriptación simétrica AES-256-GCM para cuentas y CCIs
+      // 4. Encriptación simétrica AES-256-GCM para cuentas, CCIs y CUSPP (FIN-F1)
+      const cusppEncrypted = CryptoUtil.encryptOptional(sanitizarTexto(dto.cuspp));
       const nroCuentaSueldoEncrypted = CryptoUtil.encryptOptional(
         dto.nro_cuenta_sueldo
       );
@@ -80,7 +81,7 @@ export class AgregarDatoFinancieroUseCase {
           id_regimen: dto.id_regimen,
           id_tipo_afp: dto.id_tipo_afp ?? null,
           sueldo_basico: dto.sueldo_basico,
-          cuspp: sanitizarTexto(dto.cuspp),
+          cuspp: cusppEncrypted,
           tipo_comision: sanitizarTexto(dto.tipo_comision),
 
           // Sueldo

@@ -45,7 +45,7 @@ export class ObtenerDatoFinancieroUseCase {
       regimen_nombre: datoFinanciero.regimen_pension?.nombre ?? null,
       id_tipo_afp: datoFinanciero.id_tipo_afp,
       afp_nombre: datoFinanciero.tipo_afp?.nombre ?? null,
-      cuspp: datoFinanciero.cuspp ? CryptoUtil.mask(datoFinanciero.cuspp, 3) : null,
+      cuspp: this.desencriptarYEnmascarar(datoFinanciero.cuspp, 3),
       tipo_comision: datoFinanciero.tipo_comision,
       sueldo_basico: Number(datoFinanciero.sueldo_basico),
 

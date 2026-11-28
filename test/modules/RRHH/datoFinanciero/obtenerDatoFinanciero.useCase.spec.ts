@@ -43,7 +43,7 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
         id_regimen: 'regimen-uuid-1',
         id_tipo_afp: 'afp-uuid-1',
         sueldo_basico: '2800.5000',
-        cuspp: '123456ABCDEF', //CUSPP en texto plano (enmascarado a 3 dígitos)
+        cuspp: CryptoUtil.encrypt('123456ABCDEF'), //CUSPP cifrado en BD (FIN-F1)
         tipo_comision: 'MIXTA',
 
         // Sueldo
@@ -100,6 +100,42 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
       expect(result.afp_nombre).toBe('AFP INTEGRA');
       expect(result.banco_sueldo_nombre).toBe('Banco de Crédito del Perú (BCP)');
       expect(result.banco_cts_nombre).toBe('BBVA Perú');
+    });
+
+    it('Debe enmascarar un CUSPP antiguo guardado en texto plano', async () => {
+      // Arrange
+      mockPrismaService.dato_financiero.findUnique.mockResolvedValue({
+        id: 'df-uuid-102',
+        empleado_id: mockEmpleadoId,
+        cuspp: '123456ABCDEF',
+        sueldo_basico: '1000.0000',
+        eps_costo_adicional: '0.0000',
+        deleted_at: null,
+      });
+
+      // Act
+      const result = await useCase.execute(mockEmpleadoId);
+
+      // Assert
+      expect(result.cuspp).toBe('*********DEF');
+    });
+
+    it('Debe devolver null cuando el CUSPP no está registrado', async () => {
+      // Arrange
+      mockPrismaService.dato_financiero.findUnique.mockResolvedValue({
+        id: 'df-uuid-103',
+        empleado_id: mockEmpleadoId,
+        cuspp: null,
+        sueldo_basico: '1000.0000',
+        eps_costo_adicional: '0.0000',
+        deleted_at: null,
+      });
+
+      // Act
+      const result = await useCase.execute(mockEmpleadoId);
+
+      // Assert
+      expect(result.cuspp).toBeNull();
     });
   });
 

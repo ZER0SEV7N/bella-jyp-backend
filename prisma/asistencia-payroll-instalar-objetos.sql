@@ -197,7 +197,7 @@ BEGIN
                 OR (to_jsonb(NEW) - ARRAY['estado','comentarios','declarado_por','declarado_en','version','updated_at'])
                    <> (to_jsonb(OLD) - ARRAY['estado','comentarios','declarado_por','declarado_en','version','updated_at'])
             THEN
-                RAISE EXCEPTION 'PLANILLA_BLOQUEADA: solo se admite declarar la planilla congelada.', OLD.periodo USING ERRCODE = '23514';
+                RAISE EXCEPTION 'PLANILLA_BLOQUEADA: solo se admite declarar la planilla congelada.' USING ERRCODE = '23514';
             END IF;
         END IF;
     END IF;

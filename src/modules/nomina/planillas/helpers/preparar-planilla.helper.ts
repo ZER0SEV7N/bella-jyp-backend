@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { VERSION_MOTOR_PLANILLA } from '../domain/calcular-planilla';
 import type { EntradaPlanilla } from '../domain/planilla.types';
+import type { ComunesPlanilla } from './comunes-planilla.helper';
 import { cargarFuentesPlanilla } from './fuentes-planilla.helper';
 import { obtenerMesesGratificacion } from './gratificacion-planilla.helper';
 import { cargarHistorialPlanilla, sumarHistorial } from './historial-planilla.helper';
@@ -29,21 +30,38 @@ const huella = (datos: unknown) => createHash('sha256').update(JSON.stringify(da
  * @param tx - Cliente de transacción de Prisma.
  * @param empleadoId - ID del empleado.
  * @param periodo - Periodo en formato 'YYYY-MM'.
+ * @param comunes - Datos del período precargados por el lote; el uso individual los carga por su cuenta.
  * @returns Un objeto con la entrada de la planilla, cabecera, empresa, versión de incidencia y huella.
  */
-export async function prepararPlanilla(tx: Prisma.TransactionClient, empleadoId: string, periodo: string) {
+export async function prepararPlanilla(
+    tx: Prisma.TransactionClient,
+    empleadoId: string,
+    periodo: string,
+    comunes?: ComunesPlanilla
+) {
     //Validar el periodo y obtener el año y mes correspondientes
     const { year, month } = ServerTime.validarPeriodo(periodo);
 
     //Cargar todas las fuentes de datos necesarias para la preparación de la planilla
-    const { incidencia, empleado, financiero, contexto } = await cargarFuentesPlanilla(tx, empleadoId, periodo);
+    const { incidencia, empleado, financiero, contexto } = await cargarFuentesPlanilla(
+        tx,
+        empleadoId,
+        periodo,
+        comunes?.descansos
+    );
 
     //Obtener la fecha de referencia para la carga de parámetros y pensión
     const referencia = new Date(Date.UTC(year, month, 0));
 
-    //Cargar los parámetros de la planilla, pensión y comisiones, historial de ingresos y retenciones, y novedades
-    const { parametros, valores } = await cargarParametrosPlanilla(tx, referencia, periodo);
-    const { pension, esOnp, comisiones } = await cargarPensionPlanilla(tx, financiero, referencia);
+    //Cargar los parámetros de la planilla, pensión y comisiones, historial de ingresos y retenciones, y novedades.
+    //Los datos comunes del período se reutilizan cuando el lote ya los cargó una sola vez.
+    const { parametros, valores } = comunes ?? await cargarParametrosPlanilla(tx, referencia, periodo);
+    const { pension, esOnp, comisiones } = await cargarPensionPlanilla(
+        tx,
+        financiero,
+        referencia,
+        comunes?.comisiones
+    );
     const { cerradas, ingresos, retenciones } = await cargarHistorialPlanilla(tx, empleadoId, periodo, empleado.fecha_inicio);
     const { pagos, aprobadas, adelantos, bono, autorizado, dso } = await cargarNovedadesPlanilla(tx, empleadoId, periodo);
 
