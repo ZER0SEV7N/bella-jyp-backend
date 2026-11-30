@@ -5,6 +5,7 @@ import { IdentityGenerator } from '@/common/utils/uuid.util';
 import type { RenovarContratoDto } from '@jyp/shared-contracts';
 import { sanitizarFecha } from '@/common/utils/transformacion.util';
 import { estado_contrato_enum } from '@prisma/client';
+import { validarFechasSegunModalidad, validarModalidadContrato } from '../helpers/modalidad-contrato.helper';
 
 /**
  * Caso de uso para renovar un contrato en el módulo de RRHH
@@ -47,6 +48,11 @@ export class RenovarContratoUseCase {
     if (nuevaFechaFin && nuevaFechaInicio > nuevaFechaFin)
       throw new BadRequestException('La fecha de inicio de la prórroga no puede superar a su fecha de fin.');
 
+    // CON-M1: se conserva la modalidad anterior salvo que el cliente envíe una del catálogo
+    const tipoModalidad = dto.tipo_modalidad || contratoViejo.tipo_modalidad;
+    validarModalidadContrato(tipoModalidad);
+    validarFechasSegunModalidad(tipoModalidad, nuevaFechaFin);
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         //Cerrar el contrato anterior como RENOVADO
@@ -61,7 +67,7 @@ export class RenovarContratoUseCase {
             id: IdentityGenerator.generateId(),
             empleado_id: contratoViejo.empleado_id,
             estado: estado_contrato_enum.VIGENTE,
-            tipo_modalidad: dto.tipo_modalidad || contratoViejo.tipo_modalidad,
+            tipo_modalidad: tipoModalidad,
             fecha_inicio: nuevaFechaInicio,
             fecha_fin: nuevaFechaFin ?? null,
             observacion: dto.observacion?.trim() ?? `Prórroga del contrato anterior (${contratoViejo.id})`,

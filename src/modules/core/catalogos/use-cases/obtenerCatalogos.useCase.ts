@@ -1,24 +1,13 @@
 //src/modules/core/catalogos/use-cases/obtenerCatalogos.useCase.ts
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { MODALIDADES_CONTRATO } from '@/common/constants/modalidades-contrato.constant';
 
 /**
- * Modalidades legales de contrato a plazo fijo (D.S. 003-97-TR).
- * `contrato.tipo_modalidad` es una cadena libre en BD, por eso los valores válidos se centralizan
- * aquí para que el frontend deje de hardcodearlos y consuma este catálogo.
+ * Se reexporta el catálogo para conservar los consumidores existentes del módulo de catálogos.
+ * La definición vive en `common/constants` para que contratos también la use al validar (CON-M1).
  */
-export const MODALIDADES_CONTRATO = [
-  { codigo: 'INDEFINIDO', descripcion: 'Indefinido' },
-  { codigo: 'PLAZO_FIJO', descripcion: 'Plazo fijo' },
-  { codigo: 'NECESIDAD_DEL_MERCADO', descripcion: 'Necesidad del mercado' },
-  { codigo: 'INICIO_DE_ACTIVIDAD', descripcion: 'Inicio de actividad' },
-  {
-    codigo: 'OBRA_DETERMINADA',
-    descripcion: 'Obra determinada o servicio específico',
-  },
-  { codigo: 'OCASIONAL', descripcion: 'Ocasional' },
-  { codigo: 'SUPLENCIA', descripcion: 'Suplencia' },
-] as const;
+export { MODALIDADES_CONTRATO };
 
 /**
  * Caso de uso para exponer los catálogos base que el frontend hoy hardcodea (COM-M1).

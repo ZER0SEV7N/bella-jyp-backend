@@ -39,12 +39,22 @@ const estadoContratoEnum = [
   'FINALIZADO',
 ];
 
+const modalidadContratoEnum = [
+  'INDEFINIDO',
+  'PLAZO_FIJO',
+  'NECESIDAD_DEL_MERCADO',
+  'INICIO_DE_ACTIVIDAD',
+  'OBRA_DETERMINADA',
+  'OCASIONAL',
+  'SUPLENCIA',
+];
+
 const propiedadesContratoBase: Record<string, SchemaObject> = {
   id: { type: 'string', format: 'uuid' },
   empleado_id: { type: 'string', format: 'uuid' },
   estado: { type: 'string', enum: estadoContratoEnum },
   contrato_origen_id: { type: 'string', format: 'uuid', nullable: true },
-  tipo_modalidad: { type: 'string', nullable: true },
+  tipo_modalidad: { type: 'string', enum: modalidadContratoEnum, nullable: true },
   fecha_inicio: { type: 'string', format: 'date-time' },
   fecha_fin: { type: 'string', format: 'date-time', nullable: true },
   renovado: { type: 'boolean' },
@@ -64,7 +74,7 @@ const respuestaContratoResumen: SchemaObject = {
     area: { type: 'string' },
     cargo: { type: 'string' },
     estado: { type: 'string', enum: estadoContratoEnum },
-    tipo_modalidad: { type: 'string' },
+    tipo_modalidad: { type: 'string', enum: modalidadContratoEnum },
     fecha_inicio: { type: 'string', format: 'date-time' },
     fecha_fin: { type: 'string', format: 'date-time', nullable: true },
     dias_restantes: { type: 'integer', nullable: true },
@@ -99,7 +109,7 @@ export function ApiSwaggerCrearContrato() {
     ApiOperacionDocumentada({
       summary: 'Crear contrato',
       description:
-        'Registra un contrato sin PDF adjunto (`url: null`) para un empleado activo (404 si no existe o está inactivo). Valida que `fecha_inicio` no sea posterior a `fecha_fin` (400).',
+        'Registra un contrato sin PDF adjunto (`url: null`) para un empleado activo (404 si no existe o está inactivo). `tipo_modalidad` es obligatorio y debe pertenecer al catálogo oficial. Valida que `fecha_inicio` no sea posterior a `fecha_fin` (400).',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: {

@@ -93,7 +93,7 @@ export class ContratoController {
    * @param payload {
    *      * Empleado_id: string (UUID del empleado al que se le asignará el contrato)
    *      * id_estado: string (UUID del estado del contrato)
-   *      * tipo_modalidad: string (opcional, modalidad del contrato)
+   *      * tipo_modalidad: string (obligatorio, código del catálogo oficial)
    *      * fecha_inicio: string (fecha de inicio del contrato en formato ISO 8601: YYYY-MM-DD-THH:mm:ss.sssZ)
    *      * fecha_fin: string (opcional, fecha de fin del contrato en formato ISO 8601: YYYY-MM-DD-THH:mm:ss.sssZ)
    *      * renovado: boolean (opcional, indica si el contrato ha sido renovado, por defecto es false)
@@ -120,7 +120,7 @@ export class ContratoController {
    * @param id : string (UUID del contrato a actualizar)
    * @param payload {
    *      * id_estado: string (UUID del estado del contrato)
-   *      * tipo_modalidad: string (opcional, modalidad del contrato)
+   *      * tipo_modalidad: string (opcional; si se envía, debe ser un código del catálogo oficial)
    *      * fecha_inicio: string (fecha de inicio del contrato en formato ISO 8601: YYYY-MM-DD-THH:mm:ss.sssZ)
    *      * fecha_fin: string (opcional, fecha de fin del contrato en formato ISO 8601: YYYY-MM-DD-THH:mm:ss.sssZ)
    *      * renovado: boolean (opcional, indica si el contrato ha sido renovado, por defecto es false)

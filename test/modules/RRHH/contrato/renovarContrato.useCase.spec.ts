@@ -29,7 +29,7 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
         estado: "VIGENTE",
         fecha_inicio: '2026-07-01',
         fecha_fin: '2026-12-31',
-        tipo_modalidad: 'NECESIDAD_MERCADO',
+        tipo_modalidad: 'NECESIDAD_DEL_MERCADO',
         observacion: 'Renovación por desempeño'
     };
 
@@ -115,6 +115,7 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
             //Arrange: Simulación de un contrato existente con un empleado activo
             mockPrismaService.contratos.findUnique.mockResolvedValue({
                 id: mockContratoId,
+                tipo_modalidad: 'PLAZO_FIJO',
                 deleted_at: null,
                 empleados: { activo: true }
             });
@@ -122,6 +123,21 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
             mockPrismaService.$transaction.mockRejectedValue(new Error('Transaction Aborted'));
             //Act & Assert: Verificación de que se lanza la excepción InternalServerErrorException al ocurrir un fallo en la transacción
             await expect(useCase.execute(mockContratoId, dtoRenovar)).rejects.toThrow(new InternalServerErrorException('Error al procesar la renovación del contrato.', 'Transaction Aborted'));
+        });
+
+        it('CON-M1: Debe rechazar la renovación con una modalidad fuera del catálogo', async () => {
+            // Arrange
+            mockPrismaService.contratos.findUnique.mockResolvedValue({
+                id: mockContratoId,
+                tipo_modalidad: 'PLAZO_FIJO',
+                deleted_at: null,
+                empleados: { activo: true }
+            });
+            const dtoInvalido = { ...dtoRenovar, tipo_modalidad: 'INDETERMINADO' } as RenovarContratoDto;
+
+            // Act & Assert
+            await expect(useCase.execute(mockContratoId, dtoInvalido)).rejects.toThrow(BadRequestException);
+            expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
         });
     });
 });
