@@ -3380,41 +3380,6 @@
           ]
         },
         {
-          "name": "POST · registrarAuditoria",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/v1/core/audit/logs",
-            "description": "Registra un nuevo evento de auditoría en el sistema. Requiere rol ADMIN o CONTADOR.\n\nRuta: POST /api/v1/core/audit/logs\nRoles: \nLos valores DEMO deben ajustarse al caso; consultar openapi.json.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"page\": 1,\n  \"limit\": 50\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Respuesta sin error de servidor',()=>pm.expect(pm.response.code).to.be.below(500));",
-                  "if(pm.response.code<300&&pm.response.headers.get('Content-Type')?.includes('application/json')){const d=pm.response.json().data;const fila=Array.isArray(d)?d[0]:Array.isArray(d?.data)?d.data[0]:d;if(fila?.id)pm.environment.set('id',fila.id);}"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Obtener Registro de Auditoría por ID",
           "request": {
             "method": "GET",

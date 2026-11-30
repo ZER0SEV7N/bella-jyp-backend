@@ -1,19 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA } from '@nestjs/common/constants';
 import { AuditController } from '@/modules/core/audit/controller/audit.controller';
 import { ObtenerLogsUseCase } from '@/modules/core/audit/use-cases/obtenerLogs.useCase';
-import { RegistroAuditoriaUseCase } from '@/modules/core/audit/use-cases/registroAuditoria.useCase';
 import { ObtenerHistorialUseCase } from '@/modules/core/audit/use-cases/obtenerHistorial.useCase';
 import { ListarActividadUseCase } from '@/modules/core/audit/use-cases/listarActividad.useCase';
 import { ObtenerActividadPorIdUseCase } from '@/modules/core/audit/use-cases/obtenerActividadPorId.useCase';
 import { ListarLineaTiempoAfectadoUseCase } from '@/modules/core/audit/use-cases/listarLineaTiempoAfectado.useCase';
-import { ObtenerAuditQueryDto, AuditLogDto } from '@jyp/shared-contracts';
+import { ObtenerAuditQueryDto } from '@jyp/shared-contracts';
 import type { FastifyRequest } from 'fastify';
 
 describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
   let controller: AuditController;
 
   const mockObtenerLogsUseCase = { execute: jest.fn() };
-  const mockRegistroAuditoriaUseCase = { execute: jest.fn() };
   const mockObtenerHistorialUseCase = { obtenerHistorialRegistro: jest.fn() };
   const mockListarActividadUseCase = { execute: jest.fn() };
   const mockObtenerActividadPorIdUseCase = { execute: jest.fn() };
@@ -27,10 +27,6 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
       controllers: [AuditController],
       providers: [
         { provide: ObtenerLogsUseCase, useValue: mockObtenerLogsUseCase },
-        {
-          provide: RegistroAuditoriaUseCase,
-          useValue: mockRegistroAuditoriaUseCase,
-        },
         {
           provide: ObtenerHistorialUseCase,
           useValue: mockObtenerHistorialUseCase,
@@ -85,29 +81,30 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
     });
   });
 
-  describe('POST /api/audit/logs - registrarAuditoria', () => {
-    it('Debe recibir los datos del log en el body y llamar al RegistroAuditoriaUseCase', async () => {
-      const payload: AuditLogDto = {
-        accion: 'DOWNLOAD_BOLETA',
-        tabla_afectada: 'boletas',
-        registro_id: '018f4a3c-7b2a-7123-8901-0123456789ae',
-      };
-
-      const mockResponse = {
-        id: 'log-uuid-999',
-        ...payload,
-      };
-
-      mockRegistroAuditoriaUseCase.execute.mockResolvedValue(mockResponse);
-
-      const result = await controller.registrarAuditoria(payload);
-
-      expect(mockRegistroAuditoriaUseCase.execute).toHaveBeenCalledWith(
-        payload
+  describe('Superficie HTTP de auditoría', () => {
+    it('Debe mantener la auditoría como solo lectura y no exponer POST /logs', () => {
+      // Arrange: métodos públicos registrados en el controlador.
+      const prototipo = AuditController.prototype as unknown as Record<
+        string,
+        object
+      >;
+      const metodos = Object.getOwnPropertyNames(prototipo).filter(
+        (nombre) => nombre !== 'constructor'
       );
-      expect(result).toEqual(mockResponse);
+
+      // Act: buscar métodos anotados como POST.
+      const rutasPost = metodos.filter(
+        (nombre) =>
+          Reflect.getMetadata(METHOD_METADATA, prototipo[nombre]) ===
+          RequestMethod.POST
+      );
+
+      // Assert: la escritura de auditoría no se expone por HTTP (AUD-F6).
+      expect(rutasPost).toEqual([]);
+      expect(prototipo.registrarAuditoria).toBeUndefined();
     });
   });
+
   describe('Vista asistida de actividad', () => {
     it('GET /actividad debe delegar la consulta validada y el usuario autenticado', async () => {
       const query = { page: 1, limit: 50, afectado_tipo: 'empleado' as const };
