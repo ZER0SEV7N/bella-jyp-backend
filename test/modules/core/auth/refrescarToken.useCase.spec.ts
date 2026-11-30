@@ -3,19 +3,14 @@ import { UnauthorizedException } from '@nestjs/common';
 import { RefrescarTokenUseCase } from '@/modules/core/auth/use-cases/refrescarToken.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
-
-jest.mock('argon2', () => ({
-  argon2id: 2,
-  verify: jest.fn().mockResolvedValue(true),
-  hash: jest.fn().mockResolvedValue('$argon2id$mocked-hash'),
-}));
+import { hashearRefreshToken } from '@/modules/core/auth/helpers/auth-token.helper';
 
 describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
   let useCase: RefrescarTokenUseCase;
   let mockPrisma: {
     usuarios: { findUnique: jest.Mock };
     tokens_seguridad: {
-      findMany: jest.Mock;
+      findUnique: jest.Mock;
       updateMany: jest.Mock;
       create: jest.Mock;
     };
@@ -28,13 +23,40 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
     verifyAsync: jest.Mock;
   };
 
+  const usuarioValido = {
+    id: 'user-uuid-1',
+    email: 'admin@jyp.com',
+    rol: 'ADMIN',
+    empleado_id: 'emp-uuid-1',
+    activo: true,
+    deleted_at: null,
+    empleados: {
+      nombre: 'Administrador',
+      apellido: 'Sistema Central',
+      nro_documento: '70000001',
+      activo: true,
+      deleted_at: null,
+      estado_laboral: 'ACTIVO',
+    },
+  };
+
+  const tokenVigente = (overrides: Record<string, unknown> = {}) => ({
+    id: 'rt-jti-1',
+    usuario_id: 'user-uuid-1',
+    token_hash: hashearRefreshToken('valid-refresh-token'),
+    proposito: 'REFRESH_TOKEN',
+    expira_en: new Date(Date.now() + 100000),
+    usado: false,
+    ...overrides,
+  });
+
   beforeEach(async () => {
     mockPrisma = {
       usuarios: {
         findUnique: jest.fn(),
       },
       tokens_seguridad: {
-        findMany: jest.fn(),
+        findUnique: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn(),
       },
@@ -61,54 +83,21 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
     }).compile();
 
     useCase = module.get<RefrescarTokenUseCase>(RefrescarTokenUseCase);
+
+    mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1', jti: 'rt-jti-1' });
+    mockPrisma.usuarios.findUnique.mockResolvedValue(usuarioValido);
+    mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(tokenVigente());
+    mockJwt.signAsync
+      .mockResolvedValueOnce('new-access-token-15m')
+      .mockResolvedValueOnce('new-refresh-token-7d');
   });
 
   afterEach(() => jest.clearAllMocks());
 
   describe('Casos de Éxito (Happy Path)', () => {
-    it('Debe emitir un nuevo Access Token y rotar el Refresh Token si la sesión es válida', async () => {
+    it('Debe rotar el Refresh Token encontrándolo por sha256 en una sola consulta O(1)', async () => {
       // Arrange
-      const payloadJwt = {
-        sub: 'user-uuid-1',
-        rol: 'ADMIN',
-        doc: '70000001',
-      };
-      mockJwt.verify.mockReturnValue(payloadJwt);
-
-      mockPrisma.usuarios.findUnique.mockResolvedValue({
-        id: 'user-uuid-1',
-        email: 'admin@jyp.com',
-        rol: 'ADMIN',
-        empleado_id: 'emp-uuid-1',
-        activo: true,
-        deleted_at: null,
-        empleados: {
-          nombre: 'Administrador',
-          apellido: 'Sistema Central',
-          nro_documento: '70000001',
-          activo: true,
-          deleted_at: null,
-        },
-      });
-
-      mockPrisma.tokens_seguridad.findMany.mockResolvedValue([
-        {
-          id: 'token-uuid-1',
-          usuario_id: 'user-uuid-1',
-          usado: false,
-          expira_en: new Date(Date.now() + 100000),
-        },
-      ]);
-
-      mockJwt.signAsync
-        .mockResolvedValueOnce('new-access-token-15m')
-        .mockResolvedValueOnce('new-refresh-token-7d');
-
-      mockPrisma.tokens_seguridad.updateMany.mockResolvedValue({ count: 1 });
-      mockPrisma.tokens_seguridad.create.mockResolvedValue({
-        id: 'token-uuid-2',
-        usado: false,
-      });
+      // Los mocks del beforeEach representan un refresh vigente y su hash SHA-256 almacenado
 
       // Act
       const result = await useCase.execute('valid-refresh-token');
@@ -119,39 +108,19 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
 
       expect(mockJwt.verify).toHaveBeenCalledWith(
         'valid-refresh-token',
-        expect.any(Object) as unknown
+        expect.any(Object)
       );
-      expect(mockPrisma.usuarios.findUnique).toHaveBeenCalledWith({
-        where: { id: 'user-uuid-1' },
-        include: {
-          empleados: {
-            select: {
-              nombre: true,
-              apellido: true,
-              nro_documento: true,
-              activo: true,
-              deleted_at: true,
-              estado_laboral: true,
-            },
-          },
-        },
-      });
-      expect(mockPrisma.tokens_seguridad.findMany).toHaveBeenCalledWith({
-        where: {
-          usuario_id: 'user-uuid-1',
-          proposito: 'REFRESH_TOKEN',
-          usado: false,
-          expira_en: { gt: expect.any(Date) as unknown },
-        },
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledWith({
+        where: { id: 'rt-jti-1' },
       });
 
-      // Valida la transacción atómica de rotación
-      expect(mockPrisma.$transaction).toHaveBeenCalled();
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
       expect(mockPrisma.tokens_seguridad.updateMany).toHaveBeenCalledWith({
         where: {
-          id: 'token-uuid-1',
+          id: 'rt-jti-1',
           usado: false,
-          expira_en: { gt: expect.any(Date) as unknown },
+          expira_en: { gt: expect.any(Date) },
         },
         data: { usado: true },
       });
@@ -160,8 +129,106 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
           usuario_id: 'user-uuid-1',
           proposito: 'REFRESH_TOKEN',
           usado: false,
-        }) as unknown,
+          // El nuevo refresh se guarda con SHA-256, nunca con un hash Argon2
+          token_hash: hashearRefreshToken('new-refresh-token-7d'),
+        }),
       });
+    });
+  });
+
+  describe('Rechazos sin recorrer tokens', () => {
+    it('Debe rechazar un refresh sin jti sin consultar tokens_seguridad', async () => {
+      // Arrange
+      mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1' });
+
+      // Act & Assert
+      await expect(useCase.execute('token-sin-jti')).rejects.toThrow(
+        new UnauthorizedException('Sesión cerrada o token revocado.')
+      );
+      expect(mockPrisma.usuarios.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.tokens_seguridad.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.tokens_seguridad.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar un refresh cuyo hash sha256 no coincide sin iterar otros tokens', async () => {
+      // Arrange
+      mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(
+        tokenVigente({ token_hash: hashearRefreshToken('otro-refresh-token') })
+      );
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('Sesión cerrada o token revocado.')
+      );
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.tokens_seguridad.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar un refresh ya usado sin volver a consumirlo', async () => {
+      // Arrange
+      mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(
+        tokenVigente({ usado: true })
+      );
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('Sesión cerrada o token revocado.')
+      );
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.tokens_seguridad.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar un refresh expirado sin iterar tokens', async () => {
+      // Arrange
+      mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(
+        tokenVigente({ expira_en: new Date(Date.now() - 1000) })
+      );
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('Sesión cerrada o token revocado.')
+      );
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledTimes(1);
+    });
+
+    it('Debe rechazar un token heredado con hash Argon2 sin ejecutar argon2', async () => {
+      // Arrange
+      mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(
+        tokenVigente({
+          token_hash:
+            '$argon2id$v=19$m=65536,t=3,p=4$hash-heredado$firma-heredada',
+        })
+      );
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('Sesión cerrada o token revocado.')
+      );
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.tokens_seguridad.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar un refresh cuyo jti no existe en la base de datos', async () => {
+      // Arrange
+      mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('Sesión cerrada o token revocado.')
+      );
+      expect(mockPrisma.tokens_seguridad.findUnique).toHaveBeenCalledTimes(1);
+    });
+
+    it('Debe rechazar un refresh sin usuario en el payload sin consultar la base de datos', async () => {
+      // Arrange
+      mockJwt.verify.mockReturnValue({ jti: 'rt-jti-1' });
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('Refresh token inválido o expirado.')
+      );
+      expect(mockPrisma.usuarios.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.tokens_seguridad.findUnique).not.toHaveBeenCalled();
     });
   });
 
@@ -187,7 +254,6 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
 
     it('Debe lanzar UnauthorizedException si el usuario asociado fue dado de baja', async () => {
       // Arrange
-      mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1' });
       mockPrisma.usuarios.findUnique.mockResolvedValue({
         id: 'user-uuid-1',
         activo: false,
@@ -202,26 +268,30 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
       );
     });
 
-    it('Debe lanzar UnauthorizedException si el token ya fue revocado en tokens_seguridad (sesión cerrada)', async () => {
+    it('Debe lanzar UnauthorizedException si el colaborador fue cesado o despedido', async () => {
       // Arrange
-      mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1' });
       mockPrisma.usuarios.findUnique.mockResolvedValue({
-        id: 'user-uuid-1',
-        activo: true,
-        deleted_at: null,
-        empleados: {
-          nombre: 'Carlos',
-          apellido: 'Ramírez',
-          activo: true,
-          deleted_at: null,
-        },
+        ...usuarioValido,
+        empleados: { ...usuarioValido.empleados, estado_laboral: 'CESADO' },
       });
-      mockPrisma.tokens_seguridad.findMany.mockResolvedValue([]);
 
       // Act & Assert
-      await expect(useCase.execute('token-revocado')).rejects.toThrow(
-        new UnauthorizedException('Sesión cerrada o token revocado.')
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException(
+          'El vínculo laboral del colaborador ya no se encuentra activo.'
+        )
       );
+    });
+
+    it('Debe lanzar UnauthorizedException si otro proceso consumió el token antes de la rotación', async () => {
+      // Arrange
+      mockPrisma.tokens_seguridad.updateMany.mockResolvedValue({ count: 0 });
+
+      // Act & Assert
+      await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
+        new UnauthorizedException('El refresh token ya fue utilizado.')
+      );
+      expect(mockPrisma.tokens_seguridad.create).not.toHaveBeenCalled();
     });
   });
 });

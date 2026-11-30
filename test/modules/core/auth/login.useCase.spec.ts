@@ -2,6 +2,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { LoginUseCase } from '@/modules/core/auth/use-cases/login.useCase';
+import { hashearRefreshToken } from '@/modules/core/auth/helpers/auth-token.helper';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 
@@ -84,6 +85,13 @@ describe('LoginUseCase', () => {
     //Verificar que los mocks fueron llamados correctamente
     expect(mockPrisma.usuarios.findFirst).toHaveBeenCalled();
     expect(mockJwt.signAsync).toHaveBeenCalledTimes(2);
+
+    //AUTH-F3: el refresh se persiste con SHA-256 para localizarlo en O(1) y sin Argon2
+    expect(mockPrisma.tokens_seguridad.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        token_hash: hashearRefreshToken('refresh_token_mock'),
+      }),
+    });
   });
 
   it('Debería lanzar UnauthorizedException si el usuario no existe', async () => {

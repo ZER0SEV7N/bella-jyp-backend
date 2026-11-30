@@ -1,10 +1,37 @@
 //src/modules/core/auth/helpers/auth-token.helper.ts
 import { ForbiddenException, InternalServerErrorException } from '@nestjs/common';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 /**
  * Hash Argon2id ficticio precalculado para igualar el tiempo de respuesta cuando el usuario no existe en Login (AUTH-F4).
  */
 export const DUMMY_ARGON2_HASH = '$argon2id$v=19$m=65536,t=3,p=4$cjjyqWmM/JP6RuxgsOuCkg$4sbNNyU65nGiOsQ09aklpubeEflNzxGIJO3zDBa7Eh8';
+
+/**
+ * Calcula el hash SHA-256 del refresh token (AUTH-F3).
+ * El refresh token ya es un JWT firmado con alta entropía, por lo que un hash rápido permite
+ * localizarlo en una sola consulta sin el costo deliberado de Argon2.
+ */
+export function hashearRefreshToken(refreshToken: string): string {
+  return createHash('sha256').update(refreshToken, 'utf8').digest('hex');
+}
+
+/**
+ * Compara en tiempo constante el hash guardado con el refresh token recibido (AUTH-F3).
+ * Los hashes heredados con prefijo `$argon2` no son SHA-256 y se rechazan de forma controlada:
+ * las sesiones emitidas antes de este cambio deben volver a iniciar sesión.
+ */
+export function coincideHashRefreshToken(almacenado: string, refreshToken: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(almacenado)) return false;
+
+  const almacenadoBinario = Buffer.from(almacenado, 'hex');
+  const calculadoBinario = Buffer.from(hashearRefreshToken(refreshToken), 'hex');
+
+  return (
+    almacenadoBinario.length === calculadoBinario.length &&
+    timingSafeEqual(almacenadoBinario, calculadoBinario)
+  );
+}
 
 /**
  * Roles que cada rol administrador puede aprovisionar o asignar (AUTH-F1).

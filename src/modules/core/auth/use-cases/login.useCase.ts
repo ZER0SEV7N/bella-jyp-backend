@@ -8,7 +8,7 @@ import * as crypto from 'node:crypto';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { LoginDTO } from '@jyp/shared-contracts';
 import { ControlIntentosService } from '@/common/guards/control-intentos.service';
-import { construirPayloadJwt, DUMMY_ARGON2_HASH, obtenerSecretoJwt } from '../helpers/auth-token.helper';
+import { construirPayloadJwt, DUMMY_ARGON2_HASH, hashearRefreshToken, obtenerSecretoJwt } from '../helpers/auth-token.helper';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 
 /**
@@ -111,8 +111,8 @@ export class LoginUseCase {
       }),
     ]);
 
-    // Guardar el refresh token en la base de datos con un hash seguro para futuras validaciones
-    const hashedRT = await argon2.hash(refreshToken, { type: argon2.argon2id });
+    // Guardar el hash SHA-256 del refresh token para localizarlo después con una consulta directa (AUTH-F3)
+    const hashedRT = hashearRefreshToken(refreshToken);
 
     // AUTH-F3: Se guarda `id: refreshJti` para que RefrescarTokenUseCase busque directamente por PK en O(1)
     await this.prisma.tokens_seguridad.create({
