@@ -74,4 +74,16 @@ describe('Workflow jyp-trabajos.json (INF-F5)', () => {
     expect(enCompose).toBe(true);
     expect(enEjemplo).toBe(true);
   });
+
+  it('Debe habilitar $env en el nodo de n8n 2.44.6 desde Compose', () => {
+    // Arrange
+    const compose = leer(RUTA_COMPOSE);
+    const variable = /N8N_BLOCK_ENV_ACCESS_IN_NODE:\s*"false"/;
+
+    // Act
+    const habilitada = variable.test(compose);
+
+    // Assert
+    expect(habilitada).toBe(true);
+  });
 });
