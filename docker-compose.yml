@@ -165,6 +165,9 @@ services:
       # Por defecto el servicio `backend` de Compose; con `pnpm start:dev` en el host,
       # definir JYP_BACKEND_URL=http://host.docker.internal:3000 en .env.
       JYP_BACKEND_URL: ${JYP_BACKEND_URL:-http://backend:3000}
+      # n8n 2.44.6 bloquea $env en los nodos salvo que se habilite expresamente; sin esto,
+      # "Verificar HMAC en backend" falla con "access to env vars denied" (INF-F5).
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Defina la llave HMAC de integración}
       ARCHIVOS_INTEGRACION_DIR: /files
       # LOCAL conserva .eml sin enviar; SMTP utiliza el servidor configurado (Mailpit para pruebas).

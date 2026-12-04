@@ -14,6 +14,8 @@ import { Prisma } from '@prisma/client';
  * Este caso de uso permite registrar logs de auditoría en la base de datos,
  * incluyendo información sobre el usuario que realiza la acción, la acción realizada,
  * la tabla afectada, los valores antes y después de la acción, y la dirección IP del usuario.
+ * Es de uso interno: no se expone por HTTP (AUD-F6). Solo lo invocan otros casos de uso con datos
+ * propios del backend, nunca un payload del cliente, para que la bitácora siga siendo evidencia.
  */
 @Injectable()
 export class RegistroAuditoriaUseCase {

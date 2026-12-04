@@ -2935,55 +2935,6 @@ paths:
       - ADMIN
       - RRHH
       - CONTADOR
-    post:
-      description: Registra un nuevo evento de auditoría en el sistema. Requiere rol ADMIN o CONTADOR.
-      operationId: AuditController_registrarAuditoria
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                page:
-                  type: integer
-                  exclusiveMinimum: true
-                  minimum: 0
-                  default: 1
-                limit:
-                  type: integer
-                  exclusiveMinimum: true
-                  minimum: 0
-                  maximum: 100
-                  default: 50
-                tabla_afectada:
-                  type: string
-                  maxLength: 100
-                accion:
-                  type: string
-                  maxLength: 100
-                usuario_id:
-                  type: string
-                  format: uuid
-                registro_id:
-                  type: string
-                  format: uuid
-              additionalProperties: false
-      responses:
-        '201':
-          description: Registro de auditoría creado exitosamente.
-        '400':
-          description: Datos inválidos. Devuelve un mensaje de error.
-        '401':
-          description: No autorizado. El usuario no tiene un token válido.
-        '403':
-          description: Prohibido. El usuario no tiene los permisos necesarios para realizar esta acción.
-      security:
-      - JWT-auth: []
-      summary: Crear Registro de Auditoría
-      tags:
-      - Modulo Auditoria
   /api/v1/core/audit/logs/{id}:
     get:
       description: Obtiene un registro de auditoría específico por su ID. Requiere rol ADMIN o CONTADOR.
@@ -6925,9 +6876,14 @@ paths:
                   format: uuid
                 tipo_modalidad:
                   type: string
-                  minLength: 1
-                  maxLength: 100
-                  default: PLAZO_FIJO
+                  enum:
+                  - INDEFINIDO
+                  - PLAZO_FIJO
+                  - NECESIDAD_DEL_MERCADO
+                  - INICIO_DE_ACTIVIDAD
+                  - OBRA_DETERMINADA
+                  - OCASIONAL
+                  - SUPLENCIA
                 fecha_inicio:
                   type: string
                   pattern: ^\d{4}-\d{2}-\d{2}$
@@ -6954,6 +6910,7 @@ paths:
                   nullable: true
               required:
               - empleado_id
+              - tipo_modalidad
               - fecha_inicio
               additionalProperties: false
       responses:
@@ -7049,7 +7006,7 @@ paths:
                       area: Tecnología de la Información
                       cargo: Backend Lead
                     estado: VIGENTE
-                    tipo_modalidad: Plazo Fijo
+                    tipo_modalidad: PLAZO_FIJO
                     fecha_inicio: '2026-01-01'
                     fecha_fin: '2026-10-31'
                     dias_restantes: 37
@@ -7205,9 +7162,14 @@ paths:
               properties:
                 tipo_modalidad:
                   type: string
-                  minLength: 1
-                  maxLength: 100
-                  default: PLAZO_FIJO
+                  enum:
+                  - INDEFINIDO
+                  - PLAZO_FIJO
+                  - NECESIDAD_DEL_MERCADO
+                  - INICIO_DE_ACTIVIDAD
+                  - OBRA_DETERMINADA
+                  - OCASIONAL
+                  - SUPLENCIA
                 fecha_inicio:
                   type: string
                   pattern: ^\d{4}-\d{2}-\d{2}$
@@ -7322,8 +7284,14 @@ paths:
                   nullable: true
                 tipo_modalidad:
                   type: string
-                  minLength: 1
-                  maxLength: 100
+                  enum:
+                  - INDEFINIDO
+                  - PLAZO_FIJO
+                  - NECESIDAD_DEL_MERCADO
+                  - INICIO_DE_ACTIVIDAD
+                  - OBRA_DETERMINADA
+                  - OCASIONAL
+                  - SUPLENCIA
                   nullable: true
                 observacion:
                   type: string

@@ -1,7 +1,14 @@
 import { GenerarIncidenciaEmpleadoUseCase } from '@/modules/asistencia/use-cases/Incidencias/generarIncidenciaEmpleado.useCase';
+import {
+  bloquearEmpleado,
+  bloquearPeriodoCompartido,
+  transaccionAuditada,
+} from '@/common/utils/transaccion-auditada.util';
+import { Prisma } from '@prisma/client';
 jest.mock('@/common/utils/transaccion-auditada.util', () => ({
   transaccionAuditada: jest.fn((_p, _a, fn) => fn(_p)),
   bloquearEmpleado: jest.fn(),
+  bloquearPeriodoCompartido: jest.fn(),
 }));
 jest.mock('@/modules/asistencia/helpers/periodo-editable.helper', () => ({
   validarPeriodoEditable: jest.fn(),
@@ -20,6 +27,10 @@ describe('GenerarIncidenciaEmpleadoUseCase', () => {
   };
   const prisma = { incidencias_mes: { upsert: jest.fn() } };
   const caso = new GenerarIncidenciaEmpleadoUseCase(prisma as never);
+  // FIRST: cada prueba parte de mocks limpios y configura su propio escenario.
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
   it('calcula el resumen real y mantiene el estado pendiente de aprobación', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     jest
@@ -41,6 +52,34 @@ describe('GenerarIncidenciaEmpleadoUseCase', () => {
           vigente: true,
         }),
       })
+    );
+  });
+  it('Debe tomar el período compartido y el empleado en orden, con ReadCommitted', async () => {
+    // Arrange: el contexto y la huella se resuelven con mocks para aislar los candados.
+    jest
+      .mocked(cargarContextoAsistencia)
+      .mockResolvedValue(contexto() as never);
+    jest.mocked(huellaAsistencia).mockReturnValue('hash');
+    prisma.incidencias_mes.upsert.mockResolvedValue({ id: 'resumen' });
+
+    // Act: generar el resumen de un colaborador.
+    await caso.execute('empleado', '2026-09', actor);
+
+    // Assert: período antes que empleado, ambos antes de leer las fuentes y con ReadCommitted.
+    const periodo =
+      jest.mocked(bloquearPeriodoCompartido).mock.invocationCallOrder[0];
+    const empleado = jest.mocked(bloquearEmpleado).mock.invocationCallOrder[0];
+    const lectura =
+      jest.mocked(cargarContextoAsistencia).mock.invocationCallOrder[0];
+    expect(periodo).toBeLessThan(empleado);
+    expect(empleado).toBeLessThan(lectura);
+    expect(bloquearPeriodoCompartido).toHaveBeenCalledWith(prisma, '2026-09');
+    expect(bloquearEmpleado).toHaveBeenCalledWith(prisma, 'empleado');
+    expect(transaccionAuditada).toHaveBeenCalledWith(
+      prisma,
+      actor,
+      expect.any(Function),
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
     );
   });
 });

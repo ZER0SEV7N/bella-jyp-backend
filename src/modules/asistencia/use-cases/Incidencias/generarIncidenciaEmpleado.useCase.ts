@@ -6,14 +6,19 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { calcularAsistencia } from '../../domain/calcular-asistencia';
 import { cargarContextoAsistencia, huellaAsistencia } from '../../helpers/asistencia-contexto.helper';
-import { bloquearEmpleado, transaccionAuditada } from '@/common/utils/transaccion-auditada.util';
+import {
+    bloquearEmpleado,
+    bloquearPeriodoCompartido,
+    transaccionAuditada,
+} from '@/common/utils/transaccion-auditada.util';
 import { validarPeriodoEditable } from '@/modules/asistencia/helpers/periodo-editable.helper';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
 
 /**
  * Caso de uso para generar la incidencia de asistencia de un empleado para un período específico.
  * Este caso de uso calcula la asistencia del empleado y guarda los resultados en la base de datos.
- * Se asegura de que el período sea editable y bloquea al empleado durante la operación para evitar conflictos.
+ * Se asegura de que el período sea editable, lo toma en modo compartido y bloquea al empleado durante la
+ * operación; la transacción usa `ReadCommitted` para evitar la contención SSI del cierre masivo (ASI-F7).
  * Devuelve el registro de incidencia generado o actualizado.
  * @requires - PrismaService para interactuar con la base de datos.
  */
@@ -33,7 +38,10 @@ export class GenerarIncidenciaEmpleadoUseCase {
      */
     async execute(empleadoId: string, periodo: string, actor: ActorOperacion) {
         //Ejecuta la operación dentro de una transacción auditada para garantizar la consistencia de los datos y registrar la auditoría.
+        //`ReadCommitted` + candados evita los conflictos SSI que tumbaban el lote de 25–50 colaboradores (ASI-F7).
         return transaccionAuditada(this.prisma, actor, async (tx) => {
+            //Orden período → empleado, el mismo de `aprobacion-masiva` y `generarPlanilla`, para no interbloquear.
+            await bloquearPeriodoCompartido(tx, periodo);
             await bloquearEmpleado(tx, empleadoId); //Bloquea al empleado para evitar conflictos durante la operación
             await validarPeriodoEditable(tx, empleadoId, periodo); //Valida que el período sea editable antes de generar la incidencia
             const contexto = await cargarContextoAsistencia(tx, empleadoId, periodo, ServerTime.obtenerFechaServidor); //Carga el contexto de asistencia del empleado para el período especificado
@@ -69,6 +77,8 @@ export class GenerarIncidenciaEmpleadoUseCase {
                 horas_extras_35: new Prisma.Decimal(resultado.minutos_extras_35).div(60),
                 },
             });
+        }, {
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         });
     }
 }

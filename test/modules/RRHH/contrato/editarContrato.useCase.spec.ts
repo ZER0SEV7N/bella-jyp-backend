@@ -20,7 +20,8 @@ describe('EditarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
     //DTO de prueba para editar un contrato
     const dtoEditar: EditarContratoDto = {
-        tipo_modalidad: 'INCREMENTO_ACTIVIDAD',
+        tipo_modalidad: 'SUPLENCIA',
+        fecha_fin: '2027-01-31',
         observacion: 'Cambio de modalidad laboral'
     };
 
@@ -70,9 +71,9 @@ describe('EditarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
             //Assert: Verificar que el contrato fue editado correctamente
             expect(prismaService.contratos.update).toHaveBeenCalledWith({
                 where: { id: mockContratoId },
-                data: expect.objectContaining({tipo_modalidad: 'INCREMENTO_ACTIVIDAD'})
+                data: expect.objectContaining({tipo_modalidad: 'SUPLENCIA'})
             });
-            expect(result.tipo_modalidad).toBe('INCREMENTO_ACTIVIDAD');
+            expect(result.tipo_modalidad).toBe('SUPLENCIA');
         });
 
         it('Regla de Negocio / Inmutabilidad: Debe rechazar con BadRequestException si el contrato ya posee PDF (url !== null)', async () => {
@@ -107,6 +108,20 @@ describe('EditarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
             //Act & Assert: Ejecutar el caso de uso y verificar que se lance la excepción esperada
             await expect(useCase.execute(mockContratoId, dtoEditar)).rejects.toThrow(new InternalServerErrorException('Error al actualizar los datos del contrato.'));
+        });
+
+        it('CON-M1: Debe rechazar una modalidad fuera del catálogo sin actualizar', async () => {
+            // Arrange
+            mockPrismaService.contratos.findUnique.mockResolvedValue({
+                id: mockContratoId,
+                url: null,
+                deleted_at: null
+            });
+            const dtoInvalido = { tipo_modalidad: 'INDETERMINADO' } as EditarContratoDto;
+
+            // Act & Assert
+            await expect(useCase.execute(mockContratoId, dtoInvalido)).rejects.toThrow(BadRequestException);
+            expect(prismaService.contratos.update).not.toHaveBeenCalled();
         });
     });
 });

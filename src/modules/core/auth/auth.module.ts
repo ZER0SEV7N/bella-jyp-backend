@@ -10,6 +10,7 @@ import { ProvisionarUsuarioUseCase } from './use-cases/provisionarUsuario.useCas
 import { RecuperacionPasswordUseCases } from './use-cases/recuperacionPassword.useCases';
 import { RefrescarTokenUseCase } from './use-cases/refrescarToken.useCase';
 import { LogoutUseCase } from './use-cases/logout.useCase';
+import { LimpiezaTokensSeguridadCron } from './cron/limpiezaTokensSeguridad.cron';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { obtenerSecretoJwt } from './helpers/auth-token.helper';
 
@@ -38,6 +39,7 @@ import { obtenerSecretoJwt } from './helpers/auth-token.helper';
     RefrescarTokenUseCase,
     JwtStrategy,
     LogoutUseCase,
+    LimpiezaTokensSeguridadCron,
   ],
   exports: [JwtModule, JwtStrategy, ControlIntentosService],
 })

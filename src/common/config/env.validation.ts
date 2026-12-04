@@ -54,6 +54,8 @@ export const EnvSchema = z.object({
   FINANCIAL_DATA_ENCRYPTION_KEY: z
     .string({ error: 'FINANCIAL_DATA_ENCRYPTION_KEY es requerida' })
     .min(32, 'FINANCIAL_DATA_ENCRYPTION_KEY debe tener al menos 32 caracteres'),
+  // Retención de tokens expirados o usados antes de que el cron de limpieza los elimine (AUTH-F3).
+  TOKENS_SEGURIDAD_RETENCION_DIAS: z.coerce.number().int().min(1).max(365).default(30),
 
   // Secreto de la huella con que la auditoría detecta cambios en cuentas, CCI y CUSPP sin guardarlos.
   // Opcional: sin él se guarda `[OCULTO]` y esos cambios no se distinguen en la vista.

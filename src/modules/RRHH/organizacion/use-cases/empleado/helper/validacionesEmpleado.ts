@@ -1,5 +1,5 @@
 //src/modules/RRHH/organizacion/use-cases/empleado/helper/validacionesEmpleado.ts
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, HttpException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { ReniecAdapter } from '../../../services/reniec.adapter';
 import { verificarAreaActiva, verificarCargoActivo, verificarCargoArea, verificarJornadaActiva } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
@@ -66,18 +66,22 @@ export async function encontrarIdentidad(
   //Limpiar los valores de nombre y apellido, eliminando espacios en blanco y asignando null si están vacíos.
   const nombreLimpio = nombre?.trim() || null;
   const apellidoLimpio = apellido?.trim() || null;
+  const documentoLimpio = nroDocumento?.trim() ?? '';
 
-  //Si ya se proporcionan nombre y apellido, o si el número de documento no tiene 8 dígitos, se devuelve la información proporcionada sin consultar a RENIEC.
-  if ((nombreLimpio && apellidoLimpio) || nroDocumento.length !== 8) return { nombre: nombreLimpio, apellido: apellidoLimpio };
+  //Solo se consulta RENIEC con un DNI de exactamente 8 dígitos numéricos. Si ya hay nombre y
+  //apellido, o el documento no cumple el formato, se devuelve lo proporcionado sin llamar al proveedor.
+  if ((nombreLimpio && apellidoLimpio) || !/^\d{8}$/.test(documentoLimpio)) return { nombre: nombreLimpio, apellido: apellidoLimpio };
 
   //Si no se proporcionan nombre y apellido, se consulta a RENIEC para obtener la información del ciudadano.
   try {
-    const ciudadano = await reniecAdapter.consultarDni(nroDocumento);
+    const ciudadano = await reniecAdapter.consultarDni(documentoLimpio);
     return {
       nombre: ciudadano.nombre,
       apellido: `${ciudadano.apellido_paterno} ${ciudadano.apellido_materno}`.trim(),
     };
-  } catch {
+  } catch (error) {
+    //Los errores del adaptador (404, 503, 504) ya explican qué pasó; no se ocultan como un 400 genérico.
+    if (error instanceof HttpException) throw error;
     throw new BadRequestException({
       title: 'Fallo de Verificación de Identidad',
       detail: 'No se pudo auto-completar los datos mediante RENIEC. Por favor, ingrese el nombre y apellido manualmente.',

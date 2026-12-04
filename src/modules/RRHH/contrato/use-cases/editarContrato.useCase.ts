@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, InternalServerErrorException, NotFound
 import { PrismaService } from '@/common/prisma/prisma.service';
 import type { EditarContratoDto } from '@jyp/shared-contracts';
 import { sanitizarFecha } from '@/common/utils/transformacion.util';
+import { validarFechasSegunModalidad, validarModalidadContrato } from '../helpers/modalidad-contrato.helper';
 
 /**
  * Caso de uso para editar un contrato en el módulo de RRHH
@@ -32,10 +33,20 @@ export class EditarContratoUseCase {
     //Regla de negocio: No se permite cambiar el empleado_id del contrato para evitar fraudes.
     if (!contrato) throw new NotFoundException('El contrato especificado no existe o ha sido eliminado.');
     if (contrato.url !== null) throw new BadRequestException('El contrato ya cuenta con un documento PDF firmado y sellado. No es editable.');
-    
+
     //Normalizar fechas de inicio y fin si se proporcionan
     const fechaInicio = dto.fecha_inicio ? sanitizarFecha(dto.fecha_inicio) : undefined;
     const fechaFin = dto.fecha_fin !== undefined ? sanitizarFecha(dto.fecha_fin) : undefined;
+
+    // CON-M1: validar la modalidad y la fecha de fin resultantes del contrato
+    const modalidadFinal = dto.tipo_modalidad ?? contrato.tipo_modalidad;
+    if (modalidadFinal) {
+      validarModalidadContrato(modalidadFinal);
+      validarFechasSegunModalidad(
+        modalidadFinal,
+        fechaFin !== undefined ? fechaFin : contrato.fecha_fin
+      );
+    }
 
     try {
       return await this.prisma.contratos.update({

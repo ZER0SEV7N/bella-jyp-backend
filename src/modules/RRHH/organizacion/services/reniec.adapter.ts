@@ -7,6 +7,9 @@ import {
   RequestTimeoutException,
   BadGatewayException,
   BadRequestException,
+  HttpException,
+  NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 
 //Interfaz para representar la respuesta de RENIEC
@@ -43,19 +46,34 @@ export class ReniecAdapter {
       );
     }
 
-    // Construir la URL de la API de RENIEC
-    let baseEnd = this.RENIEC_API_URL.length;
-    // Eliminar la barra final si existe
-    while (baseEnd > 0 && this.RENIEC_API_URL[baseEnd - 1] === '/') baseEnd--;
-
-    // Construir la URL base
-    const base = this.RENIEC_API_URL.slice(0, baseEnd);
-    const url = new URL(`${base}/dni/${encodeURIComponent(dniLimpio)}`);
-
-    // Agregar el token de la API si está disponible
-    if (this.RENIEC_API_KEY) {
-      url.searchParams.set('token', this.RENIEC_API_KEY);
+    //Sin RENIEC_API_URL la consulta no puede funcionar: es un problema de configuración (503), no un 500.
+    const base = (this.RENIEC_API_URL ?? '').trim().replace(/\/+$/, '');
+    if (!base) {
+      throw new ServiceUnavailableException({
+        title: 'RENIEC no configurado',
+        detail:
+          'Falta RENIEC_API_URL en la configuración del backend; no se puede consultar el DNI.',
+      });
     }
+
+    // Construir la URL de la API de RENIEC sin credenciales en la query.
+    let url: URL;
+    try {
+      url = new URL(`${base}/dni/${encodeURIComponent(dniLimpio)}`);
+    } catch {
+      throw new ServiceUnavailableException({
+        title: 'RENIEC no configurado',
+        detail:
+          'RENIEC_API_URL no es una URL válida; revise la configuración del backend.',
+      });
+    }
+
+    // La API key viaja en la cabecera Authorization, nunca en la URL: así no queda en logs ni proxies.
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const apiKey = this.RENIEC_API_KEY?.trim();
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
     // Configurar el timeout
     const controller = new AbortController();
@@ -65,11 +83,19 @@ export class ReniecAdapter {
     try {
       const res = await fetch(url.toString(), {
         method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         signal: controller.signal,
       });
 
-      // Revisar la respuesta del
+      //Un 404 del proveedor significa que el DNI no existe: se conserva el 404 para el cliente.
+      if (res.status === 404) {
+        throw new NotFoundException({
+          title: 'DNI no encontrado',
+          detail: 'RENIEC no tiene información para el DNI consultado.',
+        });
+      }
+
+      //Revisar la respuesta del proveedor.
       if (!res.ok) {
         throw new BadGatewayException(
           `La API de RENIEC respondió con status: ${res.status}`
@@ -88,11 +114,8 @@ export class ReniecAdapter {
         ),
       };
     } catch (error: any) {
-      if (
-        error instanceof BadRequestException ||
-        error instanceof BadGatewayException
-      )
-        throw error;
+      //Los errores HTTP ya traducidos (404, 502, 503, 504) se propagan sin envolver.
+      if (error instanceof HttpException) throw error;
       this.logger.error(
         `Fallo al consultar DNI ${dniLimpio} en RENIEC: ${error?.message}`,
         error?.stack

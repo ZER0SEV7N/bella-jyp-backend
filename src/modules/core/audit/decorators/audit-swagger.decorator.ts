@@ -1,6 +1,5 @@
 //src/modules/core/audit/decorators/audit-swagger.decorator.ts
 import {
-  ApiContratoBody,
   ApiContratoQuery,
   ApiIdentificador,
   ApiOperacionDocumentada,
@@ -9,7 +8,6 @@ import {
 import {
   ActividadAuditoriaQuerySchema,
   AuditResumenSchema,
-  CreateAuditSchema,
   DetalleActividadAuditoriaSchema,
   FilaActividadAuditoriaSchema,
   LineaTiempoAfectadoQuerySchema,
@@ -61,47 +59,6 @@ export function ApiSwaggerAuditoriaController() {
   return applyDecorators(
     ApiTags('Modulo Auditoria'),
     ApiBearerAuth('JWT-auth')
-  );
-}
-
-/**
- * Documenta `POST /api/v1/core/audit/logs`: registro manual de un evento de auditoría.
- */
-export function ApiSwaggerCrearAuditoria() {
-  return applyDecorators(
-    ApiContratoBody(CreateAuditSchema),
-    ApiOperacionDocumentada({
-      summary: 'Crear registro de auditoría',
-      description:
-        'Registra manualmente un evento en audit_log tomando el usuario y la IP desde el contexto de la solicitud y sanitizando campos sensibles en los snapshots.',
-      roles: ['ADMIN', 'CONTADOR', 'ASISTENTE', 'RRHH'],
-      status: 201,
-      respuesta: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', format: 'uuid' },
-          usuario_id: { type: 'string', format: 'uuid', nullable: true },
-          accion: { type: 'string' },
-          tabla_afectada: { type: 'string' },
-          registro_id: { type: 'string', format: 'uuid' },
-          valores_antes: {
-            type: 'object',
-            nullable: true,
-            additionalProperties: true,
-          },
-          valores_despues: {
-            type: 'object',
-            nullable: true,
-            additionalProperties: true,
-          },
-          direccion_ip: { type: 'string' },
-          created_at: { type: 'string', format: 'date-time' },
-          afectado_tipo: { type: 'string', nullable: true },
-          afectado_id: { type: 'string', format: 'uuid', nullable: true },
-        },
-      },
-    }),
-    ...RESPUESTAS_ERROR_AUDITORIA
   );
 }
 

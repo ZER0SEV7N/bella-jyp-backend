@@ -5,6 +5,7 @@ import { CrearContratoDto } from '@jyp/shared-contracts';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { sanitizarFecha } from '@/common/utils/transformacion.util';
 import { estado_contrato_enum } from '@prisma/client';
+import { validarFechasSegunModalidad, validarModalidadContrato } from '../helpers/modalidad-contrato.helper';
 
 /**
  * Caso de uso para crear un contrato en el módulo de RRHH
@@ -23,6 +24,9 @@ export class CrearContratoUseCase {
    * @returns Una promesa que resuelve con el contrato creado
    */
   async execute(dto: CrearContratoDto, urlPdf?: string) {
+    // CON-M1: la modalidad debe pertenecer al catálogo oficial antes de tocar la base
+    validarModalidadContrato(dto.tipo_modalidad);
+
     // Validar que el empleado exista y esté activo
     const empleado = await this.prisma.empleados.findUnique({
       where: { id: dto.empleado_id, deleted_at: null },
@@ -47,6 +51,9 @@ export class CrearContratoUseCase {
     if (fechaFin && fechaInicio > fechaFin) {
       throw new BadRequestException('La fecha de inicio no puede ser posterior a la fecha de fin.');
     }
+
+    // CON-M1: INDEFINIDO no lleva fecha de fin; las modalidades a plazo sí la requieren
+    validarFechasSegunModalidad(dto.tipo_modalidad, fechaFin);
 
     // Garantizar atómicamente un único contrato VIGENTE por colaborador
     return await this.prisma.$transaction(async (tx) => {
@@ -73,7 +80,7 @@ export class CrearContratoUseCase {
         data: {
           id: IdentityGenerator.generateId(),
           empleado_id: dto.empleado_id,
-          tipo_modalidad: dto.tipo_modalidad || 'PLAZO_FIJO',
+          tipo_modalidad: dto.tipo_modalidad,
           estado: estado_contrato_enum.VIGENTE,
           fecha_inicio: fechaInicio,
           fecha_fin: fechaFin ?? null,

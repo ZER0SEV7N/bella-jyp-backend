@@ -1,11 +1,9 @@
 //src/modules/core/audit/controller/audit.controller.ts
-//Controlador para manejar las solicitudes relacionadas con la auditoría, como obtener logs de auditoría y registrar auditorías manuales.
+//Controlador de consulta de la auditoría: logs, historial, actividad y línea de tiempo.
 import {
   Controller,
   Get,
   Query,
-  Post,
-  Body,
   UseGuards,
   Req,
   UsePipes,
@@ -18,7 +16,6 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import { ObtenerLogsUseCase } from '../use-cases/obtenerLogs.useCase';
 import { ObtenerHistorialUseCase } from '../use-cases/obtenerHistorial.useCase';
-import { RegistroAuditoriaUseCase } from '../use-cases/registroAuditoria.useCase';
 import type { FastifyRequest } from 'fastify';
 import { ListarActividadUseCase } from '../use-cases/listarActividad.useCase';
 import { ObtenerActividadPorIdUseCase } from '../use-cases/obtenerActividadPorId.useCase';
@@ -32,7 +29,6 @@ import {
 } from '@jyp/shared-contracts';
 import type {
   ObtenerAuditQueryDto,
-  AuditLogDto,
   ActividadAuditoriaQueryDto,
   ActividadIdParamsDto,
   AfectadoParamsDto,
@@ -40,7 +36,6 @@ import type {
 } from '@jyp/shared-contracts';
 import {
   ApiSwaggerAuditoriaController,
-  ApiSwaggerCrearAuditoria,
   ApiSwaggerListarAuditoria,
   ApiSwaggerObtenerAuditoriaPorId,
   ApiSwaggerObtenerHistorialRegistro,
@@ -50,11 +45,13 @@ import {
 } from '../decorators/audit-swagger.decorator';
 
 /**
- * Controlador para manejar las solicitudes relacionadas con la auditoría.
- * Proporciona endpoints para obtener logs de auditoría y registrar auditorías manuales.
+ * Controlador de consulta de la auditoría.
+ * Proporciona endpoints para listar logs, ver un registro, su historial y la actividad en lenguaje
+ * de negocio. La escritura es interna: la hacen los casos de uso del backend, nunca el cliente
+ * (AUD-F6), para que la bitácora siga siendo evidencia.
  * Requiere autenticación mediante JWT y autorización basada en roles.
  * Los roles permitidos son: ADMIN, CONTADOR, ASISTENTE, RRHH.
- * @Uri /api/audit
+ * @Uri /api/v1/core/audit
  * @roles ADMIN, CONTADOR, ASISTENTE, RRHH
  */
 @ApiSwaggerAuditoriaController()
@@ -63,7 +60,6 @@ import {
 export class AuditController {
   constructor(
     private readonly obtenerLogsUseCase: ObtenerLogsUseCase,
-    private readonly registroAuditoriaUseCase: RegistroAuditoriaUseCase,
     private readonly obtenerHistorialUseCase: ObtenerHistorialUseCase,
     private readonly listarActividadUseCase: ListarActividadUseCase,
     private readonly obtenerActividadPorIdUseCase: ObtenerActividadPorIdUseCase,
@@ -93,33 +89,6 @@ export class AuditController {
     @Req() req: FastifyRequest & { user: { id: string; rol: string } }
   ) {
     return await this.obtenerLogsUseCase.execute(queryParams, req.user);
-  }
-
-  /**
-   * Registra un log de auditoría manual.
-   * Requiere que el usuario tenga el rol de 'ADMIN', 'CONTADOR' o 'ASISTENTE' o 'RRHH'.
-   * POST /api/v1/core/audit/logs
-   * @param payload: Objeto que contiene la información del log de auditoría a registrar.
-   * @dto : AuditLogDto : {
-   *    - id: string (UUID) - Identificador único del log de auditoría (opcional).
-   *    - usuario_id: string (UUID) - Identificador del usuario que realiza la acción (opcional).
-   *    - accion: string - Acción realizada (obligatorio).
-   *    - tabla_afectada: string - Nombre de la tabla afectada (obligatorio).
-   *    - registro_id: string (UUID) - Identificador del registro afectado (obligatorio).
-   *    - valores_antes: Record<string, unknown> (opcional) - Valores antes de la acción.
-   *    - valores_despues: Record<string, unknown> (opcional) - Valores después de la acción.
-   *    - direccion_ip: string (IP) - Dirección IP del usuario que realiza la acción (opcional).
-   *  }
-   * @body: AuditLogDto - Objeto que contiene la información del log de auditoría a registrar.
-   * }
-   * @returns: El log de auditoría registrado.
-   */
-  @ApiSwaggerCrearAuditoria()
-  @Post('logs')
-  @Roles('ADMIN', 'CONTADOR', 'ASISTENTE', 'RRHH')
-  @UsePipes(new ZodValidationPipe(ObtenerAuditQuerySchema))
-  async registrarAuditoria(@Body() payload: AuditLogDto) {
-    return await this.registroAuditoriaUseCase.execute(payload);
   }
 
   /**

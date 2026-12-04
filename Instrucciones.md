@@ -194,6 +194,9 @@ docker exec -i planillas_db psql -v ON_ERROR_STOP=1 -U postgres -d planillas_db 
 
 ## 7. Configuración del Flujo de Integración en n8n (Opcional para Boletas y Haberes)
 
+> Guía detallada con pruebas de humo, diagnóstico de HMAC y limpieza:
+> [`docs/GUIA-N8N-LOCAL.md`](docs/GUIA-N8N-LOCAL.md).
+
 Si va a probar la exportación de archivos bancarios (BCP / Interbank), PLAME (`.rem` / `.jor`) o el despacho de boletas de pago por correo:
 
 1. Confirme `JYP_BACKEND_URL` en `.env` según el modo descrito en **§ 4.1** y recree n8n:

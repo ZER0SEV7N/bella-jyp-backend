@@ -1,10 +1,9 @@
 //src/modules/core/auth/use-cases/refrescarToken.useCase.ts
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as argon2 from 'argon2';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '@/common/prisma/prisma.service';
-import { construirPayloadJwt, obtenerSecretoJwt } from '../helpers/auth-token.helper';
+import { coincideHashRefreshToken, construirPayloadJwt, hashearRefreshToken, obtenerSecretoJwt } from '../helpers/auth-token.helper';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 
 /**
@@ -51,8 +50,12 @@ export class RefrescarTokenUseCase {
       throw new UnauthorizedException('Refresh token inválido o expirado.');
     }
 
+    // AUTH-F3: sin `jti` no existe búsqueda directa posible; se rechaza antes de consultar la base
+    if (!payload.jti) throw new UnauthorizedException('Sesión cerrada o token revocado.');
+
     //Validar que el usuario asociado al token exista y esté activo
     const userId = payload.sub || payload.id;
+    if (!userId) throw new UnauthorizedException('Refresh token inválido o expirado.');
 
     //Buscar el usuario en la base de datos usando Prisma
     const user = await this.prisma.usuarios.findUnique({
@@ -113,8 +116,8 @@ export class RefrescarTokenUseCase {
       }),
     ]);
 
-    // Hashear el nuevo Refresh Token antes de almacenarlo en la base de datos para mayor seguridad
-    const hashedRT = await argon2.hash(newRefreshToken, { type: argon2.argon2id });
+    // Hashear el nuevo Refresh Token con SHA-256 antes de almacenarlo para localizarlo en O(1) (AUTH-F3)
+    const hashedRT = hashearRefreshToken(newRefreshToken);
 
     // Iniciar una transacción para marcar el Refresh Token anterior como usado y almacenar el nuevo Refresh Token en la base de datos
     await this.prisma.$transaction(async (tx) => {
@@ -147,42 +150,28 @@ export class RefrescarTokenUseCase {
   }
 
   /**
-   * Metodo privado que localiza un Refresh Token activo en la base de datos.
+   * Metodo privado que localiza un Refresh Token activo en la base de datos (AUTH-F3).
+   * Busca una sola fila por el `jti` (clave primaria indexada) y compara su hash SHA-256
+   * en tiempo constante. Si no hay `jti`, el token no existe o su hash no coincide,
+   * se rechaza sin recorrer los demás tokens del usuario.
    * @param usuarioId El ID del usuario asociado al token.
    * @param jti El JWT ID del Refresh Token, si está disponible.
    * @param refreshToken El Refresh Token proporcionado por el cliente.
    * @returns El token activo encontrado o undefined si no se encuentra ninguno válido.
    */
-  private async localizarTokenActivo( usuarioId: string, jti: string | undefined, refreshToken: string ): Promise<{ id: string; token_hash: string } | undefined> {
-    // Si se proporciona un `jti` y la función `findUnique` está disponible, buscar directamente por `jti`
-    if (jti && typeof (this.prisma.tokens_seguridad as any)?.findUnique === 'function') {
-      const directo = await this.prisma.tokens_seguridad.findUnique({where: { id: jti } });
-      
-      // Validar que el token encontrado coincida con el usuario, propósito y hash del refresh token
-      if ( directo?.usuario_id === usuarioId && directo.proposito === 'REFRESH_TOKEN' && !directo.usado && directo.expira_en > new Date() &&
-       (await argon2.verify(directo.token_hash, refreshToken))) 
-        return directo;
-      
-    }
+  private async localizarTokenActivo( usuarioId: string, jti: string, refreshToken: string ): Promise<{ id: string; token_hash: string } | undefined> {
+    // Búsqueda O(1) por la clave primaria; el hash SHA-256 descarta tokens ajenos o manipulados
+    const directo = await this.prisma.tokens_seguridad.findUnique({ where: { id: jti } });
 
-    // Si no se encuentra por `jti`, buscar todos los tokens activos del usuario y verificar el hash
-    if (typeof (this.prisma.tokens_seguridad as any)?.findMany === 'function') {
-      const tokensActivos = await this.prisma.tokens_seguridad.findMany({
-        where: {
-          usuario_id: usuarioId,
-          proposito: 'REFRESH_TOKEN',
-          usado: false,
-          expira_en: { gt: new Date() }
-        },
-      });
+    if (
+      !directo ||
+      directo.usuario_id !== usuarioId ||
+      directo.proposito !== 'REFRESH_TOKEN' ||
+      directo.usado ||
+      directo.expira_en <= new Date()
+    )
+      return undefined;
 
-      // Verificar cada token activo para encontrar uno que coincida con el hash del refresh token proporcionado
-      for (const candidato of tokensActivos) {
-        if (await argon2.verify(candidato.token_hash, refreshToken)) 
-          return candidato;
-      }
-    }
-
-    return undefined;
+    return coincideHashRefreshToken(directo.token_hash, refreshToken) ? directo : undefined;
   }
 }

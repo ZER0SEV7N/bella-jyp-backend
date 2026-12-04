@@ -1,5 +1,6 @@
 //src/modules/asistencia/services/generacion-masiva-asistencia.service.ts
 import { ServerTime } from '@/common/utils/server-time';
+import { mapConLimite } from '@/common/utils/concurrencia.util';
 import { GenerarIncidenciaEmpleadoUseCase } from '../use-cases/Incidencias/generarIncidenciaEmpleado.useCase';
 import { criterioVigenciaEnPeriodo } from '../helpers/criterio-vigencia.helper';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
@@ -8,9 +9,17 @@ import type { GenerarIncidenciasPeriodoDto } from '@jyp/shared-contracts';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
 /**
+ * Tope de generaciones simultáneas del cierre de asistencia (ASI-F7).
+ * Se mantiene por debajo de `DB_POOL_MAX / 2` para no agotar el pool con el lote de 25–50
+ * colaboradores que envía el frontend.
+ */
+export const CONCURRENCIA_ASISTENCIA_DEFECTO = 6;
+
+/**
  * Servicio para la generación masiva de incidencias de asistencia.
  * Este servicio selecciona colaboradores cuyo vínculo se cruza con el período y genera sus incidencias.
- * Cada colaborador se procesa en su propia transacción; un error en un lote general se devuelve en el detalle.
+ * Cada colaborador se procesa en su propia transacción, con concurrencia acotada; un error en un lote
+ * general se devuelve en el detalle sin tumbar al resto.
  * @requires - PrismaService para acceder a la base de datos y realizar operaciones de lectura y escritura.
  * @requires - GenerarIncidenciaEmpleadoUseCase para generar las incidencias de asistencia de cada empleado.
  */
@@ -52,8 +61,9 @@ export class GeneracionMasivaAsistenciaService {
 
         //Se procesa cada empleado en el lote, generando las incidencias de asistencia y registrando los resultados.
         const lote = empleados.slice(0, dto.limite);
-        //Se procesan los empleados del lote en paralelo, conservando el orden de los resultados.
-        const resultados = await Promise.all(lote.map(async (empleado) => {
+        //Se procesan los empleados del lote con un tope de concurrencia, conservando el orden de los resultados.
+        //Un conflicto (409) o error de negocio de un colaborador queda en su detalle y el resto continúa.
+        const resultados = await mapConLimite(lote, CONCURRENCIA_ASISTENCIA_DEFECTO, async (empleado) => {
             try {
                 const resumen = await this.asistencia.execute(empleado.id, dto.periodo, actor);
                 return { empleado_id: empleado.id, id: resumen.id, estado: resumen.estado };
@@ -61,7 +71,7 @@ export class GeneracionMasivaAsistenciaService {
                 if (dto.empleado_id) throw error;
                 return { empleado_id: empleado.id, error: mensajeErrorIncidencia(error) };
             }
-        }));
+        });
 
         //Se devuelve un objeto con el resumen del procesamiento, incluyendo el número de empleados procesados, los errores encontrados y el cursor para la siguiente página.
         return {

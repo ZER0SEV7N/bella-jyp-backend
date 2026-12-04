@@ -83,6 +83,9 @@ Las operaciones mutables utilizan `transaccionAuditada(prisma, actor, callback)`
 
 ## 6. Módulo de Integraciones y Canal M2M con n8n
 
+> Guía local paso a paso, con pruebas de humo y diagnóstico de HMAC:
+> [`docs/GUIA-N8N-LOCAL.md`](docs/GUIA-N8N-LOCAL.md).
+
 El módulo `src/modules/integraciones/` implementa el patrón **Transactional Outbox** sobre la tabla `integracion_trabajo`:
 
 1. **Solicitud de exportación (`POST /api/v1/integraciones/exportaciones`)**: Valida que las planillas seleccionadas estén en estado `CONGELADO` o `DECLARADO` y registra el trabajo cifrando la configuración con `AES-256-GCM`.

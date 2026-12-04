@@ -1,6 +1,6 @@
 //test/modules/RRHH/contrato/crearContrato.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { CrearContratoUseCase } from '@/modules/RRHH/contrato/use-cases/crearContrato.useCase';
 import { CrearContratoDto } from '@jyp/shared-contracts';
@@ -125,6 +125,65 @@ describe('CrearContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
             mockPrismaService.contratos.findFirst.mockResolvedValue({ id: 'contrato-vigente-1' });
 
             await expect(useCase.execute(dtoCrear)).rejects.toThrow(ConflictException);
+            expect(mockPrismaService.contratos.create).not.toHaveBeenCalled();
+        });
+
+        it('CON-M1: Debe rechazar una modalidad fuera del catálogo antes de consultar la BD', async () => {
+            // Arrange
+            const dtoInvalido = { ...dtoCrear, tipo_modalidad: 'INDETERMINADO' } as CrearContratoDto;
+
+            // Act & Assert
+            await expect(useCase.execute(dtoInvalido)).rejects.toThrow(BadRequestException);
+            expect(mockPrismaService.empleados.findUnique).not.toHaveBeenCalled();
+            expect(mockPrismaService.contratos.create).not.toHaveBeenCalled();
+        });
+
+        it('CON-M1: Debe rechazar la creación si falta la modalidad', async () => {
+            // Arrange
+            const dtoSinModalidad = { ...dtoCrear, tipo_modalidad: undefined } as unknown as CrearContratoDto;
+
+            // Act & Assert
+            await expect(useCase.execute(dtoSinModalidad)).rejects.toThrow(BadRequestException);
+            expect(mockPrismaService.empleados.findUnique).not.toHaveBeenCalled();
+        });
+
+        it('CON-M1: Debe permitir un contrato INDEFINIDO sin fecha de fin', async () => {
+            // Arrange
+            mockPrismaService.empleados.findUnique.mockResolvedValue({
+                id: mockEmpleadoId,
+                activo: true,
+                deleted_at: null,
+            });
+            mockPrismaService.contratos.create.mockImplementation(({ data }) => Promise.resolve(data));
+            const dtoIndefinido = {
+                ...dtoCrear,
+                tipo_modalidad: 'INDEFINIDO',
+                fecha_fin: null,
+            } as unknown as CrearContratoDto;
+
+            // Act
+            const result = await useCase.execute(dtoIndefinido);
+
+            // Assert
+            expect(result.tipo_modalidad).toBe('INDEFINIDO');
+            expect(result.fecha_fin).toBeNull();
+        });
+
+        it('CON-M1: Debe rechazar un INDEFINIDO con fecha de fin', async () => {
+            // Arrange
+            const dtoIndefinidoConFin = { ...dtoCrear, tipo_modalidad: 'INDEFINIDO' } as CrearContratoDto;
+
+            // Act & Assert
+            await expect(useCase.execute(dtoIndefinidoConFin)).rejects.toThrow(BadRequestException);
+            expect(mockPrismaService.contratos.create).not.toHaveBeenCalled();
+        });
+
+        it('CON-M1: Debe rechazar una modalidad a plazo sin fecha de fin', async () => {
+            // Arrange
+            const dtoSinFin = { ...dtoCrear, fecha_fin: null } as CrearContratoDto;
+
+            // Act & Assert
+            await expect(useCase.execute(dtoSinFin)).rejects.toThrow(BadRequestException);
             expect(mockPrismaService.contratos.create).not.toHaveBeenCalled();
         });
     });
