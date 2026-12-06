@@ -15,6 +15,9 @@ import { applyDecorators } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConsumes,
+  ApiExtension,
+  ApiOperation,
+  ApiProduces,
   ApiQuery,
   ApiResponse,
   ApiTags,
@@ -22,6 +25,7 @@ import {
 import type { SchemaObject } from '@nestjs/swagger';
 
 const ROLES_DERECHOHABIENTE = ['ADMIN', 'RRHH'];
+const ROLES_DESCARGA_SUSTENTO = ['ADMIN', 'RRHH', 'CONTADOR', 'EMPLEADO'];
 
 const respuestaDerechohabienteBase: Record<string, SchemaObject> = {
   id: { type: 'string', format: 'uuid' },
@@ -223,6 +227,43 @@ export function ApiSwaggerReactivarDerechohabiente() {
         'Restaura un derechohabiente dado de baja estableciendo `activo: true` y limpiando `deleted_at`. Responde 400 si ya está activo.',
       roles: ROLES_DERECHOHABIENTE,
       respuesta: { type: 'object', properties: respuestaDerechohabienteBase },
+    })
+  );
+}
+
+/**
+ * Documenta `GET /api/v1/rrhh/derechohabientes/sustento/:id/descargar`.
+ */
+export function ApiSwaggerDescargarSustento() {
+  return applyDecorators(
+    ApiIdentificador('id'),
+    ApiOperation({
+      summary: 'Descargar sustento documental de derechohabiente',
+      description:
+        'Envía el archivo del sustento desde `archivos/derechohabientes`. Valida que la URL almacenada pertenezca a esa carpeta y tenga extensión `.pdf`, `.doc` o `.docx` (400); verifica que el sustento y su derechohabiente no estén eliminados (404) y, si el rol es EMPLEADO, que tenga `empleado_id` (403) y que el derechohabiente le pertenezca (404). Si el archivo no existe en disco responde 400 (`El archivo solicitado no existe.`).',
+    }),
+    ApiExtension('x-roles', ROLES_DESCARGA_SUSTENTO),
+    ApiProduces(
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ),
+    ApiResponse({
+      status: 200,
+      description: 'Archivo del sustento descargado correctamente.',
+      content: {
+        'application/pdf': { schema: { type: 'string', format: 'binary' } },
+        'application/msword': {
+          schema: { type: 'string', format: 'binary' },
+        },
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+          { schema: { type: 'string', format: 'binary' } },
+      },
+    }),
+    ApiResponse({
+      status: 400,
+      description:
+        "La ruta almacenada es inválida o el archivo no existe en disco ('El archivo solicitado no existe.').",
     })
   );
 }

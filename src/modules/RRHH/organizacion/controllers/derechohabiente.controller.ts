@@ -14,10 +14,13 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  Res,
   BadRequestException,
 } from '@nestjs/common';
 //Importaciones de Fastify
-import type { FastifyRequest } from 'fastify';
+import type { FastifyRequest, FastifyReply } from 'fastify';
+//Importaciones del sistema de archivos
+import * as fs from 'node:fs';
 //Importaciones de validaciones
 import { JwtAccessGuard } from '@/common/guards/jwt-access.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -28,6 +31,7 @@ import { RegistrarDerechohabienteUseCase } from '../use-cases/derechohabiente/re
 import { SubirSustentoDerechohabienteUseCase } from '../use-cases/derechohabiente/subirSustento.useCase';
 import { ListarDerechohabientesUseCase } from '../use-cases/derechohabiente/listarDerechohabientes.useCase';
 import { EstadoDerechohabienteUseCase } from '../use-cases/derechohabiente/estadoDerechohabiente.useCase';
+import { DescargarSustentoDerechohabienteUseCase } from '../use-cases/derechohabiente/descargarSustento.useCase';
 //Dto y schemas
 import {
   RegistrarDerechohabienteSchema,
@@ -46,6 +50,7 @@ import {
   ApiSwaggerDesactivarDerechohabiente,
   ApiSwaggerReactivarDerechohabiente,
   ApiDetalleDerechohabiente,
+  ApiSwaggerDescargarSustento,
 } from '../decorators/derechohabiente-swagger.decorator';
 
 /**
@@ -58,6 +63,7 @@ import {
  * - DELETE /api/v1/rrhh/derechohabientes/:id/desactivar: Desactivar un derechohabiente.
  * - PATCH /api/v1/rrhh/derechohabientes/:id/reactivar: Reactivar un derechohabiente previamente desactivado.
  * - POST /api/v1/rrhh/derechohabientes/sustento/abrir: Subir un sustento documental para un derechohabiente.
+ * - GET /api/v1/rrhh/derechohabientes/sustento/:id/descargar: Descargar o abrir un sustento documental.
  */
 @Controller('api/v1/rrhh/derechohabientes')
 @UseGuards(JwtAccessGuard, RolesGuard)
@@ -67,7 +73,8 @@ export class DerechohabienteController {
     private readonly registrarUseCase: RegistrarDerechohabienteUseCase,
     private readonly subirSustentoUseCase: SubirSustentoDerechohabienteUseCase,
     private readonly listarUseCase: ListarDerechohabientesUseCase,
-    private readonly estadoUseCase: EstadoDerechohabienteUseCase
+    private readonly estadoUseCase: EstadoDerechohabienteUseCase,
+    private readonly descargarSustentoUseCase: DescargarSustentoDerechohabienteUseCase
   ) {}
 
   /**
@@ -197,6 +204,32 @@ export class DerechohabienteController {
   @Roles('ADMIN', 'RRHH')
   async reactivar(@Param('id', ParseUUIDPipe) id: string) {
     return await this.estadoUseCase.reactivar(id);
+  }
+
+  /**
+   * Endpoint para descargar o abrir un sustento documental de un derechohabiente.
+   * @Get /api/v1/rrhh/derechohabientes/sustento/:id/descargar
+   * @Roles ('ADMIN', 'RRHH', 'CONTADOR', 'EMPLEADO') - Mismo control de acceso que la descarga de contratos.
+   * @param id - ID del sustento documental (registro en derechohabiente_documentos).
+   * @returns - El archivo almacenado como respuesta, con su tipo de contenido según la extensión.
+   * @throws NotFoundException si el sustento no existe, fue eliminado o no pertenece al colaborador.
+   * @throws ForbiddenException si un usuario EMPLEADO no tiene un colaborador asociado.
+   * @throws BadRequestException si la ruta almacenada es inválida o el archivo no existe en disco.
+   */
+  @Get('sustento/:id/descargar')
+  @ApiSwaggerDescargarSustento()
+  @Roles('ADMIN', 'RRHH', 'CONTADOR', 'EMPLEADO')
+  async descargarSustento(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: FastifyReply,
+    @Req() req: FastifyRequest & { user: { rol: string; empleado_id?: string } }
+  ) {
+    const { rutaArchivo, tipoContenido } =
+      await this.descargarSustentoUseCase.execute(id, req.user);
+
+    //Enviar el archivo como respuesta en streaming, igual que la descarga de contratos.
+    const stream = fs.createReadStream(rutaArchivo);
+    res.type(tipoContenido).send(stream);
   }
 
   @Get(':id')

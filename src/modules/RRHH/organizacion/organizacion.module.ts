@@ -39,6 +39,7 @@ import { RegistrarDerechohabienteUseCase } from './use-cases/derechohabiente/reg
 import { SubirSustentoDerechohabienteUseCase } from './use-cases/derechohabiente/subirSustento.useCase';
 import { ListarDerechohabientesUseCase } from './use-cases/derechohabiente/listarDerechohabientes.useCase';
 import { EstadoDerechohabienteUseCase } from './use-cases/derechohabiente/estadoDerechohabiente.useCase';
+import { DescargarSustentoDerechohabienteUseCase } from './use-cases/derechohabiente/descargarSustento.useCase';
 // --- SERVICIOS Y WORKERS ---
 import { ReniecAdapter } from './services/reniec.adapter';
 import { CargaMasivaProcessor } from '@/workers/carga-masiva/carga-masiva.processor';
@@ -95,6 +96,7 @@ import { ObtenerDatosReniecUseCase } from './use-cases/empleado/obtenerDatosReni
     SubirSustentoDerechohabienteUseCase,
     ListarDerechohabientesUseCase,
     EstadoDerechohabienteUseCase,
+    DescargarSustentoDerechohabienteUseCase,
     //Adaptadores Externos
     ReniecAdapter
   ],
