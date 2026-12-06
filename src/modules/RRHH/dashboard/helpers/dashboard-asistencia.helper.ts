@@ -1,7 +1,10 @@
 //src/modules/RRHH/dashboard/helpers/dashboard-asistencia.helper.ts
 import type { DashboardRrhhResponseDto } from '@jyp/shared-contracts';
+import type { PrismaService } from '@/common/prisma/prisma.service';
 import { ALERTA_SIN_JORNADA } from '@/modules/asistencia/helpers/acciones-resumen.helper';
 import { redondearDosDecimales } from './dashboard-dotacion.helper';
+import type { ContextoFechasDashboard } from './dashboard-fechas.helper';
+import { whereVinculoActivoEnDia } from './dashboard-vinculo.helper';
 
 type AsistenciaSemanaDashboard = DashboardRrhhResponseDto['asistencia_semana'];
 type DiaAsistenciaSemana = AsistenciaSemanaDashboard['dias'][number];
@@ -186,5 +189,83 @@ export function construirAsistenciaSemana(
         ? new Date(ultimaActualizacionMs).toISOString()
         : null,
     dias_empleado_sin_jornada: diasEmpleadoSinJornada,
+  };
+}
+
+/**
+ * Resumen de asistencia semanal del dashboard.
+ *
+ * @param prisma Cliente de Prisma.
+ * @param fechas Contexto temporal del dashboard.
+ * @returns Bloque `asistencia_semana`.
+ */
+export async function obtenerAsistenciaSemanaDashboard(
+  prisma: PrismaService,
+  fechas: ContextoFechasDashboard
+): Promise<DashboardRrhhResponseDto['asistencia_semana']> {
+  const filas = fechas.periodosSemana.length
+    ? await prisma.incidencias_mes.findMany({
+        where: {
+          periodo: { in: fechas.periodosSemana },
+        },
+        select: {
+          detalle: true,
+          actualizado_en: true,
+        },
+      })
+    : [];
+
+  return construirAsistenciaSemana(
+    fechas.fechasSemanaVisibles,
+    fechas.semanaDesde,
+    fechas.semanaHasta,
+    filas
+  );
+}
+
+/**
+ * Contrato mínimo del contador de incidencias para evitar acoplar el helper
+ * al caso de uso completo.
+ */
+export interface ContadorIncidenciasMes {
+  execute(parametros: { periodo: string }): Promise<{
+    PENDIENTE: number;
+    APROBADO: number;
+    RECHAZADO: number;
+  }>;
+}
+
+/**
+ * Estado del cierre de asistencia del período.
+ *
+ * @param prisma Cliente de Prisma.
+ * @param contador Contador de incidencias del mes.
+ * @param fechas Contexto temporal del dashboard.
+ * @returns Bloque `cierre_asistencia`.
+ */
+export async function obtenerCierreAsistenciaDashboard(
+  prisma: PrismaService,
+  contador: ContadorIncidenciasMes,
+  fechas: ContextoFechasDashboard
+): Promise<DashboardRrhhResponseDto['cierre_asistencia']> {
+  const [totales, sinCalcular] = await Promise.all([
+    contador.execute({ periodo: fechas.periodo }),
+    prisma.empleados.count({
+      where: {
+        vinculos_laborales: {
+          some: whereVinculoActivoEnDia(fechas.fechaCorte),
+        },
+        incidencias: {
+          none: { periodo: fechas.periodo },
+        },
+      },
+    }),
+  ]);
+
+  return {
+    pendientes: totales.PENDIENTE,
+    aprobados: totales.APROBADO,
+    rechazados: totales.RECHAZADO,
+    sin_calcular: sinCalcular,
   };
 }

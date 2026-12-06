@@ -58,7 +58,6 @@ BEGIN
         + (SELECT count(*) FROM novedad_planilla WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
         + (SELECT count(*) FROM adelanto_desembolso WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
         + (SELECT count(*) FROM usuarios WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
-        + (SELECT count(*) FROM vinculo_laboral WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
         + (SELECT count(*) FROM adelanto_desembolso WHERE solicitud_id IN (
               SELECT s.id FROM solicitud s WHERE s.empleado_id IN (SELECT id FROM demo_dashboard_limpieza)))
         + (SELECT count(*) FROM vacacion WHERE solicitud_id IN (
@@ -78,6 +77,7 @@ DELETE FROM asistencia_jornada WHERE empleado_id IN (SELECT id FROM demo_dashboa
 DELETE FROM incidencias_mes WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza);
 DELETE FROM solicitud WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza);
 DELETE FROM contratos WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza);
+DELETE FROM vinculo_laboral WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza);
 DELETE FROM empleados WHERE id IN (SELECT id FROM demo_dashboard_limpieza);
 
 SET session_replication_role = origin;
@@ -94,6 +94,7 @@ BEGIN
         + (SELECT count(*) FROM incidencias_mes WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
         + (SELECT count(*) FROM solicitud WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
         + (SELECT count(*) FROM contratos WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
+        + (SELECT count(*) FROM vinculo_laboral WHERE empleado_id IN (SELECT id FROM demo_dashboard_limpieza))
     INTO v_restantes;
 
     IF v_restantes > 0 THEN
