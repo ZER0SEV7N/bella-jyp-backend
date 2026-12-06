@@ -6,6 +6,11 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import {
+  validarEmpleadoTitular,
+  validarDocumentoDerechohabiente,
+  validarEdadSegunVinculo,
+} from './helper/validarDerechoHabiente.helper';
 
 /**
  * Caso de uso para cambiar el estado de un derechohabiente, permitiendo su desactivación.
@@ -58,48 +63,53 @@ export class EstadoDerechohabienteUseCase {
 
   /**
    * Metodo para reactivar un derechohabiente previamente desactivado.
+   * Aplica las mismas validaciones que el registro inicial: titular activo,
+   * documento no duplicado y edad coherente con el vínculo familiar.
    * @param id - ID del derechohabiente a reactivar.
    * @returns - El derechohabiente reactivado con su estado actualizado.
-   * @throws NotFoundException si el derechohabiente no existe.
-   * @throws BadRequestException si el derechohabiente ya está activo.
-   * @throws InternalServerErrorException si ocurre un error al actualizar la base de datos.
+   * @throws NotFoundException si el derechohabiente no existe o el titular está cesado.
+   * @throws BadRequestException si el derechohabiente ya está activo o la edad no es válida.
+   * @throws ConflictException si otro derechohabiente activo ya tiene el mismo documento.
    */
   async reactivar(id: string) {
-    try {
-      const familiar = await this.prisma.derechohabientes.findUnique({
-        where: { id },
+    const familiar = await this.prisma.derechohabientes.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        empleado_id: true,
+        nro_documento: true,
+        vinculo: true,
+        fecha_nacimiento: true,
+        activo: true,
+        deleted_at: true,
+      },
+    });
+
+    if (!familiar)
+      throw new NotFoundException({
+        title: 'Derechohabiente no encontrado',
+        detail: 'El registro especificado no existe.',
       });
 
-      if (!familiar)
-        throw new NotFoundException({
-          title: 'Derechohabiente no encontrado',
-          detail: 'El registro especificado no existe.',
-        });
-
-      if (familiar.activo && familiar.deleted_at === null)
-        throw new BadRequestException({
-          title: 'Derechohabiente ya activo',
-          detail: 'El familiar ya se encuentra activo en el sistema.',
-        });
-
-      return await this.prisma.derechohabientes.update({
-        where: { id },
-        data: { activo: true, deleted_at: null },
+    if (familiar.activo && familiar.deleted_at === null)
+      throw new BadRequestException({
+        title: 'Derechohabiente ya activo',
+        detail: 'El familiar ya se encuentra activo en el sistema.',
       });
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      )
-        throw error;
 
-      throw new InternalServerErrorException({
-        title: 'Error al Reactivar Derechohabiente',
-        detail:
-          error instanceof Error
-            ? error.message
-            : 'Fallo interno al reactivar el familiar.',
-      });
-    }
+    //Mismas validaciones de negocio que el registro inicial
+    await validarEmpleadoTitular(this.prisma, familiar.empleado_id);
+    await validarDocumentoDerechohabiente(
+      this.prisma,
+      familiar.empleado_id,
+      familiar.nro_documento,
+      familiar.id
+    );
+    validarEdadSegunVinculo(familiar.vinculo, familiar.fecha_nacimiento);
+
+    return await this.prisma.derechohabientes.update({
+      where: { id },
+      data: { activo: true, deleted_at: null },
+    });
   }
 }
