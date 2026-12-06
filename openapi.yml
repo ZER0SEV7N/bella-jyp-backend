@@ -2565,7 +2565,7 @@ paths:
             application/json:
               schema:
                 example:
-                  access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  access_token: token-de-ejemplo
                   expires_in: 900
                   usuario:
                     id: c2eebc11-9c0b-4ef8-bb6d-6bb9bd380aaa
@@ -2711,7 +2711,7 @@ paths:
             application/json:
               schema:
                 example:
-                  access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.nuevoToken...
+                  access_token: token-de-ejemplo-renovado
                   expires_in: 900
         '401':
           description: Cookie ausente, token revocado en Redis o expirado.
