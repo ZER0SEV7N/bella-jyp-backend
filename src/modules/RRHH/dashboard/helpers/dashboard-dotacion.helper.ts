@@ -1,5 +1,9 @@
 //src/modules/RRHH/dashboard/helpers/dashboard-dotacion.helper.ts
 import type { DashboardRrhhResponseDto } from '@jyp/shared-contracts';
+import type { PrismaService } from '@/common/prisma/prisma.service';
+import { ServerTime } from '@/common/utils/server-time';
+import type { ContextoFechasDashboard } from './dashboard-fechas.helper';
+import { whereVinculoActivoEnDia } from './dashboard-vinculo.helper';
 
 type AreaDistribucionDto =
   DashboardRrhhResponseDto['dotacion']['distribucion_areas'][number];
@@ -72,4 +76,129 @@ export function construirDistribucionAreas(
         b.total_empleados - a.total_empleados ||
         a.nombre.localeCompare(b.nombre)
     );
+}
+
+/**
+ * Calcula la dotación y rotación del período sobre `vinculo_laboral`.
+ * Cada alta y cada cese corresponde a un vínculo, por lo que un reingreso cuenta
+ * como un alta nueva sin perder el cierre anterior (D7).
+ *
+ * @param prisma Cliente de Prisma.
+ * @param fechas Contexto temporal del dashboard.
+ * @returns Bloque `dotacion` de la respuesta.
+ */
+export async function obtenerDotacionDashboard(
+  prisma: PrismaService,
+  fechas: ContextoFechasDashboard
+): Promise<DashboardRrhhResponseDto['dotacion']> {
+  const primerDiaMes = ServerTime.desdeFechaSimple(fechas.primerDiaMes);
+  const fechaCorte = ServerTime.desdeFechaSimple(fechas.fechaCorte);
+  const primerDiaAnterior = ServerTime.desdeFechaSimple(
+    fechas.primerDiaMesAnterior
+  );
+  const ultimoDiaAnterior = ServerTime.desdeFechaSimple(
+    fechas.ultimoDiaMesAnterior
+  );
+
+  const whereActivosCorte = whereVinculoActivoEnDia(fechas.fechaCorte);
+
+  const [
+    totalActivos,
+    activosDia1,
+    altasMes,
+    cesesMes,
+    prevActivosCorte,
+    prevActivosDia1,
+    prevAltas,
+    prevCeses,
+    vinculosActivosCorte,
+  ] = await Promise.all([
+    prisma.vinculo_laboral.count({ where: whereActivosCorte }),
+    prisma.vinculo_laboral.count({
+      where: whereVinculoActivoEnDia(fechas.primerDiaMes),
+    }),
+    prisma.vinculo_laboral.count({
+      where: { fecha_inicio: { gte: primerDiaMes, lte: fechaCorte } },
+    }),
+    prisma.vinculo_laboral.count({
+      where: { fecha_cese: { gte: primerDiaMes, lte: fechaCorte } },
+    }),
+    prisma.vinculo_laboral.count({
+      where: whereVinculoActivoEnDia(fechas.ultimoDiaMesAnterior),
+    }),
+    prisma.vinculo_laboral.count({
+      where: whereVinculoActivoEnDia(fechas.primerDiaMesAnterior),
+    }),
+    prisma.vinculo_laboral.count({
+      where: {
+        fecha_inicio: { gte: primerDiaAnterior, lte: ultimoDiaAnterior },
+      },
+    }),
+    prisma.vinculo_laboral.count({
+      where: {
+        fecha_cese: { gte: primerDiaAnterior, lte: ultimoDiaAnterior },
+      },
+    }),
+    prisma.vinculo_laboral.findMany({
+      where: whereActivosCorte,
+      select: {
+        empleado_id: true,
+        empleados: { select: { area_id: true } },
+      },
+      distinct: ['empleado_id'],
+    }),
+  ]);
+
+  // Agrupar los colaboradores activos por área a partir de sus vínculos laborales.
+  const totalPorArea = new Map<string, number>();
+  for (const vinculo of vinculosActivosCorte) {
+    const areaId = vinculo.empleados.area_id;
+    totalPorArea.set(areaId, (totalPorArea.get(areaId) ?? 0) + 1);
+  }
+
+  const areaIds = Array.from(totalPorArea.keys());
+  const areas = areaIds.length
+    ? await prisma.area.findMany({
+        where: { id: { in: areaIds } },
+        select: { id: true, nombre: true },
+      })
+    : [];
+  const nombrePorArea = new Map(areas.map((a) => [a.id, a.nombre]));
+
+  const distribucionAreas = construirDistribucionAreas(
+    areaIds.map((areaId) => ({
+      area_id: areaId,
+      nombre: nombrePorArea.get(areaId) ?? 'Sin Área',
+      total_empleados: totalPorArea.get(areaId) ?? 0,
+    })),
+    totalActivos
+  );
+
+  const rotacionActual = calcularRotacionPorcentaje(
+    cesesMes,
+    activosDia1,
+    totalActivos
+  );
+  const rotacionAnterior = calcularRotacionPorcentaje(
+    prevCeses,
+    prevActivosDia1,
+    prevActivosCorte
+  );
+
+  return {
+    total_activos: totalActivos,
+    altas_mes: altasMes,
+    ceses_mes: cesesMes,
+    rotacion_porcentaje: rotacionActual,
+    comparacion: {
+      periodo: fechas.periodoAnterior,
+      activos: prevActivosCorte,
+      altas: prevAltas,
+      ceses: prevCeses,
+      rotacion_puntos_porcentuales: redondearDosDecimales(
+        rotacionActual - rotacionAnterior
+      ),
+    },
+    distribucion_areas: distribucionAreas,
+  };
 }

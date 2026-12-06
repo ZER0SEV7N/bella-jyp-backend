@@ -2565,7 +2565,7 @@ paths:
             application/json:
               schema:
                 example:
-                  access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  access_token: token-de-ejemplo
                   expires_in: 900
                   usuario:
                     id: c2eebc11-9c0b-4ef8-bb6d-6bb9bd380aaa
@@ -2711,7 +2711,7 @@ paths:
             application/json:
               schema:
                 example:
-                  access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.nuevoToken...
+                  access_token: token-de-ejemplo-renovado
                   expires_in: 900
         '401':
           description: Cookie ausente, token revocado en Redis o expirado.
@@ -7585,6 +7585,50 @@ paths:
       security:
       - JWT-auth: []
       summary: Adjuntar sustento documental probatorio (PDF / Word)
+      tags:
+      - RRHH - Derechohabientes
+  /api/v1/rrhh/derechohabientes/sustento/{id}/descargar:
+    get:
+      description: "Envía el archivo del sustento desde `archivos/derechohabientes`.\n        - **Seguridad**:\
+        \ valida que la URL almacenada pertenezca a esa carpeta y tenga extensión `.pdf`, `.doc` o `.docx`.\n\
+        \        - **Control de acceso**: mismo que la descarga de contratos (`ADMIN`, `RRHH`, `CONTADOR`,\
+        \ `EMPLEADO`); un `EMPLEADO` solo puede descargar los sustentos de sus propios derechohabientes."
+      operationId: DerechohabienteController_descargarSustento
+      parameters:
+      - name: id
+        required: true
+        in: path
+        description: UUID del sustento documental (registro en derechohabiente_documentos)
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Archivo del sustento retornado en streaming según su extensión.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/msword:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Ruta almacenada inválida o archivo inexistente en disco.
+        '401':
+          description: No autenticado.
+        '403':
+          description: El usuario EMPLEADO no tiene un colaborador asociado.
+        '404':
+          description: El sustento no existe, fue eliminado o no pertenece al colaborador.
+      security:
+      - JWT-auth: []
+      summary: Descargar sustento documental de derechohabiente
       tags:
       - RRHH - Derechohabientes
   /api/v1/rrhh/derechohabientes/{id}:

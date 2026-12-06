@@ -433,4 +433,13 @@ FROM demo_dashboard_faltas f
 WHERE f.orden = 2
   AND NOT EXISTS (SELECT 1 FROM solicitud s WHERE s.codigo = 'SOL-2026-908');
 
+-- EMP-M4: asegurar el vínculo laboral de los empleados demo ya creados.
+-- Idempotente: solo inserta para empleados que todavía no tienen ningún vínculo.
+INSERT INTO vinculo_laboral (id, empleado_id, fecha_inicio, fecha_cese)
+SELECT gen_random_uuid(), e.id, e.fecha_inicio, e.fecha_cese
+FROM empleados e
+WHERE NOT EXISTS (
+    SELECT 1 FROM vinculo_laboral v WHERE v.empleado_id = e.id
+);
+
 COMMIT;

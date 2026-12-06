@@ -29,6 +29,7 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
   const mockPrismaService = {
     $transaction: jest.fn((cb) => cb(mockPrismaService)),
     empleados: { upsert: jest.fn() },
+    vinculo_laboral: { findFirst: jest.fn(), create: jest.fn() },
     dato_financiero: { upsert: jest.fn() },
   };
 
@@ -115,6 +116,10 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     mockPrismaService.dato_financiero.upsert.mockResolvedValue({
       id: 'df-uuid-1',
     });
+    mockPrismaService.vinculo_laboral.findFirst.mockResolvedValue(null);
+    mockPrismaService.vinculo_laboral.create.mockResolvedValue({
+      id: 'vinculo-uuid-1',
+    });
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -155,6 +160,43 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           }),
         })
       );
+    });
+
+    it('Debe abrir el vínculo laboral inicial del alta masiva con la fecha de ingreso', async () => {
+      // Arrange
+      mockPrismaService.empleados.upsert.mockResolvedValue({
+        id: 'emp-uuid-1',
+        nro_documento: '72345678',
+      });
+
+      // Act
+      await useCase.execute(mockFilaBase, 'job-vinculo', crearContexto());
+
+      // Assert
+      expect(mockPrismaService.vinculo_laboral.create).toHaveBeenCalledWith({
+        data: {
+          id: 'mock-generated-uuid',
+          empleado_id: 'emp-uuid-1',
+          fecha_inicio: new Date('2026-01-15T00:00:00.000Z'),
+        },
+      });
+    });
+
+    it('Debe evitar duplicar el vínculo si la carga masiva reprocesa un empleado existente', async () => {
+      // Arrange
+      mockPrismaService.empleados.upsert.mockResolvedValue({
+        id: 'emp-existente',
+        nro_documento: '72345678',
+      });
+      mockPrismaService.vinculo_laboral.findFirst.mockResolvedValue({
+        id: 'vinculo-existente',
+      });
+
+      // Act
+      await useCase.execute(mockFilaBase, 'job-reintento', crearContexto());
+
+      // Assert
+      expect(mockPrismaService.vinculo_laboral.create).not.toHaveBeenCalled();
     });
 
     it('Debe persistir el documento y el régimen AFP desde el contexto', async () => {

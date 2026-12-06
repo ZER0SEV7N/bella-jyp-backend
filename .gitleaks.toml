@@ -12,5 +12,6 @@ paths = [
   '''^pnpm-lock\.yaml$''',
   '''^package-lock\.json$''',
   '''^openapi\.yml$''',
+  '''^openapi\.json$''',
   '''^test/''',
 ]

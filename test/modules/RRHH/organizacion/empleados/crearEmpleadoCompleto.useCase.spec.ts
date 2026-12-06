@@ -162,6 +162,10 @@ describe('CrearEmpladoCompletoUseCase', () => {
       empleados: {
         create: jest.fn().mockResolvedValue({ id: 'uuid-generado' }),
       },
+      vinculo_laboral: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'vinculo-1' }),
+      },
       regimen_pension: {
         findUnique: jest
           .fn()
@@ -205,8 +209,24 @@ describe('CrearEmpladoCompletoUseCase', () => {
       await expect(useCase.execute(crearDto())).resolves.toBe(creado);
     });
 
-    it('guarda los datos del empleado limpios y con los valores fijos esperados', async () => {
+    it('Debe abrir el vínculo laboral inicial con la fecha de ingreso del alta completa', async () => {
+      // Arrange: sin vínculo previo y con alta exitosa
+      prisma.vinculo_laboral.findFirst.mockResolvedValue(null);
+
+      // Act
       await useCase.execute(crearDto());
+
+      // Assert
+      expect(prisma.vinculo_laboral.create).toHaveBeenCalledWith({
+        data: {
+          id: 'uuid-generado',
+          empleado_id: 'uuid-generado',
+          fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+        },
+      });
+    });
+
+    it('guarda los datos del empleado limpios y con los valores fijos esperados', async () => {      await useCase.execute(crearDto());
       const data = dataCreada();
 
       expect(data).toMatchObject({

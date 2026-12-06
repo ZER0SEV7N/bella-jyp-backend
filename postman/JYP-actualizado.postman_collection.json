@@ -2004,7 +2004,28 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Respuesta sin error de servidor',()=>pm.expect(pm.response.code).to.be.below(500));",
-                  "if(pm.response.code<300&&pm.response.headers.get('Content-Type')?.includes('application/json')){const d=pm.response.json().data;const fila=Array.isArray(d)?d[0]:Array.isArray(d?.data)?d.data[0]:d;if(fila?.id)pm.environment.set('derechohabiente_id',fila.id);}"
+                  "if(pm.response.code<300&&pm.response.headers.get('Content-Type')?.includes('application/json')){const d=pm.response.json().data;const fila=Array.isArray(d)?d[0]:Array.isArray(d?.data)?d.data[0]:d;if(fila?.id)pm.environment.set('derechohabiente_id',fila.id);}",
+                  "if(pm.response.code<300){const d=pm.response.json().data;if(d.id)pm.environment.set('sustento_id',d.id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET · descargarSustento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/rrhh/derechohabientes/sustento/{{sustento_id}}/descargar",
+            "description": "\nDescarga o abre el archivo de sustento de un derechohabiente desde `archivos/derechohabientes`.\n- **Seguridad**: valida que la URL almacenada pertenezca a esa carpeta y tenga extensión `.pdf`, `.doc` o `.docx`.\n- **Roles Autorizados**: `ADMIN`, `RRHH`, `CONTADOR`, `EMPLEADO`; un `EMPLEADO` solo accede a los sustentos de sus propios derechohabientes.\n\nRuta: GET /api/v1/rrhh/derechohabientes/sustento/{id}/descargar\nRoles: \nLos valores DEMO deben ajustarse al caso; consultar openapi.json."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Respuesta sin error de servidor',()=>pm.expect(pm.response.code).to.be.below(500));"
                 ]
               }
             }

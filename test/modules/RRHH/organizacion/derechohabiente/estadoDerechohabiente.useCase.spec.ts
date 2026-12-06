@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ConflictException, InternalServerErrorException } from '@nestjs/common';
 import { EstadoDerechohabienteUseCase } from '@/modules/RRHH/organizacion/use-cases/derechohabiente/estadoDerechohabiente.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 
@@ -7,13 +7,18 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
   let useCase: EstadoDerechohabienteUseCase;
 
   const mockPrisma = {
+    empleados: {
+      findUnique: jest.fn(),
+    },
     derechohabientes: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
     },
   };
 
   const idFamiliar = '018f4a7c-dh-0000-0000-000000000001';
+  const idTitular = '018f4a7c-9999-7000-3333-000000000002';
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -84,15 +89,26 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
   // 2. reactivar()
   // =========================================================================
   describe('reactivar()', () => {
-    describe('Casos de Éxito (Happy Path)', () => {
-      it('Debe restaurar al derechohabiente estableciendo activo=true y deleted_at=null', async () => {
-        // Arrange
-        mockPrisma.derechohabientes.findUnique.mockResolvedValue({
-          id: idFamiliar,
-          activo: false,
-          deleted_at: new Date(),
-        });
+    const familiarDesactivado = {
+      id: idFamiliar,
+      empleado_id: idTitular,
+      nro_documento: '91223344',
+      vinculo: 'HIJO_MENOR',
+      fecha_nacimiento: new Date('2015-01-01'),
+      activo: false,
+      deleted_at: new Date('2026-11-01T00:00:00.000Z'),
+    };
 
+    describe('Casos de Éxito (Happy Path)', () => {
+      it('Debe restaurar al derechohabiente tras validar titular, documento y edad', async () => {
+        // Arrange
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          activo: true,
+          asig_familiar: false,
+        });
+        mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
         mockPrisma.derechohabientes.update.mockResolvedValue({
           id: idFamiliar,
           activo: true,
@@ -103,6 +119,19 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         const result = await useCase.reactivar(idFamiliar);
 
         // Assert
+        expect(mockPrisma.empleados.findUnique).toHaveBeenCalledWith({
+          where: { id: idTitular, deleted_at: null },
+          select: { id: true, activo: true, asig_familiar: true },
+        });
+        expect(mockPrisma.derechohabientes.findFirst).toHaveBeenCalledWith({
+          where: {
+            empleado_id: idTitular,
+            nro_documento: '91223344',
+            id: { not: idFamiliar },
+            deleted_at: null,
+          },
+          select: { id: true },
+        });
         expect(result.activo).toBe(true);
         expect(mockPrisma.derechohabientes.update).toHaveBeenCalledWith({
           where: { id: idFamiliar },
@@ -118,12 +147,13 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
 
         // Act & Assert
         await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(NotFoundException);
+        expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
       it('Debe lanzar BadRequestException si el familiar ya se encuentra activo', async () => {
         // Arrange
         mockPrisma.derechohabientes.findUnique.mockResolvedValue({
-          id: idFamiliar,
+          ...familiarDesactivado,
           activo: true,
           deleted_at: null,
         });
@@ -131,6 +161,71 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Act & Assert
         await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(BadRequestException);
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
+      });
+
+      it('Debe rechazar la reactivación si el colaborador titular está cesado o inactivo', async () => {
+        // Arrange
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          activo: false,
+          asig_familiar: false,
+        });
+
+        // Act & Assert
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(NotFoundException);
+        expect(mockPrisma.derechohabientes.findFirst).not.toHaveBeenCalled();
+        expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
+      });
+
+      it('Debe lanzar ConflictException si otro derechohabiente activo tiene el mismo documento', async () => {
+        // Arrange
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          activo: true,
+          asig_familiar: false,
+        });
+        mockPrisma.derechohabientes.findFirst.mockResolvedValue({
+          id: '018f4a7c-dh-0000-0000-000000000099',
+        });
+
+        // Act & Assert
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(ConflictException);
+        expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
+      });
+
+      it('Debe lanzar BadRequestException si la edad ya no cumple el vínculo familiar', async () => {
+        // Arrange
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue({
+          ...familiarDesactivado,
+          fecha_nacimiento: new Date('2000-01-01'),
+        });
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          activo: true,
+          asig_familiar: false,
+        });
+        mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
+
+        // Act & Assert
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
+      });
+
+      it('Debe propagar el error de base de datos sin envolverlo en InternalServerErrorException', async () => {
+        // Arrange
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          activo: true,
+          asig_familiar: false,
+        });
+        mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
+        mockPrisma.derechohabientes.update.mockRejectedValue(new Error('PostgreSQL Error'));
+
+        // Act & Assert
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow('PostgreSQL Error');
       });
     });
   });

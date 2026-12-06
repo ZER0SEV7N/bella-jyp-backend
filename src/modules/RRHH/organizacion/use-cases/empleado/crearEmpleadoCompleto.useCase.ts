@@ -12,6 +12,7 @@ import { CLS_USER_ID } from '@/common/cls/cls.constants';
 import { ReniecAdapter } from '../../services/reniec.adapter';
 import { verificarDocumentoUnico } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
+import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
 import { encontrarIdentidad, validarEntidadesEmpleado } from './helper/validacionesEmpleado';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { CryptoUtil } from '@/common/utils/crypto.util';
@@ -159,6 +160,9 @@ export class CrearEmpladoCompletoUseCase {
         fechaInicio,
         usuarioId,
       });
+
+      // EMP-M4: abrir el vínculo laboral inicial con la fecha de ingreso del alta completa
+      await registrarVinculoLaboralInicial(tx, empleado.id, fechaInicio);
 
       return empleado;
     });
