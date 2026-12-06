@@ -22,6 +22,7 @@ import {
 import { ClsService } from 'nestjs-cls';
 import { CLS_USER_ID } from '@/common/cls/cls.constants';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
+import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
 
 /**
  * Caso de uso para crear un nuevo empleado en el sistema.
@@ -105,6 +106,9 @@ export class CrearEmpleadoUseCase {
           fechaInicio,
           usuarioId,
         });
+
+        // EMP-M4: abrir el vínculo laboral inicial con la fecha de ingreso del alta
+        await registrarVinculoLaboralInicial(tx, empleado.id, fechaInicio);
 
         return empleado;
       });

@@ -10,6 +10,7 @@ import { sanitizarTexto } from '@/common/utils/transformacion.util';
 import { Prisma } from '@prisma/client';
 import { normalizarFecha } from './helpers/normalizaciones.helper';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
+import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
 import type { ContextoCatalogosCargaMasiva } from './helpers/catalogos-carga-masiva.helper';
 
 /**
@@ -142,6 +143,9 @@ export class ProcesarFilaEmpleadoUseCase {
         motivo:
           'Asignación inicial automática vía carga masiva de colaboradores.',
       });
+
+      // EMP-M4: abrir el vínculo laboral inicial del alta masiva (idempotente por empleado)
+      await registrarVinculoLaboralInicial(tx, empleado.id, fechaInicio);
 
       //Persistir o actualizar los datos financieros del empleado de manera atómica.
       await this.upsertDatoFinanciero(tx, empleado.id, fila, contexto);

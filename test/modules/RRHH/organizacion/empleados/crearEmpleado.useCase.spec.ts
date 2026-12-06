@@ -30,6 +30,7 @@ describe('CrearEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
   const mockPrisma: any = {
     $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(mockPrisma)),
     empleados: { findFirst: jest.fn(), create: jest.fn() },
+    vinculo_laboral: { findFirst: jest.fn(), create: jest.fn() },
     area: { findUnique: jest.fn() },
     cargo: { findUnique: jest.fn(), findFirst: jest.fn() },
     tipo_documento: { findUnique: jest.fn() },
@@ -96,6 +97,10 @@ describe('CrearEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     mockPrisma.estado_empleado.findUnique.mockResolvedValue({
       id: (payloadValido as { estado_empleado_id?: string }).estado_empleado_id,
     });
+    mockPrisma.vinculo_laboral.findFirst.mockResolvedValue(null);
+    mockPrisma.vinculo_laboral.create.mockResolvedValue({
+      id: 'vinculo-emp-123',
+    });
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -143,6 +148,24 @@ describe('CrearEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           }) as unknown,
         })
       );
+    });
+
+    it('Debe abrir el vínculo laboral inicial con la fecha de ingreso del alta', async () => {
+      //Arrange: simular un alta sin vínculo previo y una creación exitosa
+      mockPrisma.empleados.findFirst.mockResolvedValue(null);
+      mockPrisma.empleados.create.mockResolvedValue({ id: 'uuid-emp-123' });
+
+      //Act: crear el empleado
+      await useCase.execute(payloadValido);
+
+      //Assert: el vínculo nace con la fecha_inicio del empleado
+      expect(mockPrisma.vinculo_laboral.create).toHaveBeenCalledWith({
+        data: {
+          id: 'uuid-emp-123',
+          empleado_id: 'uuid-emp-123',
+          fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+        },
+      });
     });
 
     it('Debe llamar a RENIEC si faltan nombres y es un DNI (8 dígitos)', async () => {
