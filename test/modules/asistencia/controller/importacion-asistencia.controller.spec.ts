@@ -1,4 +1,9 @@
 import { ImportacionAsistenciaController } from '@/modules/asistencia/controller/importacion-asistencia.controller';
+
+/**
+ * Test unitario del controlador de importación de asistencias. 
+ * Se simulan los casos de uso de validación e importación para verificar que el controlador maneje correctamente las solicitudes HTTP y los archivos adjuntos.
+ */
 describe('ImportacionAsistenciaController', () => {
   const validar = { execute: jest.fn() },
     importar = { execute: jest.fn() };
@@ -15,7 +20,7 @@ describe('ImportacionAsistenciaController', () => {
     // Act: solicitar la vista previa.
     const r = await controller.validar(req as never);
     // Assert: solo se invoca validación, con el límite de dos MB del endpoint.
-    expect(r.confirmable).toBe(true);
+    expect(r).toHaveProperty('confirmable', true);
     expect(validar.execute).toHaveBeenCalledWith(archivo);
     expect(importar.execute).not.toHaveBeenCalled();
     expect(req.file).toHaveBeenCalledWith({
@@ -34,7 +39,7 @@ describe('ImportacionAsistenciaController', () => {
     // Act: confirmar la importación.
     const r = await controller.importar(req as never);
     // Assert: el importador recibe el responsable; no se confía en un actor enviado en el cuerpo.
-    expect(r.insertadas).toBe(4);
+    expect(r).toHaveProperty('insertadas', 4);
     expect(importar.execute).toHaveBeenCalledWith(archivo, {
       id: 'usuario',
       ip: '127.0.0.1',

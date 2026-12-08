@@ -34,6 +34,7 @@ export class ObtenerDetalleAsistenciaUseCase {
       }),
     ]);
 
+    // Validación: Si no se encuentra un resumen de incidencias para el período especificado, se lanza una excepción NotFoundException.
     if (!resumen) {
       throw new NotFoundException(
         'Primero debe generar las incidencias del período.'
