@@ -7,12 +7,19 @@
  */
 
 //Todos los importes que cruzan el límite del worker son cadenas decimales, nunca objetos de Prisma.
+import type {
+    RegimenLaboral,
+    SaludMicroempresa,
+} from './regimenes-laborales/regimen-laboral.types';
+
 export interface EntradaPlanilla {
     periodo: string; empleado_id: string;
     sueldo_basico: string; asignacion_familiar: boolean; dias_vinculo: number; dias_remunerables: number;
     faltas: number; dias_sin_goce: number; minutos_tardanza: number; minutos_salida_anticipada: number; minutos_sin_goce: number;
     minutos_extras_25: number; minutos_extras_35: number; horas_diarias: string;
     dias_descanso_pagados?: number;
+    regimen_laboral?: RegimenLaboral;
+    salud_microempresa?: SaludMicroempresa;
     regimen: 'ONP' | 'AFP'; tipo_comision: string | null; regimen_salud: string; eps_adicional: string;
     afp: null | { aporte: string; prima: string; flujo: string; flujo_mixta: string | null; tope_seguro: string | null };
     parametros: { RMV: string; UIT: string; ESSALUD_PCT: string; ONP_PCT: string; VIDA_LEY_PCT: string };

@@ -157,4 +157,22 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       undefined
     );
   });
+
+  it('Debe cambiar la fuente_hash cuando cambia el régimen laboral de la empresa', async () => {
+    // Arrange: dos configuraciones de empresa sobre las mismas fuentes.
+    const anterior = process.env.EMPRESA_REGIMEN_LABORAL;
+    try {
+      process.env.EMPRESA_REGIMEN_LABORAL = 'GENERAL';
+      const general = await prepararPlanilla(tx, 'empleado', '2026-09');
+      process.env.EMPRESA_REGIMEN_LABORAL = 'MICROEMPRESA';
+      const micro = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+      // Act y Assert: el régimen forma parte de la huella y del payload.
+      expect(general.entrada.regimen_laboral).toBe('GENERAL');
+      expect(micro.entrada.regimen_laboral).toBe('MICROEMPRESA');
+      expect(general.hash).not.toBe(micro.hash);
+    } finally {
+      process.env.EMPRESA_REGIMEN_LABORAL = anterior;
+    }
+  });
 });

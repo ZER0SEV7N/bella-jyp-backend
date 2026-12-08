@@ -69,6 +69,12 @@ export const EnvSchema = z.object({
   EMPRESA_NOMBRE: z.string().default('J&P PERIFERICOS SAC'),
   EMPRESA_RUC: z.string().default('20545122520'),
   EMPRESA_DIRECCION: z.string().default('Jr. Emilio Fernández 160, Dpto. 1804'),
+  EMPRESA_REGIMEN_LABORAL: z
+    .enum(['GENERAL', 'PEQUENA_EMPRESA', 'MICROEMPRESA'])
+    .default('GENERAL'),
+  EMPRESA_SALUD_MICROEMPRESA: z
+    .enum(['SIS_MYPE', 'ESSALUD'])
+    .default('SIS_MYPE'),
 
   // Integración asíncrona con n8n (M2M HMAC-SHA256)
   N8N_WEBHOOK_SECRET: z.string().optional(),

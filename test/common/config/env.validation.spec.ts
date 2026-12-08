@@ -78,4 +78,23 @@ describe('EnvValidation - Pruebas Unitarias de Variables de Entorno', () => {
       validateEnv({ ...validConfig, AUDITORIA_HUELLA_SECRETO: 'corto' })
     ).toThrow('Variables de entorno inválidas');
   });
+
+  it('Debe validar el régimen laboral de la empresa y la salud de microempresa', () => {
+    // Arrange y Act
+    const porDefecto = validateEnv(validConfig);
+    const micro = validateEnv({
+      ...validConfig,
+      EMPRESA_REGIMEN_LABORAL: 'MICROEMPRESA',
+      EMPRESA_SALUD_MICROEMPRESA: 'ESSALUD',
+    });
+
+    // Assert
+    expect(porDefecto.EMPRESA_REGIMEN_LABORAL).toBe('GENERAL');
+    expect(porDefecto.EMPRESA_SALUD_MICROEMPRESA).toBe('SIS_MYPE');
+    expect(micro.EMPRESA_REGIMEN_LABORAL).toBe('MICROEMPRESA');
+    expect(micro.EMPRESA_SALUD_MICROEMPRESA).toBe('ESSALUD');
+    expect(() =>
+      validateEnv({ ...validConfig, EMPRESA_REGIMEN_LABORAL: 'INVALIDO' })
+    ).toThrow('Variables de entorno inválidas');
+  });
 });

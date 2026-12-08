@@ -5,6 +5,7 @@ import { calcularPension } from './pension-planilla';
 import type { EntradaPlanilla, SalidaPlanilla } from './planilla.types';
 import { calcularQuinta } from './quinta-planilla';
 import { calcularRemuneracion, validarEntradaPlanilla } from './remuneracion-planilla';
+import { obtenerEstrategiaRegimen } from './regimenes-laborales';
 export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
 
 /**
@@ -18,7 +19,7 @@ export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
  * - SERVICIO DE NEGOCIO: La versión del motor de cálculo de planillas es un servicio de negocio que proporciona información sobre la versión del motor a otros componentes del sistema, permitiendo la integración y coordinación entre diferentes módulos.
  * - TRANSACCIÓN DE NEGOCIO: La versión del motor de cálculo de planillas es una transacción de negocio que se registra y se utiliza para auditar y verificar los cálculos realizados en el sistema, asegurando la integridad y confiabilidad de los resultados.
  */
-export const VERSION_MOTOR_PLANILLA = '2026-10-15.1';
+export const VERSION_MOTOR_PLANILLA = '2026-12-08.1';
 
 /**
  * Calcula la planilla de un empleado a partir de los datos de entrada proporcionados.
@@ -82,15 +83,28 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
     if (neto.lt(0)) 
         throw new RangeError('El neto resulta negativo y requiere una revisión contable.');
 
+    //Aplica la estrategia del régimen laboral al aporte de salud y conserva la base informativa.
+    const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral, entrada.salud_microempresa);
+    const baseEssalud = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero()
+        ? new Dinero(0)
+        : Dinero.max(basePrevisional, parametros.RMV);
+    const aporteSalud = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero()
+        ? new Dinero(0)
+        : estrategia.calcularAporteSalud(
+            baseEssalud,
+            parametros.RMV,
+            parametros.ESSALUD_PCT
+          );
+
     //Devuelve el objeto de salida con todos los resultados del cálculo de la planilla, incluyendo ingresos, descuentos, aportes y neto a pagar.
     return {
         dias_laborados: entrada.dias_remunerables,
         ...ingresos,
         ...descuentos,
         tasa_afp_aplicada: tasa ? r4(tasa) : null,
-        base_essalud: entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero() ? '0.0000' : r4(Dinero.max(basePrevisional, parametros.RMV)),
+        base_essalud: r4(baseEssalud),
         base_previsional: r4(basePrevisional),
-        aporte_essalud: entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero() ? '0.0000' : r4(Dinero.max(basePrevisional, parametros.RMV).mul(parametros.ESSALUD_PCT)),
+        aporte_essalud: r4(aporteSalud),
         aporte_vida_ley: r4(basePrevisional.mul(parametros.VIDA_LEY_PCT)),
         total_ingresos: r4(totalIngresos),
         total_descuentos: r4(totalDescuentos),

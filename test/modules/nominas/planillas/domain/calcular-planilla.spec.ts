@@ -175,6 +175,47 @@ describe('planilla - Reglas aisladas del motor', () => {
         expect(r.neto_a_pagar).toBe('1255.0000');
     });
 
+    it('La microempresa no paga asignación familiar y usa SIS de S/ 15', () => {
+        // Arrange: régimen microempresa con SIS y una bandera de asignación familiar.
+        const e = entrada();
+        e.regimen_laboral = 'MICROEMPRESA';
+        e.salud_microempresa = 'SIS_MYPE';
+        e.asignacion_familiar = true;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: no hay asignación familiar y el aporte de salud es el fijo MYPE.
+        expect(r.asignacion_familia).toBe('0.0000');
+        expect(r.aporte_essalud).toBe('15.0000');
+    });
+
+    it('La pequeña empresa no paga asignación familiar y mantiene EsSalud', () => {
+        // Arrange: régimen pequeña empresa con asignación familiar solicitada.
+        const e = entrada();
+        e.regimen_laboral = 'PEQUENA_EMPRESA';
+        e.asignacion_familiar = true;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: no se paga asignación familiar y el aporte patronal sigue al 9 %.
+        expect(r.asignacion_familia).toBe('0.0000');
+        expect(r.aporte_essalud).toBe('135.0000');
+    });
+
+    it.each([
+        ['GENERAL', '1500.0000'],
+        ['PEQUENA_EMPRESA', '750.0000'],
+        ['MICROEMPRESA', '0.0000'],
+    ])('Debe aplicar el factor de gratificación de %s', (regimen, esperado) => {
+        // Arrange: julio con seis meses computables.
+        const e = entrada();
+        e.periodo = '2026-07';
+        e.meses_gratificacion = 6;
+        e.regimen_laboral = regimen;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: el factor del régimen se aplica a la gratificación.
+        expect(r.gratificacion).toBe(esperado);
+    });
+
     it('El descanso trabajado sin sustituto paga dos días adicionales e integra la base previsional', () => {
         // Arrange: sueldo de 1500 (50 diario) y un descanso trabajado sin sustituto.
         const e = entrada();

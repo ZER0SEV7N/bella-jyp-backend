@@ -3,6 +3,7 @@ import Decimal from 'decimal.js';
 import { Dinero, decimal } from './dinero-planilla';
 import type { EntradaPlanilla } from './planilla.types';
 import { calcularPagoTrabajoDescanso } from './trabajo-descanso-planilla';
+import { obtenerEstrategiaRegimen } from './regimenes-laborales';
 
 /**
  * Regla de negocio que encapsula la lógica de validación y cálculo de remuneración, ausencias y base previsional.
@@ -91,7 +92,8 @@ export function validarEntradaPlanilla(entrada: EntradaPlanilla) {
 export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnType<typeof validarEntradaPlanilla>) {
     //Extrae los valores necesarios de los resultados de validación.
     const { sueldo, horas, parametros } = validada;
-    const familiar = entrada.asignacion_familiar && entrada.dias_vinculo > 0 ? parametros.RMV.mul('0.10') : new Dinero(0);
+    const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral);
+    const familiar = entrada.asignacion_familiar && estrategia.permiteAsignacionFamiliar() && entrada.dias_vinculo > 0 ? parametros.RMV.mul('0.10') : new Dinero(0);
     const baseDia = sueldo.add(familiar).div(30), baseMinuto = baseDia.div(horas).div(60);
     const sueldoPeriodo = sueldo.mul(entrada.dias_vinculo).div(30);
     const extras25 = baseMinuto.mul(entrada.minutos_extras_25).mul('1.25');

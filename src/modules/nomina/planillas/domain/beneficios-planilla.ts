@@ -2,6 +2,7 @@
 import Decimal from 'decimal.js';
 import { Dinero } from './dinero-planilla';
 import type { EntradaPlanilla } from './planilla.types';
+import { obtenerEstrategiaRegimen } from './regimenes-laborales';
 
 /**
  * Regla de negocio que encapsula la lógica de cálculo de gratificaciones y bonificaciones.
@@ -19,16 +20,19 @@ import type { EntradaPlanilla } from './planilla.types';
 export function calcularGratificacion(entrada: EntradaPlanilla, mes: number, sueldo: Decimal, familiar: Decimal) {
     //Determina si el trabajador está en un régimen de salud EPS.
     const eps = ['EPS', 'ESSALUD_Y_EPS'].includes(entrada.regimen_salud);
+    const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral);
 
-    //Calcula la gratificación solo si el mes es julio o diciembre, aplicando la proporción de meses computables.
-    const gratificacion = mes === 7 || mes === 12 ? sueldo.add(familiar).mul(entrada.meses_gratificacion).div(6) : new Dinero(0);
+    //Calcula la gratificación solo si el mes es julio o diciembre, aplicando la proporción de meses computables y el factor del régimen.
+    const gratificacion = mes === 7 || mes === 12
+        ? sueldo.add(familiar).mul(entrada.meses_gratificacion).div(6).mul(estrategia.factorGratificacion())
+        : new Dinero(0);
 
     //Valida que los meses computables para gratificación estén dentro del rango permitido.
     if (entrada.meses_gratificacion < 0 || entrada.meses_gratificacion > 6)
         throw new RangeError('El semestre de gratificación debe tener de cero a seis meses computables.');
     
-    //Calcula la bonificación adicional según el régimen de salud, aplicando la tasa correspondiente.
-    const bonificacion = gratificacion.mul(eps ? '0.0675' : '0.09');
+    //Calcula la bonificación adicional según el régimen de salud y el régimen laboral.
+    const bonificacion = gratificacion.mul(estrategia.tasaBonificacionGratificacion(eps));
 
     return { eps, gratificacion, bonificacion };
 }
