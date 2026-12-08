@@ -162,6 +162,7 @@ export function calcularAsistencia(contexto: ContextoAsistencia): ResultadoAsist
         minutos_salida_anticipada: sumar('minutos_salida_anticipada'),
         minutos_extras_25: sumar('minutos_extra_25'),
         minutos_extras_35: sumar('minutos_extra_35'),
+        minutos_nocturnos: sumar('minutos_nocturnos'),
         dias_descanso_pagados: diasDescansoPagados,
         dias_descanso_sustitutorio: diasDescansoSustitutorio,
         pendientes: detalle.filter((d) => d.alertas.length > 0).length,

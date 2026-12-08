@@ -4,6 +4,10 @@ import { Dinero, decimal } from './dinero-planilla';
 import type { EntradaPlanilla } from './planilla.types';
 import { calcularPagoTrabajoDescanso } from './trabajo-descanso-planilla';
 import { obtenerEstrategiaRegimen } from './regimenes-laborales';
+import {
+  calcularBaseMinutoHoraExtra,
+  calcularRecargoNocturno,
+} from './recargo-nocturno';
 
 /**
  * Regla de negocio que encapsula la lógica de validación y cálculo de remuneración, ausencias y base previsional.
@@ -95,9 +99,25 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
     const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral);
     const familiar = entrada.asignacion_familiar && estrategia.permiteAsignacionFamiliar() && entrada.dias_vinculo > 0 ? parametros.RMV.mul('0.10') : new Dinero(0);
     const baseDia = sueldo.add(familiar).div(30), baseMinuto = baseDia.div(horas).div(60);
+    const bonosFijos = decimal(entrada.bonos_fijos ?? '0');
+    const variablesRegulares = decimal(entrada.variables_regulares ?? '0');
+    const recargoNocturno = calcularRecargoNocturno(
+        baseDia,
+        horas,
+        parametros.RMV,
+        entrada.minutos_nocturnos ?? 0
+    );
+    const baseExtraMinuto = calcularBaseMinutoHoraExtra({
+        sueldo,
+        familiar,
+        bonosFijos,
+        variablesRegulares,
+        recargoNocturno,
+        horasDiarias: horas,
+    });
     const sueldoPeriodo = sueldo.mul(entrada.dias_vinculo).div(30);
-    const extras25 = baseMinuto.mul(entrada.minutos_extras_25).mul('1.25');
-    const extras35 = baseMinuto.mul(entrada.minutos_extras_35).mul('1.35');
+    const extras25 = baseExtraMinuto.mul(entrada.minutos_extras_25).mul('1.25');
+    const extras35 = baseExtraMinuto.mul(entrada.minutos_extras_35).mul('1.35');
     const faltas = baseDia.mul(entrada.faltas);
     const tardanzas = baseMinuto.mul(entrada.minutos_tardanza + entrada.minutos_salida_anticipada);
     const sinGoce = baseDia.mul(entrada.dias_sin_goce).add(baseMinuto.mul(entrada.minutos_sin_goce));
@@ -109,11 +129,11 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
 
     //Calcula el descuento por descanso semanal remunerado (DSO) si aplica, considerando que el DSO se descuenta proporcionalmente a los días de ausentismo.
     const dso = decimal(entrada.descuento_dso ?? '0'),bono = decimal(entrada.bono_extraordinario);
-    const basePrevisional = sueldoPeriodo.add(familiar).add(extras25).add(extras35).add(bono).add(pagoDescanso).sub(faltas).sub(tardanzas).sub(sinGoce).sub(dso);
+    const basePrevisional = sueldoPeriodo.add(familiar).add(extras25).add(extras35).add(bono).add(bonosFijos).add(variablesRegulares).add(recargoNocturno).add(pagoDescanso).sub(faltas).sub(tardanzas).sub(sinGoce).sub(dso);
 
     //Valida que la base previsional no sea negativa, ya que las incidencias no pueden superar la remuneración del período.
     if (basePrevisional.lt(0)) 
         throw new RangeError('Las incidencias superan la remuneración del período.');
 
-    return { familiar, baseDia, baseMinuto, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, basePrevisional };
+    return { familiar, baseDia, baseMinuto, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional };
 }

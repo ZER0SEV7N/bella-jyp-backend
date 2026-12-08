@@ -22,6 +22,8 @@ export interface EmpresaData {
   nombreEmpresa?: string | null;
   ruc?: string | null;
   direccion?: string | null;
+  regimen_laboral?: string | null;
+  salud_microempresa?: string | null;
 }
 
 export interface CabezalEmpleado {
@@ -42,6 +44,8 @@ export interface IngresosEmpleado {
   horas_extras_25: Amount;
   horas_extras_35: Amount;
   pago_descanso?: Amount;
+  bonos_fijos?: Amount;
+  variables_regulares?: Amount;
   recargo_nocturno: Amount;
   gratificacion: Amount;
   bonif_extraordinaria: Amount;
@@ -196,6 +200,8 @@ export const generateBoletaPdf = async (
       ['Bono extraordinario', formatAmount(ingresos.bono_extraordinario)],
       ['Horas Extras 25%', formatAmount(ingresos.horas_extras_25)],
       ['Horas Extras 35%', formatAmount(ingresos.horas_extras_35)],
+      ['Bonos fijos', formatAmount(ingresos.bonos_fijos)],
+      ['Variables regulares', formatAmount(ingresos.variables_regulares)],
       ['Descanso trabajado', formatAmount(ingresos.pago_descanso)],
       ['Recargo Nocturno', formatAmount(ingresos.recargo_nocturno)],
       ['Gratificación', formatAmount(ingresos.gratificacion)],

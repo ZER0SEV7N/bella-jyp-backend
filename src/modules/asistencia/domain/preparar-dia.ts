@@ -3,6 +3,7 @@ import { ServerTime } from '@/common/utils/server-time';
 import type { ContextoAsistencia, DecisionAsistencia, JornadaHistorica, MarcaDia, ResultadoDia } from './asistencia.types';
 import {
   calcularExtrasDescanso,
+  calcularMinutosNocturnosDescanso,
   calcularMinutosOrdinariosDescanso,
   calcularMinutosTrabajadosDescanso,
   resolverTrabajoDescanso,
@@ -116,6 +117,7 @@ export function evaluarDescanso(
                 calcularMinutosOrdinariosDescanso(jornada),
             );
             r.minutos_trabajados = minutosTrabajados;
+            r.minutos_nocturnos = calcularMinutosNocturnosDescanso(r.marcas);
             r.minutos_extra_25 += extras.minutosExtra25;
             r.minutos_extra_35 += extras.minutosExtra35;
             r.trabajo_descanso = resolucion.compensacion;

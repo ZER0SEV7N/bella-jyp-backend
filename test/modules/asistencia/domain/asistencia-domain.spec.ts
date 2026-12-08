@@ -56,6 +56,7 @@ function crearResultadoBase(fecha = '2026-10-05'): ResultadoDia {
     minutos_extra_observados: 0,
     minutos_extra_25: 0,
     minutos_extra_35: 0,
+    minutos_nocturnos: 0,
     falta: 0,
     sin_goce: 0,
     alertas: [],

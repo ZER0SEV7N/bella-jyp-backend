@@ -400,6 +400,7 @@ model incidencias_mes {
   minutos_salida_anticipada Int                    @default(0)
   minutos_extras_25         Int                    @default(0)
   minutos_extras_35         Int                    @default(0)
+  minutos_nocturnos         Int                    @default(0)
   dias_descanso_pagados     Int                    @default(0)
   dias_descanso_sustitutorio Int                   @default(0)
   pendientes                Int                    @default(0)

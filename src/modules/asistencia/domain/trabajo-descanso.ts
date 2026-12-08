@@ -4,7 +4,11 @@ import type {
   JornadaHistorica,
   MarcaDia,
 } from './asistencia.types';
-import { minutos } from './intervalos-asistencia';
+import {
+  minutos,
+  minutosNocturnos,
+  type Intervalo,
+} from './intervalos-asistencia';
 
 export type CompensacionTrabajoDescanso = 'PAGO' | 'DESCANSO_SUSTITUTORIO';
 
@@ -41,6 +45,15 @@ export function resolverTrabajoDescanso(
 export function calcularMinutosTrabajadosDescanso(
   marcas: MarcaDia[]
 ): number | null {
+  const intervalos = intervalosTrabajadosDescanso(marcas);
+  if (!intervalos) return null;
+  return intervalos.reduce((total, [inicio, fin]) => total + fin - inicio, 0);
+}
+
+/** Convierte las marcas de un descanso trabajado en intervalos válidos. */
+export function intervalosTrabajadosDescanso(
+  marcas: MarcaDia[]
+): Intervalo[] | null {
   const tipos = marcas.map((m) => m.tipo).join(',');
   if (
     tipos !== 'ENTRADA,SALIDA' &&
@@ -53,9 +66,20 @@ export function calcularMinutosTrabajadosDescanso(
     return null;
 
   if (horas.length === 4) {
-    return horas[1] - horas[0] + (horas[3] - horas[2]);
+    return [
+      [horas[0], horas[1]],
+      [horas[2], horas[3]],
+    ];
   }
-  return horas[1] - horas[0];
+  return [[horas[0], horas[1]]];
+}
+
+/** Calcula los minutos nocturnos de un descanso trabajado. */
+export function calcularMinutosNocturnosDescanso(
+  marcas: MarcaDia[]
+): number {
+  const intervalos = intervalosTrabajadosDescanso(marcas);
+  return intervalos ? minutosNocturnos(intervalos) : 0;
 }
 
 /**

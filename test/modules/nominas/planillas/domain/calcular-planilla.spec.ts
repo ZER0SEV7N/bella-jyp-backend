@@ -175,6 +175,45 @@ describe('planilla - Reglas aisladas del motor', () => {
         expect(r.neto_a_pagar).toBe('1255.0000');
     });
 
+    it('Debe aplicar el piso nocturno de RMV + 35 % en la boleta', () => {
+        // Arrange: sueldo 1500, 8 horas nocturnas y RMV de 1230.
+        const e = entrada();
+        e.minutos_nocturnos = 480;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: el recargo cubre la diferencia hasta el piso.
+        expect(r.recargo_nocturno).toBe('0.8500');
+    });
+
+    it('Debe componer la base de sobretiempo con fijos, variables y nocturno', () => {
+        // Arrange: conceptos fijos y variables regulares, además de una hora extra nocturna.
+        const e = entrada();
+        e.bonos_fijos = '300';
+        e.variables_regulares = '200';
+        e.minutos_nocturnos = 480;
+        e.minutos_extras_25 = 120;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: la base incluye los conceptos remunerativos y el recargo nocturno.
+        expect(r.recargo_nocturno).toBe('0.8500');
+        expect(r.horas_extras_25).toBe('20.8422');
+        expect(r.base_previsional).toBe('2021.6922');
+    });
+
+    it('Debe excluir el pago ocasional y las horas extras previas de la base de sobretiempo', () => {
+        // Arrange: mismo escenario con un bono extraordinario ocasional.
+        const sinBono = entrada();
+        sinBono.minutos_nocturnos = 480;
+        sinBono.minutos_extras_25 = 120;
+        const conBono = { ...sinBono, bono_extraordinario: '1000' };
+        // Act: calcular ambos escenarios.
+        const a = calcularPlanilla(sinBono);
+        const b = calcularPlanilla(conBono);
+        // Assert: el bono ocasional no altera la base de la hora extra.
+        expect(a.horas_extras_25).toBe(b.horas_extras_25);
+        expect(b.horas_extras_25).toBe('15.6339');
+    });
+
     it('La microempresa no paga asignación familiar y usa SIS de S/ 15', () => {
         // Arrange: régimen microempresa con SIS y una bandera de asignación familiar.
         const e = entrada();

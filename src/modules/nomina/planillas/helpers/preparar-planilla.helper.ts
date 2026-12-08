@@ -5,6 +5,10 @@ import { createHash } from 'node:crypto';
 import { VERSION_MOTOR_PLANILLA } from '../domain/calcular-planilla';
 import type { EntradaPlanilla } from '../domain/planilla.types';
 import type { ComunesPlanilla } from './comunes-planilla.helper';
+import type {
+  RegimenLaboral,
+  SaludMicroempresa,
+} from '../domain/regimenes-laborales/regimen-laboral.types';
 import { cargarFuentesPlanilla } from './fuentes-planilla.helper';
 import { obtenerMesesGratificacion } from './gratificacion-planilla.helper';
 import { cargarHistorialPlanilla, sumarHistorial } from './historial-planilla.helper';
@@ -72,6 +76,10 @@ export async function prepararPlanilla(
     const mesesGratificacion = obtenerMesesGratificacion(periodo, empleado, incidencia, cerradas);
 
     //Preparar la entrada de la planilla con todos los datos necesarios
+    const regimenLaboral = (process.env.EMPRESA_REGIMEN_LABORAL ??
+        'GENERAL') as RegimenLaboral;
+    const saludMicroempresa = (process.env.EMPRESA_SALUD_MICROEMPRESA ??
+        'SIS_MYPE') as SaludMicroempresa;
     const entrada: EntradaPlanilla = {
         periodo,
         empleado_id: empleadoId,
@@ -86,7 +94,13 @@ export async function prepararPlanilla(
         minutos_sin_goce: incidencia.minutos_sin_goce,
         minutos_extras_25: incidencia.minutos_extras_25,
         minutos_extras_35: incidencia.minutos_extras_35,
+        minutos_nocturnos: incidencia.minutos_nocturnos ?? 0,
         dias_descanso_pagados: incidencia.dias_descanso_pagados ?? 0,
+        //Sin fuente configurable todavía: los conceptos fijos/variables regulares se integran al motor cuando exista su registro.
+        bonos_fijos: '0',
+        variables_regulares: '0',
+        regimen_laboral: regimenLaboral,
+        salud_microempresa: saludMicroempresa,
         horas_diarias: horasDiariasPlanilla(contexto),
         regimen: esOnp ? 'ONP' : 'AFP',
         tipo_comision: financiero.tipo_comision,
@@ -127,6 +141,8 @@ export async function prepararPlanilla(
         nombreEmpresa: process.env.EMPRESA_NOMBRE ?? null,
         ruc: process.env.EMPRESA_RUC ?? null,
         direccion: process.env.EMPRESA_DIRECCION ?? null,
+        regimen_laboral: regimenLaboral,
+        salud_microempresa: saludMicroempresa,
     };
 
     //Generar la huella de verificación de todas las fuentes de datos que afectan el cálculo de la planilla
@@ -141,6 +157,8 @@ export async function prepararPlanilla(
         desembolsos: pagos.map((p) => p.id),
         novedades: aprobadas.map((n) => ({ id: n.id, version: n.version, tipo: n.tipo, monto: n.monto.toString() })),
         version_motor: VERSION_MOTOR_PLANILLA,
+        regimen_laboral: regimenLaboral,
+        salud_microempresa: saludMicroempresa,
     };
 
     //Devuelve un objeto con la entrada de la planilla, cabecera, empresa, versión de incidencia y huella de verificación

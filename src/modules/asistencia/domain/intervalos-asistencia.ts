@@ -11,6 +11,34 @@ export const minutos = (hora: string) => {
     const [h, m] = hora.split(':').map(Number);
     return h * 60 + m;
 };
+
+const INICIO_NOCTURNO = 22 * 60;
+const FIN_NOCTURNO = 6 * 60;
+const MINUTOS_DIA = 24 * 60;
+
+function solapamiento(
+    inicio: number,
+    fin: number,
+    desde: number,
+    hasta: number
+): number {
+    return Math.max(0, Math.min(fin, hasta) - Math.max(inicio, desde));
+}
+
+/**
+ * Calcula los minutos trabajados entre las 22:00 y las 06:00.
+ * Soporta intervalos que cruzan la medianoche.
+ */
+export function minutosNocturnos(intervalos: Intervalo[]): number {
+    return intervalos.reduce((total, [inicio, fin]) => {
+        const finAjustado = fin < inicio ? fin + MINUTOS_DIA : fin;
+        return (
+            total +
+            solapamiento(inicio, finAjustado, INICIO_NOCTURNO, MINUTOS_DIA) +
+            solapamiento(inicio, finAjustado, MINUTOS_DIA, MINUTOS_DIA + FIN_NOCTURNO)
+        );
+    }, 0);
+}
 export const duracion = (intervalos: Intervalo[]) => intervalos.reduce((total, [inicio, fin]) => total + fin - inicio, 0); //Calcula la duración total de un conjunto de intervalos 
 //sumando las diferencias entre el inicio y el fin de cada intervalo.
 

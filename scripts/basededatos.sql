@@ -1039,6 +1039,8 @@ CREATE TABLE "incidencias_mes" (
     "minutos_salida_anticipada" INTEGER NOT NULL DEFAULT 0,
     "minutos_extras_25" INTEGER NOT NULL DEFAULT 0,
     "minutos_extras_35" INTEGER NOT NULL DEFAULT 0,
+    -- Minutos trabajados entre las 22:00 y las 06:00.
+    "minutos_nocturnos" INTEGER NOT NULL DEFAULT 0,
     -- Días de descanso trabajados sin sustituto (pago triple) y con descanso sustitutorio.
     "dias_descanso_pagados" INTEGER NOT NULL DEFAULT 0,
     "dias_descanso_sustitutorio" INTEGER NOT NULL DEFAULT 0,

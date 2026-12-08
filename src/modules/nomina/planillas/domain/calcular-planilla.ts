@@ -19,7 +19,7 @@ export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
  * - SERVICIO DE NEGOCIO: La versión del motor de cálculo de planillas es un servicio de negocio que proporciona información sobre la versión del motor a otros componentes del sistema, permitiendo la integración y coordinación entre diferentes módulos.
  * - TRANSACCIÓN DE NEGOCIO: La versión del motor de cálculo de planillas es una transacción de negocio que se registra y se utiliza para auditar y verificar los cálculos realizados en el sistema, asegurando la integridad y confiabilidad de los resultados.
  */
-export const VERSION_MOTOR_PLANILLA = '2026-12-08.1';
+export const VERSION_MOTOR_PLANILLA = '2026-12-08.2';
 
 /**
  * Calcula la planilla de un empleado a partir de los datos de entrada proporcionados.
@@ -32,7 +32,7 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
     const validada = validarEntradaPlanilla(entrada);
     const { mes, sueldo, parametros } = validada;
     const remuneracion = calcularRemuneracion(entrada, validada);
-    const { familiar, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, basePrevisional } = remuneracion;
+    const { familiar, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional } = remuneracion;
     const { onp, fondo, seguro, comision, tasa } = calcularPension(entrada, basePrevisional, parametros);
     const beneficio = calcularGratificacion(entrada, mes, sueldo, familiar);
     const { eps, gratificacion, bonificacion } = beneficio;
@@ -49,7 +49,9 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
         horas_extras_25: r4(extras25),
         horas_extras_35: r4(extras35),
         pago_descanso: r4(pagoDescanso),
-        recargo_nocturno: '0.0000',
+        bonos_fijos: r4(bonosFijos),
+        variables_regulares: r4(variablesRegulares),
+        recargo_nocturno: r4(recargoNocturno),
         gratificacion: r4(gratificacion),
         bonif_extraordinaria: r4(bonificacion),
         bono_extraordinario: r4(bono)

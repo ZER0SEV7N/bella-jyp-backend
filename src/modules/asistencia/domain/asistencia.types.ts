@@ -46,6 +46,7 @@ export interface ResultadoDia {
     minutos_programados: number; minutos_trabajados: number; minutos_tardanza: number;
     minutos_salida_anticipada: number; minutos_sin_goce: number;
     minutos_extra_observados: number; minutos_extra_25: number; minutos_extra_35: number;
+    minutos_nocturnos: number;
     falta: number; sin_goce: number; alertas: string[];
     trabajo_descanso: 'PAGO' | 'DESCANSO_SUSTITUTORIO' | null;
     trabajo_descanso_excluido: boolean;
@@ -56,6 +57,7 @@ export interface ResultadoAsistencia {
     periodo: string; dias_vinculo: number; dias_trabajados: number; faltas: number; dias_sin_goce: number;
     minutos_tardanza: number; minutos_salida_anticipada: number; minutos_sin_goce: number;
     minutos_extras_25: number; minutos_extras_35: number;
+    minutos_nocturnos: number;
     dias_descanso_pagados: number; dias_descanso_sustitutorio: number;
     pendientes: number; completo: boolean;
     detalle: ResultadoDia[]; version_motor: string;
