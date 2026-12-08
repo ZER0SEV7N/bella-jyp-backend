@@ -38,7 +38,8 @@ export function validarEntradaPlanilla(entrada: EntradaPlanilla) {
         entrada.minutos_salida_anticipada,
         entrada.minutos_sin_goce,
         entrada.minutos_extras_25,
-        entrada.minutos_extras_35
+        entrada.minutos_extras_35,
+        entrada.minutos_nocturnos ?? 0
     ]) {
         if (!Number.isSafeInteger(valor) || valor < 0) 
             throw new RangeError('Los días y minutos deben ser enteros no negativos.');
@@ -101,6 +102,9 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
     const baseDia = sueldo.add(familiar).div(30), baseMinuto = baseDia.div(horas).div(60);
     const bonosFijos = decimal(entrada.bonos_fijos ?? '0');
     const variablesRegulares = decimal(entrada.variables_regulares ?? '0');
+    //Los conceptos fijos y variables regulares no pueden ser negativos.
+    if (bonosFijos.lt(0) || variablesRegulares.lt(0))
+        throw new RangeError('Los conceptos fijos y variables regulares no pueden ser negativos.');
     const recargoNocturno = calcularRecargoNocturno(
         baseDia,
         horas,

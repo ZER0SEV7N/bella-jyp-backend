@@ -22,6 +22,17 @@ describe('recargo nocturno y base de horas extras (4.1/D10)', () => {
     expect(resultado).toBe(240);
   });
 
+  it('Debe contar la jornada que empieza después de medianoche', () => {
+    // Arrange: un turno de 00:00 a 03:00 ya dentro de la ventana nocturna.
+    const intervalos: [number, number][] = [[0, 3 * 60]];
+
+    // Act
+    const resultado = minutosNocturnos(intervalos);
+
+    // Assert
+    expect(resultado).toBe(180);
+  });
+
   it('Debe aplicar el piso RMV + 35 % cuando la base nocturna es menor', () => {
     // Arrange
     const baseDia = decimal('1500').div(30);
