@@ -12,6 +12,7 @@ export interface EntradaPlanilla {
     sueldo_basico: string; asignacion_familiar: boolean; dias_vinculo: number; dias_remunerables: number;
     faltas: number; dias_sin_goce: number; minutos_tardanza: number; minutos_salida_anticipada: number; minutos_sin_goce: number;
     minutos_extras_25: number; minutos_extras_35: number; horas_diarias: string;
+    dias_descanso_pagados?: number;
     regimen: 'ONP' | 'AFP'; tipo_comision: string | null; regimen_salud: string; eps_adicional: string;
     afp: null | { aporte: string; prima: string; flujo: string; flujo_mixta: string | null; tope_seguro: string | null };
     parametros: { RMV: string; UIT: string; ESSALUD_PCT: string; ONP_PCT: string; VIDA_LEY_PCT: string };
@@ -21,6 +22,7 @@ export interface EntradaPlanilla {
 }
 export interface SalidaPlanilla {
     dias_laborados: number; sueldo_base: string; asignacion_familia: string; horas_extras_25: string; horas_extras_35: string;
+    pago_descanso: string;
     recargo_nocturno: string; gratificacion: string; bonif_extraordinaria: string;
     descuento_faltas: string; descuento_tardanzas: string; descuento_sin_goce: string;
     bono_extraordinario: string; descuento_autorizado: string; descuento_dso: string;

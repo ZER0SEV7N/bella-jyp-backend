@@ -170,13 +170,31 @@ describe('planilla - Reglas aisladas del motor', () => {
         e.descuento_autorizado = '50';
         // Act: calcular con las entradas preparadas.
         const r = calcularPlanilla(e);
-        // Act: ejecutar la regla.
-        const resultado1 = r.descuento_onp;
         // Assert: comprobar el resultado esperado del escenario.
-        expect(resultado1).toBe('195.0000');
-        // Act: ejecutar la regla.
-        const resultado2 = r.neto_a_pagar;
-        // Assert: comprobar el resultado esperado del escenario.
-        expect(resultado2).toBe('1255.0000');
+        expect(r.descuento_onp).toBe('195.0000');
+        expect(r.neto_a_pagar).toBe('1255.0000');
+    });
+
+    it('El descanso trabajado sin sustituto paga dos días adicionales e integra la base previsional', () => {
+        // Arrange: sueldo de 1500 (50 diario) y un descanso trabajado sin sustituto.
+        const e = entrada();
+        e.dias_descanso_pagados = 1;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: 50 × 1 × 2 = 100 adicionales y ONP sobre 1600.
+        expect(r.pago_descanso).toBe('100.0000');
+        expect(r.descuento_onp).toBe('208.0000');
+        expect(r.neto_a_pagar).toBe('1392.0000');
+    });
+
+    it('El descanso con sustituto no genera pago adicional', () => {
+        // Arrange: el conteo de días pagados queda en cero.
+        const e = entrada();
+        e.dias_descanso_pagados = 0;
+        // Act: calcular con la entrada preparada.
+        const r = calcularPlanilla(e);
+        // Assert: no se agrega el concepto.
+        expect(r.pago_descanso).toBe('0.0000');
+        expect(r.neto_a_pagar).toBe('1305.0000');
     });
 });

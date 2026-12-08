@@ -56,7 +56,7 @@ export function ApiSwaggerResolverDiaAsistencia() {
     ApiOperacionDocumentada({
       summary: 'Resolver una incidencia diaria',
       description:
-        'Registra o actualiza una decisión AUSENCIA, MARCACIONES o SOBRETIEMPO con motivo y referencia de evidencia. Conserva las marcas originales, rechaza fechas futuras (400) y bloquea períodos con resumen aprobado o planilla cerrada (409).',
+        'Registra o actualiza una decisión AUSENCIA, MARCACIONES, SOBRETIEMPO o TRABAJO_DESCANSO con motivo y referencia de evidencia. TRABAJO_DESCANSO distingue PAGO de DESCANSO_SUSTITUTORIO y permite marcar una excepción legal. Conserva las marcas originales, rechaza fechas futuras (400) y bloquea períodos con resumen aprobado o planilla cerrada (409).',
       roles: rrhh,
       status: 201,
       respuesta: {

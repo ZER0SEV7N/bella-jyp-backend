@@ -47,12 +47,16 @@ export interface ResultadoDia {
     minutos_salida_anticipada: number; minutos_sin_goce: number;
     minutos_extra_observados: number; minutos_extra_25: number; minutos_extra_35: number;
     falta: number; sin_goce: number; alertas: string[];
+    trabajo_descanso: 'PAGO' | 'DESCANSO_SUSTITUTORIO' | null;
+    trabajo_descanso_excluido: boolean;
 }
 
 //Interface para representar el resultado de la asistencia de un empleado, incluyendo el período, los días trabajados, las faltas, los minutos de tardanza y salida anticipada, los minutos sin goce, los minutos extras, las solicitudes pendientes, si la asistencia está completa y el detalle diario de la asistencia.
 export interface ResultadoAsistencia {
     periodo: string; dias_vinculo: number; dias_trabajados: number; faltas: number; dias_sin_goce: number;
     minutos_tardanza: number; minutos_salida_anticipada: number; minutos_sin_goce: number;
-    minutos_extras_25: number; minutos_extras_35: number; pendientes: number; completo: boolean;
+    minutos_extras_25: number; minutos_extras_35: number;
+    dias_descanso_pagados: number; dias_descanso_sustitutorio: number;
+    pendientes: number; completo: boolean;
     detalle: ResultadoDia[]; version_motor: string;
 }

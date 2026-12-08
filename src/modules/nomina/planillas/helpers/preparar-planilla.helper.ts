@@ -86,6 +86,7 @@ export async function prepararPlanilla(
         minutos_sin_goce: incidencia.minutos_sin_goce,
         minutos_extras_25: incidencia.minutos_extras_25,
         minutos_extras_35: incidencia.minutos_extras_35,
+        dias_descanso_pagados: incidencia.dias_descanso_pagados ?? 0,
         horas_diarias: horasDiariasPlanilla(contexto),
         regimen: esOnp ? 'ONP' : 'AFP',
         tipo_comision: financiero.tipo_comision,

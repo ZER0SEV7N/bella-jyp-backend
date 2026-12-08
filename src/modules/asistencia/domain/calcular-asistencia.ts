@@ -147,6 +147,8 @@ export function calcularAsistencia(contexto: ContextoAsistencia): ResultadoAsist
     //Calcular las faltas y los días sin goce considerando el total de días de vínculo y los resultados diarios
     const faltas = Math.min(base, sumar('falta'));
     const diasSinGoce = Math.min( base - faltas, detalle.filter((d) => d.estado !== 'FUERA_DE_VINCULO').every((d) => d.sin_goce === 1) ? base : sumar('sin_goce') );
+    const diasDescansoPagados = detalle.filter((d) => d.trabajo_descanso === 'PAGO' && !d.trabajo_descanso_excluido).length;
+    const diasDescansoSustitutorio = detalle.filter((d) => d.trabajo_descanso === 'DESCANSO_SUSTITUTORIO').length;
     
     //Retornar el resultado completo de la asistencia, incluyendo días trabajados, faltas, minutos de tardanza, minutos extra, alertas y más
     return {
@@ -160,6 +162,8 @@ export function calcularAsistencia(contexto: ContextoAsistencia): ResultadoAsist
         minutos_salida_anticipada: sumar('minutos_salida_anticipada'),
         minutos_extras_25: sumar('minutos_extra_25'),
         minutos_extras_35: sumar('minutos_extra_35'),
+        dias_descanso_pagados: diasDescansoPagados,
+        dias_descanso_sustitutorio: diasDescansoSustitutorio,
         pendientes: detalle.filter((d) => d.alertas.length > 0).length,
         completo: detalle.every((d) => d.estado !== 'NO_EVALUADO'),
         detalle,

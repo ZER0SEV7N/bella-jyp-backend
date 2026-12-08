@@ -59,6 +59,8 @@ function crearResultadoBase(fecha = '2026-10-05'): ResultadoDia {
     falta: 0,
     sin_goce: 0,
     alertas: [],
+    trabajo_descanso: null,
+    trabajo_descanso_excluido: false,
   };
 }
 

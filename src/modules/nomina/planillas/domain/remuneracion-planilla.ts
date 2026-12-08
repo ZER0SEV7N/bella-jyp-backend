@@ -2,6 +2,7 @@
 import Decimal from 'decimal.js';
 import { Dinero, decimal } from './dinero-planilla';
 import type { EntradaPlanilla } from './planilla.types';
+import { calcularPagoTrabajoDescanso } from './trabajo-descanso-planilla';
 
 /**
  * Regla de negocio que encapsula la lógica de validación y cálculo de remuneración, ausencias y base previsional.
@@ -98,6 +99,7 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
     const faltas = baseDia.mul(entrada.faltas);
     const tardanzas = baseMinuto.mul(entrada.minutos_tardanza + entrada.minutos_salida_anticipada);
     const sinGoce = baseDia.mul(entrada.dias_sin_goce).add(baseMinuto.mul(entrada.minutos_sin_goce));
+    const pagoDescanso = calcularPagoTrabajoDescanso(baseDia, entrada.dias_descanso_pagados ?? 0);
 
     //Valida que si hay ausentismo, el contador haya determinado y aprobado el efecto en el descanso semanal remunerado (DSO).
     if ((entrada.faltas > 0 || entrada.dias_sin_goce > 0) && entrada.descuento_dso === null)
@@ -105,11 +107,11 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
 
     //Calcula el descuento por descanso semanal remunerado (DSO) si aplica, considerando que el DSO se descuenta proporcionalmente a los días de ausentismo.
     const dso = decimal(entrada.descuento_dso ?? '0'),bono = decimal(entrada.bono_extraordinario);
-    const basePrevisional = sueldoPeriodo.add(familiar).add(extras25).add(extras35).add(bono).sub(faltas).sub(tardanzas).sub(sinGoce).sub(dso);
+    const basePrevisional = sueldoPeriodo.add(familiar).add(extras25).add(extras35).add(bono).add(pagoDescanso).sub(faltas).sub(tardanzas).sub(sinGoce).sub(dso);
 
     //Valida que la base previsional no sea negativa, ya que las incidencias no pueden superar la remuneración del período.
     if (basePrevisional.lt(0)) 
         throw new RangeError('Las incidencias superan la remuneración del período.');
 
-    return { familiar, baseDia, baseMinuto, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, basePrevisional };
+    return { familiar, baseDia, baseMinuto, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, basePrevisional };
 }

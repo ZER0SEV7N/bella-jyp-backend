@@ -1,6 +1,12 @@
 //src/modules/asistencia/domain/preparar-dia.ts
 import { ServerTime } from '@/common/utils/server-time';
-import type { ContextoAsistencia, DecisionAsistencia, MarcaDia, ResultadoDia } from './asistencia.types';
+import type { ContextoAsistencia, DecisionAsistencia, JornadaHistorica, MarcaDia, ResultadoDia } from './asistencia.types';
+import {
+  calcularExtrasDescanso,
+  calcularMinutosOrdinariosDescanso,
+  calcularMinutosTrabajadosDescanso,
+  resolverTrabajoDescanso,
+} from './trabajo-descanso';
 
 /**
  * Regla de negocio que encapsula la lógica de preparación de un día específico para la evaluación de asistencia.
@@ -95,10 +101,30 @@ export function evaluarDescanso(
     r: ResultadoDia,
     descanso: string | undefined,
     decisiones: DecisionAsistencia[],
+    jornada?: JornadaHistorica,
 ): ResultadoDia {
     r.estado = descanso ? 'FERIADO_O_DESCANSO_ACORDADO' : 'DESCANSO_SEMANAL';
-    if (r.marcas.length)
-        r.alertas.push('TRABAJO_EN_DESCANSO_REQUIERE_LIQUIDACION_ESPECIFICA');
+    if (r.marcas.length) {
+        const resolucion = resolverTrabajoDescanso(decisiones);
+        const minutosTrabajados = calcularMinutosTrabajadosDescanso(r.marcas);
+
+        if (!resolucion || minutosTrabajados === null) {
+            r.alertas.push('TRABAJO_EN_DESCANSO_REQUIERE_LIQUIDACION_ESPECIFICA');
+        } else {
+            const extras = calcularExtrasDescanso(
+                minutosTrabajados,
+                calcularMinutosOrdinariosDescanso(jornada),
+            );
+            r.minutos_trabajados = minutosTrabajados;
+            r.minutos_extra_25 += extras.minutosExtra25;
+            r.minutos_extra_35 += extras.minutosExtra35;
+            r.trabajo_descanso = resolucion.compensacion;
+            r.trabajo_descanso_excluido = resolucion.excepcion;
+            r.estado = resolucion.compensacion === 'PAGO'
+                ? 'TRABAJO_DESCANSO'
+                : 'DESCANSO_SUSTITUTORIO';
+        }
+    }
 
     const sinGoceCompleto = contexto.solicitudes.some(
         (s) =>

@@ -41,6 +41,7 @@ export interface IngresosEmpleado {
   asignacion_familia: Amount;
   horas_extras_25: Amount;
   horas_extras_35: Amount;
+  pago_descanso?: Amount;
   recargo_nocturno: Amount;
   gratificacion: Amount;
   bonif_extraordinaria: Amount;
@@ -195,6 +196,7 @@ export const generateBoletaPdf = async (
       ['Bono extraordinario', formatAmount(ingresos.bono_extraordinario)],
       ['Horas Extras 25%', formatAmount(ingresos.horas_extras_25)],
       ['Horas Extras 35%', formatAmount(ingresos.horas_extras_35)],
+      ['Descanso trabajado', formatAmount(ingresos.pago_descanso)],
       ['Recargo Nocturno', formatAmount(ingresos.recargo_nocturno)],
       ['Gratificación', formatAmount(ingresos.gratificacion)],
       ['Bonificación Extraordinaria', formatAmount(ingresos.bonif_extraordinaria)],

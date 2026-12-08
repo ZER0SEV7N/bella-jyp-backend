@@ -31,7 +31,7 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
     const validada = validarEntradaPlanilla(entrada);
     const { mes, sueldo, parametros } = validada;
     const remuneracion = calcularRemuneracion(entrada, validada);
-    const { familiar, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, basePrevisional } = remuneracion;
+    const { familiar, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, basePrevisional } = remuneracion;
     const { onp, fondo, seguro, comision, tasa } = calcularPension(entrada, basePrevisional, parametros);
     const beneficio = calcularGratificacion(entrada, mes, sueldo, familiar);
     const { eps, gratificacion, bonificacion } = beneficio;
@@ -47,6 +47,7 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
         asignacion_familia: r4(familiar),
         horas_extras_25: r4(extras25),
         horas_extras_35: r4(extras35),
+        pago_descanso: r4(pagoDescanso),
         recargo_nocturno: '0.0000',
         gratificacion: r4(gratificacion),
         bonif_extraordinaria: r4(bonificacion),

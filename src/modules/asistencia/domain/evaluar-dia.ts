@@ -38,6 +38,8 @@ function crearResultadoDia(fecha: string, marcas: MarcaDia[]): ResultadoDia {
     falta: 0,
     sin_goce: 0,
     alertas: [],
+    trabajo_descanso: null,
+    trabajo_descanso_excluido: false,
   };
 }
 
@@ -64,7 +66,7 @@ function crearResultadoDia(fecha: string, marcas: MarcaDia[]): ResultadoDia {
     const descanso = descansos.get(fecha);
 
     //Si el día no es laborable o es un descanso, se evalúa como tal y se devuelve el resultado actualizado.
-    if (!horario.laborable || descanso) return evaluarDescanso(contexto, fecha, r, descanso, decisiones);
+    if (!horario.laborable || descanso) return evaluarDescanso(contexto, fecha, r, descanso, decisiones, jornada);
 
     //Si el día es laborable, se evalúa la asistencia considerando el horario programado, las ausencias y las marcaciones.
     const programado = horarioProgramado(horario);
