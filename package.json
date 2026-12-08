@@ -71,10 +71,10 @@
     "fastify": "^5.12.8",
     "ioredis": "^6.1.1",
     "nestjs-cls": "^6.3.1",
-    "nodemailer": "^10.6.3",
+    "nodemailer": "^10.6.4",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
-    "pdfmake": "^0.3.15",
+    "pdfmake": "^0.3.16",
     "pg": "^8.23.1",
     "piscina": "^5.4.0",
     "prisma": "7.10.1",
@@ -105,7 +105,7 @@
     "tsconfig-paths": "^4.2.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.75.0"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
