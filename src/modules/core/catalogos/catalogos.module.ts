@@ -2,6 +2,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogosController } from './controller/catalogos.controller';
 import { ObtenerCatalogosUseCase } from './use-cases/obtenerCatalogos.useCase';
+import { ListarTiposDocumentoUseCase } from './use-cases/listarTiposDocumento.useCase';
 
 /**
  * Módulo de catálogos base del core (tipos de documento, regímenes pensionarios
@@ -9,6 +10,6 @@ import { ObtenerCatalogosUseCase } from './use-cases/obtenerCatalogos.useCase';
  */
 @Module({
   controllers: [CatalogosController],
-  providers: [ObtenerCatalogosUseCase],
+  providers: [ObtenerCatalogosUseCase, ListarTiposDocumentoUseCase],
 })
 export class CatalogosModule {}

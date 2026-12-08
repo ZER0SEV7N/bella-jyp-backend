@@ -213,10 +213,19 @@ CREATE TYPE "estado_integracion_enum" AS ENUM ('PARCIAL', 'PENDIENTE', 'PROCESAN
 CREATE TABLE "tipo_documento" (
     "id" UUID NOT NULL,
     "tipo_documento" VARCHAR(100) NOT NULL,
+    "nombre" VARCHAR(150),
+    "longitud_min" SMALLINT,
+    "longitud_max" SMALLINT,
+    "activo" BOOLEAN NOT NULL DEFAULT true,
     CONSTRAINT "tipo_documento_pkey" PRIMARY KEY ("id")
 );
 
 COMMENT ON TABLE "tipo_documento" IS 'Catálogo compartido por empleados y derechohabientes; por ejemplo, DNI, CE o pasaporte.';
+COMMENT ON COLUMN "tipo_documento"."tipo_documento" IS 'Código histórico del documento (DNI, CE, PASAPORTE...).';
+COMMENT ON COLUMN "tipo_documento"."nombre" IS 'Nombre legible del tipo de documento; si falta, el catálogo usa el código.';
+COMMENT ON COLUMN "tipo_documento"."longitud_min" IS 'Longitud mínima esperada del número de documento.';
+COMMENT ON COLUMN "tipo_documento"."longitud_max" IS 'Longitud máxima esperada del número de documento.';
+COMMENT ON COLUMN "tipo_documento"."activo" IS 'Indica si el tipo de documento se ofrece en los formularios.';
 
 -- Índices de tipo_documento. Las claves primarias se declararon dentro de CREATE TABLE.
 
@@ -1030,6 +1039,9 @@ CREATE TABLE "incidencias_mes" (
     "minutos_salida_anticipada" INTEGER NOT NULL DEFAULT 0,
     "minutos_extras_25" INTEGER NOT NULL DEFAULT 0,
     "minutos_extras_35" INTEGER NOT NULL DEFAULT 0,
+    -- Días de descanso trabajados sin sustituto (pago triple) y con descanso sustitutorio.
+    "dias_descanso_pagados" INTEGER NOT NULL DEFAULT 0,
+    "dias_descanso_sustitutorio" INTEGER NOT NULL DEFAULT 0,
     -- Asuntos por resolver; deben ser cero para aprobar.
     "pendientes" INTEGER NOT NULL DEFAULT 0,
     -- Indica si el período puede cerrarse según la evaluación del motor.

@@ -1,9 +1,10 @@
 //src/modules/core/catalogos/controller/catalogos.controller.ts
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { JwtAccessGuard } from '@/common/guards/jwt-access.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { ObtenerCatalogosUseCase } from '../use-cases/obtenerCatalogos.useCase';
+import { ListarTiposDocumentoUseCase } from '../use-cases/listarTiposDocumento.useCase';
 import {
   ApiSwaggerCatalogosController,
   ApiSwaggerListarModalidadesContrato,
@@ -20,14 +21,19 @@ import {
 @Controller('api/v1/core/catalogos')
 @UseGuards(JwtAccessGuard, RolesGuard)
 export class CatalogosController {
-  constructor(private readonly obtenerCatalogos: ObtenerCatalogosUseCase) {}
+  constructor(
+    private readonly obtenerCatalogos: ObtenerCatalogosUseCase,
+    private readonly listarTiposDocumento: ListarTiposDocumentoUseCase
+  ) {}
 
   /** `GET /api/v1/core/catalogos/tipos-documento` */
   @Get('tipos-documento')
   @Roles('ADMIN', 'CONTADOR', 'RRHH', 'ASISTENTE')
   @ApiSwaggerListarTiposDocumento()
-  listarTiposDocumento() {
-    return this.obtenerCatalogos.listarTiposDocumento();
+  listarTiposDocumentoPorDefecto(
+    @Query('incluir_inactivos') incluirInactivos?: string
+  ) {
+    return this.listarTiposDocumento.execute(incluirInactivos === 'true');
   }
 
   /** `GET /api/v1/core/catalogos/regimenes-pensionarios` */

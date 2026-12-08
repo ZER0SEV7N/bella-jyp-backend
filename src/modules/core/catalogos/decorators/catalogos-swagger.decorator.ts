@@ -2,9 +2,11 @@
 import {
   ApiErroresOperacion,
   ApiOperacionDocumentada,
+  esquemaContrato,
 } from '@/common/decorators/api-contrato.decorator';
+import { TipoDocumentoCatalogoSchema } from '@jyp/shared-contracts';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger';
 
 /**
@@ -29,15 +31,22 @@ const esquemaLista = (properties: Record<string, SchemaObject>): SchemaObject =>
  */
 export function ApiSwaggerListarTiposDocumento() {
   return applyDecorators(
+    ApiQuery({
+      name: 'incluir_inactivos',
+      required: false,
+      description:
+        'Si es `true`, incluye también los tipos de documento desactivados.',
+      schema: { type: 'boolean' },
+    }),
     ApiOperacionDocumentada({
       summary: 'Listar tipos de documento de identidad',
       description:
-        'Devuelve los tipos de documento (DNI, CE, PASAPORTE…) con su `id` para formularios de empleados y derechohabientes.',
+        'Devuelve el catálogo dinámico de tipos de documento con su código, nombre legible, longitudes esperadas y estado. Por defecto solo incluye los activos.',
       roles: ['ADMIN', 'CONTADOR', 'RRHH', 'ASISTENTE'],
-      respuesta: esquemaLista({
-        id: { type: 'string', format: 'uuid' },
-        tipo_documento: { type: 'string' },
-      }),
+      respuesta: {
+        type: 'array',
+        items: esquemaContrato(TipoDocumentoCatalogoSchema),
+      },
     })
   );
 }

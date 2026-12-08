@@ -100,6 +100,10 @@ model jornada_area {
 model tipo_documento {
   id               String             @id @db.Uuid
   tipo_documento   String             @unique @db.VarChar(100)
+  nombre           String?            @db.VarChar(150)
+  longitud_min     Int?               @db.SmallInt
+  longitud_max     Int?               @db.SmallInt
+  activo           Boolean            @default(true)
   empleados        empleados[]
   derechohabientes derechohabientes[]
 
@@ -396,6 +400,8 @@ model incidencias_mes {
   minutos_salida_anticipada Int                    @default(0)
   minutos_extras_25         Int                    @default(0)
   minutos_extras_35         Int                    @default(0)
+  dias_descanso_pagados     Int                    @default(0)
+  dias_descanso_sustitutorio Int                   @default(0)
   pendientes                Int                    @default(0)
   completo                  Boolean                @default(false)
   vigente                   Boolean                @default(false)

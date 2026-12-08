@@ -17,14 +17,6 @@ export { MODALIDADES_CONTRATO };
 export class ObtenerCatalogosUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Tipos de documento de identidad (DNI, CE, PASAPORTE…). */
-  async listarTiposDocumento() {
-    return this.prisma.tipo_documento.findMany({
-      orderBy: { tipo_documento: 'asc' },
-      select: { id: true, tipo_documento: true },
-    });
-  }
-
   /** Regímenes pensionarios (ONP, SPP/AFP). */
   async listarRegimenesPension() {
     return this.prisma.regimen_pension.findMany({
