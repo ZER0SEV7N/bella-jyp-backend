@@ -23,6 +23,9 @@ BEGIN
         ('historial_planillas','snapshot_calculo'), ('historial_planillas','fuente_hash'),
         ('historial_planillas','base_essalud'), ('historial_planillas','base_previsional'),
         ('historial_planillas','bono_extraordinario'), ('historial_planillas','validado_por'),
+        ('historial_planillas','credito_eps'), ('historial_planillas','aporte_sctr_salud'),
+        ('historial_planillas','aporte_sctr_pension'), ('historial_planillas','sctr_salud_condicion'),
+        ('historial_planillas','sctr_pension_condicion'),
         ('novedad_planilla','estado'), ('adelanto_desembolso','solicitud_id'),
         ('comisiones_afp','comision_flujo_mixta'), ('comisiones_afp','remuneracion_maxima_asegurable'),
         ('parametro_legal','vigente_desde'), ('audit_log','direccion_ip')) AS esperado(tabla,columna)

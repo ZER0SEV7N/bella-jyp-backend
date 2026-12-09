@@ -73,6 +73,13 @@ export interface AportacionesEmpleado {
 
 export interface AportesEmpleador {
   aporte_essalud: Amount;
+  credito_eps?: Amount;
+  aporte_sctr_salud?: Amount;
+  aporte_sctr_pension?: Amount;
+  sctr_salud_condicion?: string | null;
+  sctr_pension_condicion?: string | null;
+  sctr_salud_entidad?: string | null;
+  sctr_pension_entidad?: string | null;
   aporte_vida_ley: Amount;
   base_essalud?: Amount;
   base_previsional?: Amount;
@@ -107,6 +114,20 @@ const formatPercentage = (val: Amount): string => {
   if (Number.isNaN(num) || num === 0) return 'N/A';
   const percentage = num < 1 ? num * 100 : num;
   return `${percentage.toFixed(2)}%`;
+};
+
+/** Etiqueta la cobertura SCTR según se declare en PLAME o se pague por factura privada. */
+const etiquetaSctr = (
+  condicion?: string | null,
+  entidad?: string | null
+): string => {
+  const via = condicion === 'PUBLICO'
+    ? 'PLAME'
+    : condicion === 'PRIVADO'
+      ? 'factura'
+      : null;
+  const detalle = [via, entidad].filter(Boolean).join(' · ');
+  return detalle ? ` (${detalle})` : '';
 };
 
 // ---------- Fuentes ----------
@@ -341,9 +362,24 @@ export const generateBoletaPdf = async (
                 { text: 'Monto (S/)', style: 'subSectionHeader', alignment: 'right' },
               ],
               [
-                { text: 'Aporte EsSalud (9%)' },
+                { text: 'Aporte EsSalud' },
                 { text: `S/ ${formatAmount(aportesEmpleador.base_essalud)}`, alignment: 'right' },
                 { text: formatAmount(aportesEmpleador.aporte_essalud), alignment: 'right' },
+              ],
+              [
+                { text: 'Crédito EPS (2.25%)' },
+                { text: `S/ ${formatAmount(aportesEmpleador.base_essalud)}`, alignment: 'right' },
+                { text: formatAmount(aportesEmpleador.credito_eps), alignment: 'right' },
+              ],
+              [
+                { text: `SCTR Salud${etiquetaSctr(aportesEmpleador.sctr_salud_condicion, aportesEmpleador.sctr_salud_entidad)}` },
+                { text: `S/ ${formatAmount(aportesEmpleador.base_previsional)}`, alignment: 'right' },
+                { text: formatAmount(aportesEmpleador.aporte_sctr_salud), alignment: 'right' },
+              ],
+              [
+                { text: `SCTR Pensión${etiquetaSctr(aportesEmpleador.sctr_pension_condicion, aportesEmpleador.sctr_pension_entidad)}` },
+                { text: `S/ ${formatAmount(aportesEmpleador.base_previsional)}`, alignment: 'right' },
+                { text: formatAmount(aportesEmpleador.aporte_sctr_pension), alignment: 'right' },
               ],
               [
                 { text: 'Aporte Seguro Vida Ley' },

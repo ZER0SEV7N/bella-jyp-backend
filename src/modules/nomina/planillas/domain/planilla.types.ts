@@ -27,6 +27,14 @@ export interface EntradaPlanilla {
     regimen_laboral?: RegimenLaboral;
     salud_microempresa?: SaludMicroempresa;
     regimen: 'ONP' | 'AFP'; tipo_comision: string | null; regimen_salud: string; eps_adicional: string;
+    sctr_salud?: boolean;
+    sctr_salud_condicion?: 'PUBLICO' | 'PRIVADO' | null;
+    sctr_salud_entidad?: string | null;
+    sctr_salud_tasa?: string;
+    sctr_pension?: boolean;
+    sctr_pension_condicion?: 'PUBLICO' | 'PRIVADO' | null;
+    sctr_pension_entidad?: string | null;
+    sctr_pension_tasa?: string;
     afp: null | { aporte: string; prima: string; flujo: string; flujo_mixta: string | null; tope_seguro: string | null };
     parametros: { RMV: string; UIT: string; ESSALUD_PCT: string; ONP_PCT: string; VIDA_LEY_PCT: string };
     ingresos_previos: string; retenciones_hasta_corte: string; gratificaciones_previas: string;
@@ -42,7 +50,10 @@ export interface SalidaPlanilla {
     bono_extraordinario: string; descuento_autorizado: string; descuento_dso: string;
     descuento_onp: string; descuento_afp_fondo: string; descuento_afp_seguro: string; descuento_afp_comision: string;
     tasa_afp_aplicada: string | null; descuento_quinta: string; descuento_adelanto: string; descuento_eps: string;
-    aporte_essalud: string; aporte_vida_ley: string; total_ingresos: string; total_descuentos: string; neto_a_pagar: string;
+    aporte_essalud: string; credito_eps: string; aporte_sctr_salud: string; aporte_sctr_pension: string;
+    sctr_salud_condicion: string | null; sctr_pension_condicion: string | null;
+    sctr_salud_entidad: string | null; sctr_pension_entidad: string | null;
+    aporte_vida_ley: string; total_ingresos: string; total_descuentos: string; neto_a_pagar: string;
     base_essalud: string; base_previsional: string;
     version_motor: string;
 }

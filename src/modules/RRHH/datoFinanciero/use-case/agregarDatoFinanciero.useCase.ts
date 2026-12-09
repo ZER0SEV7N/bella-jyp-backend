@@ -101,6 +101,16 @@ export class AgregarDatoFinancieroUseCase {
           eps_nombre: sanitizarTexto(dto.eps_nombre),
           eps_plan: sanitizarTexto(dto.eps_plan),
           eps_costo_adicional: dto.eps_costo_adicional ?? 0,
+
+          // SCTR Salud / Pensión
+          sctr_salud: dto.sctr_salud ?? false,
+          sctr_salud_condicion: dto.sctr_salud_condicion ?? null,
+          sctr_salud_entidad: sanitizarTexto(dto.sctr_salud_entidad),
+          sctr_salud_tasa: dto.sctr_salud_tasa ?? 0,
+          sctr_pension: dto.sctr_pension ?? false,
+          sctr_pension_condicion: dto.sctr_pension_condicion ?? null,
+          sctr_pension_entidad: sanitizarTexto(dto.sctr_pension_entidad),
+          sctr_pension_tasa: dto.sctr_pension_tasa ?? 0,
         },
       });
 

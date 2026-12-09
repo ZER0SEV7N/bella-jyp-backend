@@ -76,7 +76,7 @@ export function validarEntradaPlanilla(entrada: EntradaPlanilla) {
         if (tasa.gt(1)) throw new RangeError('Las tasas legales deben configurarse como fracciones entre cero y uno.');
 
     //Valida que el régimen de salud sea uno de los permitidos para el cálculo de remuneración y beneficios.
-    if (!['ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS'].includes(entrada.regimen_salud))
+    if (!['ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS', 'SCTR'].includes(entrada.regimen_salud))
         throw new RangeError('El régimen de salud requiere un cálculo específico no habilitado.');
 
     return { mes, sueldo, horas, parametros, rmvMinima };

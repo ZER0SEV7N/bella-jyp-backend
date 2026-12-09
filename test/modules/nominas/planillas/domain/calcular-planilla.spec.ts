@@ -429,6 +429,61 @@ describe('planilla - Reglas aisladas del motor', () => {
         expect(r.bonif_extraordinaria).toBe('27.6750');
     });
 
+    it('Debe dividir el aporte de salud en EsSalud y Crédito EPS', () => {
+        // Arrange: régimen EsSalud + EPS sin copago.
+        const e = entrada();
+        e.regimen_salud = 'ESSALUD_Y_EPS';
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: el 9 % se reparte 6.75 % / 2.25 % y no altera el neto.
+        expect(r.base_essalud).toBe('1500.0000');
+        expect(r.aporte_essalud).toBe('101.2500');
+        expect(r.credito_eps).toBe('33.7500');
+        expect(r.descuento_eps).toBe('0.0000');
+        expect(r.neto_a_pagar).toBe('1305.0000');
+    });
+
+    it('Debe descontar el copago EPS del neto del trabajador', () => {
+        // Arrange: EPS con plan adicional de S/ 45.50.
+        const e = entrada();
+        e.regimen_salud = 'ESSALUD_Y_EPS';
+        e.eps_adicional = '45.5';
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: el copago integra los descuentos y reduce el neto.
+        expect(r.descuento_eps).toBe('45.5000');
+        expect(r.total_descuentos).toBe('240.5000');
+        expect(r.neto_a_pagar).toBe('1259.5000');
+    });
+
+    it.each([
+        ['PUBLICO', 'EsSalud', 'ONP'],
+        ['PRIVADO', 'Rímac', 'Mapfre'],
+    ])('Debe calcular SCTR %s como costo del empleador junto a EPS', (condicion, entidadSalud, entidadPension) => {
+        // Arrange: EPS y ambos SCTR activos sobre la misma base.
+        const e = entrada();
+        e.regimen_salud = 'ESSALUD_Y_EPS';
+        e.sctr_salud = true;
+        e.sctr_salud_condicion = condicion as 'PUBLICO' | 'PRIVADO';
+        e.sctr_salud_entidad = entidadSalud;
+        e.sctr_salud_tasa = '0.63';
+        e.sctr_pension = true;
+        e.sctr_pension_condicion = condicion as 'PUBLICO' | 'PRIVADO';
+        e.sctr_pension_entidad = entidadPension;
+        e.sctr_pension_tasa = '0.35';
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: los aportes SCTR se informan sin descontarse al trabajador.
+        expect(r.aporte_essalud).toBe('101.2500');
+        expect(r.credito_eps).toBe('33.7500');
+        expect(r.aporte_sctr_salud).toBe('9.4500');
+        expect(r.aporte_sctr_pension).toBe('5.2500');
+        expect(r.sctr_salud_condicion).toBe(condicion);
+        expect(r.sctr_pension_condicion).toBe(condicion);
+        expect(r.total_descuentos).toBe('195.0000');
+        expect(r.neto_a_pagar).toBe('1305.0000');
+    });
+
     it('El descanso trabajado sin sustituto paga dos días adicionales e integra la base previsional', () => {
         // Arrange: sueldo de 1500 (50 diario) y un descanso trabajado sin sustituto.
         const e = entrada();

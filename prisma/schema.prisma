@@ -299,6 +299,16 @@ model dato_financiero {
   eps_plan            String?            @db.VarChar(100)
   eps_costo_adicional Decimal            @default(0.0000) @db.Decimal(10, 4)
 
+  // SCTR Salud y Pensión (D1): coberturas independientes, 100 % a cargo del empleador
+  sctr_salud           Boolean @default(false)
+  sctr_salud_condicion String? @db.VarChar(10)
+  sctr_salud_entidad   String? @db.VarChar(100)
+  sctr_salud_tasa      Decimal @default(0.0000) @db.Decimal(8, 4)
+  sctr_pension         Boolean @default(false)
+  sctr_pension_condicion String? @db.VarChar(10)
+  sctr_pension_entidad String? @db.VarChar(100)
+  sctr_pension_tasa    Decimal @default(0.0000) @db.Decimal(8, 4)
+
   deleted_at DateTime? @db.Timestamptz(6)
   created_at DateTime  @default(now()) @db.Timestamptz(6)
   updated_at DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
@@ -564,6 +574,13 @@ model historial_planillas {
 
   // Aportes asumidos por la empresa (No descuentan del sueldo)
   aporte_essalud  Decimal @default(0.0000) @db.Decimal(12, 4) // 9% o crédito EPS
+  credito_eps     Decimal @default(0.0000) @db.Decimal(12, 4) // 2.25% casilla 602
+  aporte_sctr_salud   Decimal @default(0.0000) @db.Decimal(12, 4) // 100% empleador
+  aporte_sctr_pension Decimal @default(0.0000) @db.Decimal(12, 4) // 100% empleador
+  sctr_salud_condicion   String? @db.VarChar(10) // PUBLICO | PRIVADO
+  sctr_pension_condicion String? @db.VarChar(10) // PUBLICO | PRIVADO
+  sctr_salud_entidad      String? @db.VarChar(100)
+  sctr_pension_entidad    String? @db.VarChar(100)
   aporte_vida_ley Decimal @default(0.0000) @db.Decimal(12, 4) // Seguro de Vida Ley (1.25%)
 
   // Totales

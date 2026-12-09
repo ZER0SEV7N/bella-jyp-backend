@@ -128,6 +128,16 @@ export class CrearEmpladoCompletoUseCase {
               eps_nombre: sanitizarTexto(datos_financiero.eps_nombre),
               eps_plan: sanitizarTexto(datos_financiero.eps_plan),
               eps_costo_adicional: datos_financiero.eps_costo_adicional ?? 0,
+
+              // SCTR Salud / Pensión
+              sctr_salud: datos_financiero.sctr_salud ?? false,
+              sctr_salud_condicion: datos_financiero.sctr_salud_condicion ?? null,
+              sctr_salud_entidad: sanitizarTexto(datos_financiero.sctr_salud_entidad),
+              sctr_salud_tasa: datos_financiero.sctr_salud_tasa ?? 0,
+              sctr_pension: datos_financiero.sctr_pension ?? false,
+              sctr_pension_condicion: datos_financiero.sctr_pension_condicion ?? null,
+              sctr_pension_entidad: sanitizarTexto(datos_financiero.sctr_pension_entidad),
+              sctr_pension_tasa: datos_financiero.sctr_pension_tasa ?? 0,
             },
           },
 

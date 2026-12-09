@@ -110,6 +110,14 @@ export async function prepararPlanilla(
         tipo_comision: financiero.tipo_comision,
         regimen_salud: financiero.regimen_salud,
         eps_adicional: financiero.eps_costo_adicional?.toString() ?? '0',
+        sctr_salud: financiero.sctr_salud ?? false,
+        sctr_salud_condicion: (financiero.sctr_salud_condicion as 'PUBLICO' | 'PRIVADO' | null) ?? null,
+        sctr_salud_entidad: financiero.sctr_salud_entidad ?? null,
+        sctr_salud_tasa: financiero.sctr_salud_tasa?.toString() ?? '0',
+        sctr_pension: financiero.sctr_pension ?? false,
+        sctr_pension_condicion: (financiero.sctr_pension_condicion as 'PUBLICO' | 'PRIVADO' | null) ?? null,
+        sctr_pension_entidad: financiero.sctr_pension_entidad ?? null,
+        sctr_pension_tasa: financiero.sctr_pension_tasa?.toString() ?? '0',
         afp: comision
         ? {
             aporte: comision.aporte_obligatorio.toString(),

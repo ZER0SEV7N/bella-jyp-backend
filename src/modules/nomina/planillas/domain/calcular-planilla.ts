@@ -6,6 +6,8 @@ import type { EntradaPlanilla, SalidaPlanilla } from './planilla.types';
 import { calcularQuinta } from './quinta-planilla';
 import { calcularRemuneracion, validarEntradaPlanilla } from './remuneracion-planilla';
 import { obtenerEstrategiaRegimen } from './regimenes-laborales';
+import { calcularAportesSalud } from './salud-planilla';
+import { calcularAportesSctr } from './sctr-planilla';
 export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
 
 /**
@@ -19,7 +21,7 @@ export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
  * - SERVICIO DE NEGOCIO: La versión del motor de cálculo de planillas es un servicio de negocio que proporciona información sobre la versión del motor a otros componentes del sistema, permitiendo la integración y coordinación entre diferentes módulos.
  * - TRANSACCIÓN DE NEGOCIO: La versión del motor de cálculo de planillas es una transacción de negocio que se registra y se utiliza para auditar y verificar los cálculos realizados en el sistema, asegurando la integridad y confiabilidad de los resultados.
  */
-export const VERSION_MOTOR_PLANILLA = '2026-12-08.4';
+export const VERSION_MOTOR_PLANILLA = '2026-12-08.5';
 
 /**
  * Calcula la planilla de un empleado a partir de los datos de entrada proporcionados.
@@ -35,13 +37,30 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
     const { familiar, familiarMensual, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional } = remuneracion;
     const { onp, fondo, seguro, comision, tasa } = calcularPension(entrada, basePrevisional, parametros);
     const beneficio = calcularGratificacion(entrada, mes, sueldo, familiarMensual);
-    const { eps, gratificacion, bonificacion } = beneficio;
+    const { gratificacion, bonificacion } = beneficio;
     const quinta = calcularQuinta(entrada, validada, remuneracion, beneficio);
-    
-    //En EPS el crédito tiene límites propios; se bloquea hasta disponer de su configuración completa.
-    if (eps) 
-        throw new RangeError('La liquidación con EPS requiere configurar su crédito y límites antes de habilitar este motor.');
-    
+
+    //Aplica la estrategia del régimen laboral: base de EsSalud con piso y reparto EPS (4.5).
+    const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral, entrada.salud_microempresa);
+    const sinRemuneracion = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero();
+    //El piso de 1 RMV solo aplica cuando el régimen aporta a EsSalud.
+    let baseEssalud = new Dinero(0);
+    if (!sinRemuneracion) {
+        baseEssalud = basePrevisional;
+        if (estrategia.aplicaPisoEssalud())
+            baseEssalud = Dinero.max(basePrevisional, parametros.RMV);
+    }
+    const aporteTotalSalud = sinRemuneracion
+        ? new Dinero(0)
+        : estrategia.calcularAporteSalud(
+            baseEssalud,
+            parametros.RMV,
+            parametros.ESSALUD_PCT
+          );
+    const aportesSalud = calcularAportesSalud(entrada, aporteTotalSalud);
+    //SCTR es 100 % empleador y coexiste con EPS; se calcula sobre la remuneración del período.
+    const aportesSctr = calcularAportesSctr(entrada, basePrevisional);
+
     //Calcula la renta neta y la proyección anual de ingresos, considerando la remuneración ordinaria, gratificaciones y bonificaciones.
     const ingresos = {
         sueldo_base: r4(sueldoPeriodo),
@@ -70,7 +89,7 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
         descuento_afp_comision: r4(comision),
         descuento_quinta: r4(quinta),
         descuento_adelanto: r4(decimal(entrada.adelantos_desembolsados)),
-        descuento_eps: '0.0000'
+        descuento_eps: r4(aportesSalud.descuentoEps)
     };
 
     //Los totales se suman desde los importes almacenados; así concilian con sus conceptos a cuatro decimales.
@@ -85,24 +104,6 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
     if (neto.lt(0)) 
         throw new RangeError('El neto resulta negativo y requiere una revisión contable.');
 
-    //Aplica la estrategia del régimen laboral al aporte de salud y conserva la base informativa.
-    const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral, entrada.salud_microempresa);
-    const sinRemuneracion = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero();
-    //El piso de 1 RMV solo aplica cuando el régimen aporta a EsSalud.
-    let baseEssalud = new Dinero(0);
-    if (!sinRemuneracion) {
-        baseEssalud = basePrevisional;
-        if (estrategia.aplicaPisoEssalud())
-            baseEssalud = Dinero.max(basePrevisional, parametros.RMV);
-    }
-    const aporteSalud = sinRemuneracion
-        ? new Dinero(0)
-        : estrategia.calcularAporteSalud(
-            baseEssalud,
-            parametros.RMV,
-            parametros.ESSALUD_PCT
-          );
-
     //Devuelve el objeto de salida con todos los resultados del cálculo de la planilla, incluyendo ingresos, descuentos, aportes y neto a pagar.
     return {
         dias_laborados: entrada.dias_remunerables,
@@ -111,7 +112,14 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
         tasa_afp_aplicada: tasa ? r4(tasa) : null,
         base_essalud: r4(baseEssalud),
         base_previsional: r4(basePrevisional),
-        aporte_essalud: r4(aporteSalud),
+        aporte_essalud: r4(aportesSalud.aporteEssalud),
+        credito_eps: r4(aportesSalud.creditoEps),
+        aporte_sctr_salud: r4(aportesSctr.aporteSalud),
+        aporte_sctr_pension: r4(aportesSctr.aportePension),
+        sctr_salud_condicion: entrada.sctr_salud ? entrada.sctr_salud_condicion ?? null : null,
+        sctr_pension_condicion: entrada.sctr_pension ? entrada.sctr_pension_condicion ?? null : null,
+        sctr_salud_entidad: entrada.sctr_salud ? entrada.sctr_salud_entidad ?? null : null,
+        sctr_pension_entidad: entrada.sctr_pension ? entrada.sctr_pension_entidad ?? null : null,
         aporte_vida_ley: r4(basePrevisional.mul(parametros.VIDA_LEY_PCT)),
         total_ingresos: r4(totalIngresos),
         total_descuentos: r4(totalDescuentos),

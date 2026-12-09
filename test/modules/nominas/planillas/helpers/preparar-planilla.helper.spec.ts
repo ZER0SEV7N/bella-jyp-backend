@@ -195,4 +195,27 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = anterior;
     }
   });
+
+  it('Debe cambiar la fuente_hash cuando cambia la cobertura SCTR', async () => {
+    // Arrange: misma ficha financiera con y sin SCTR Salud público.
+    const datos = financiero as unknown as Record<string, unknown>;
+    const original = { ...datos };
+    try {
+      const sinSctr = await prepararPlanilla(tx, 'empleado', '2026-09');
+      datos.sctr_salud = true;
+      datos.sctr_salud_condicion = 'PUBLICO';
+      datos.sctr_salud_entidad = 'EsSalud';
+      datos.sctr_salud_tasa = decimal('0.63');
+      const conSctr = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+      // Act y Assert: la cobertura SCTR integra el payload y la huella.
+      expect(sinSctr.entrada.sctr_salud).toBe(false);
+      expect(conSctr.entrada.sctr_salud).toBe(true);
+      expect(conSctr.entrada.sctr_salud_tasa).toBe('0.63');
+      expect(sinSctr.hash).not.toBe(conSctr.hash);
+    } finally {
+      for (const clave of Object.keys(datos)) delete datos[clave];
+      Object.assign(datos, original);
+    }
+  });
 });
