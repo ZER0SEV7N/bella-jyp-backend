@@ -32,6 +32,10 @@ export class MicroempresaStrategy implements EstrategiaRegimenLaboral {
     return new Decimal('0');
   }
 
+  aplicaPisoEssalud(): boolean {
+    return this.salud === 'ESSALUD';
+  }
+
   calcularAporteSalud(
     base: Decimal,
     _rmv: Decimal,

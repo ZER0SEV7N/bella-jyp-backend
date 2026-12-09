@@ -10,21 +10,21 @@ import { obtenerEstrategiaRegimen } from './regimenes-laborales';
  * @param entrada - Datos de entrada de la planilla, incluyendo régimen de salud y meses computables para gratificación.
  * @param mes - Mes actual del período de cálculo, utilizado para determinar si corresponde gratificación.
  * @param sueldo - Sueldo básico del trabajador, utilizado para calcular la gratificación.
- * @param familiar - Monto de la asignación familiar, si aplica, utilizado para calcular la gratificación.
+ * @param familiarMensual - Monto mensual completo de la asignación familiar, si aplica, utilizado para calcular la gratificación.
  * @returns - Un objeto que contiene:
  *   - eps: boolean que indica si el trabajador está en un régimen de salud EPS.
  *   - gratificacion: monto calculado de la gratificación correspondiente al período.
  *   - bonificacion: monto calculado de la bonificación adicional según el régimen de salud.
  * @throws RangeError si los meses computables para gratificación están fuera del rango permitido (0 a 6).
  */
-export function calcularGratificacion(entrada: EntradaPlanilla, mes: number, sueldo: Decimal, familiar: Decimal) {
+export function calcularGratificacion(entrada: EntradaPlanilla, mes: number, sueldo: Decimal, familiarMensual: Decimal) {
     //Determina si el trabajador está en un régimen de salud EPS.
     const eps = ['EPS', 'ESSALUD_Y_EPS'].includes(entrada.regimen_salud);
     const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral);
 
     //Calcula la gratificación solo si el mes es julio o diciembre, aplicando la proporción de meses computables y el factor del régimen.
     const gratificacion = mes === 7 || mes === 12
-        ? sueldo.add(familiar).mul(entrada.meses_gratificacion).div(6).mul(estrategia.factorGratificacion())
+        ? sueldo.add(familiarMensual).mul(entrada.meses_gratificacion).div(6).mul(estrategia.factorGratificacion())
         : new Dinero(0);
 
     //Valida que los meses computables para gratificación estén dentro del rango permitido.

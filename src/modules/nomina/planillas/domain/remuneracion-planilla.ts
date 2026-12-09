@@ -80,8 +80,9 @@ export function validarEntradaPlanilla(entrada: EntradaPlanilla) {
  * @param entrada - Datos de entrada de la planilla, incluyendo días, minutos, sueldo y parámetros.
  * @param validada - Resultado de la validación de la entrada de planilla, que incluye mes, sueldo y parámetros.
  * @returns - Un objeto que contiene:
- *   - familiar: monto de la asignación familiar si aplica.
- *   - baseDia: monto del sueldo diario considerando la asignación familiar.
+ *   - familiar: monto de la asignación familiar proporcional a los días de vínculo del período.
+ *   - familiarMensual: monto mensual completo de la asignación familiar, base de gratificación y proyecciones.
+ *   - baseDia: monto del sueldo diario considerando la asignación familiar mensual.
  *   - baseMinuto: monto del sueldo por minuto considerando la asignación familiar.
  *   - sueldoPeriodo: monto del sueldo proporcional a los días de vinculación.
  *   - extras25: monto de las horas extras al 25%.
@@ -98,8 +99,13 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
     //Extrae los valores necesarios de los resultados de validación.
     const { sueldo, horas, parametros } = validada;
     const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral);
-    const familiar = entrada.asignacion_familiar && estrategia.permiteAsignacionFamiliar() && entrada.dias_vinculo > 0 ? parametros.RMV.mul('0.10') : new Dinero(0);
-    const baseDia = sueldo.add(familiar).div(30), baseMinuto = baseDia.div(horas).div(60);
+    //La asignación familiar es mensual; el ingreso del período se prorratea por los días de vínculo.
+    const familiarMensual = entrada.asignacion_familiar && estrategia.permiteAsignacionFamiliar() && entrada.dias_vinculo > 0
+        ? parametros.RMV.mul('0.10')
+        : new Dinero(0);
+    const familiar = familiarMensual.mul(entrada.dias_vinculo).div(30);
+    //La deducción diaria y la base de sobretiempo usan la remuneración mensual completa.
+    const baseDia = sueldo.add(familiarMensual).div(30), baseMinuto = baseDia.div(horas).div(60);
     const bonosFijos = decimal(entrada.bonos_fijos ?? '0');
     const variablesRegulares = decimal(entrada.variables_regulares ?? '0');
     //Los conceptos fijos y variables regulares no pueden ser negativos.
@@ -113,7 +119,7 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
     );
     const baseExtraMinuto = calcularBaseMinutoHoraExtra({
         sueldo,
-        familiar,
+        familiar: familiarMensual,
         bonosFijos,
         variablesRegulares,
         recargoNocturno,
@@ -139,5 +145,5 @@ export function calcularRemuneracion(entrada: EntradaPlanilla, validada: ReturnT
     if (basePrevisional.lt(0)) 
         throw new RangeError('Las incidencias superan la remuneración del período.');
 
-    return { familiar, baseDia, baseMinuto, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional };
+    return { familiar, familiarMensual, baseDia, baseMinuto, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional };
 }

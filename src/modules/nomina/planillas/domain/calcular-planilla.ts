@@ -19,7 +19,7 @@ export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
  * - SERVICIO DE NEGOCIO: La versión del motor de cálculo de planillas es un servicio de negocio que proporciona información sobre la versión del motor a otros componentes del sistema, permitiendo la integración y coordinación entre diferentes módulos.
  * - TRANSACCIÓN DE NEGOCIO: La versión del motor de cálculo de planillas es una transacción de negocio que se registra y se utiliza para auditar y verificar los cálculos realizados en el sistema, asegurando la integridad y confiabilidad de los resultados.
  */
-export const VERSION_MOTOR_PLANILLA = '2026-12-08.2';
+export const VERSION_MOTOR_PLANILLA = '2026-12-08.3';
 
 /**
  * Calcula la planilla de un empleado a partir de los datos de entrada proporcionados.
@@ -32,9 +32,9 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
     const validada = validarEntradaPlanilla(entrada);
     const { mes, sueldo, parametros } = validada;
     const remuneracion = calcularRemuneracion(entrada, validada);
-    const { familiar, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional } = remuneracion;
+    const { familiar, familiarMensual, sueldoPeriodo, extras25, extras35, faltas, tardanzas, sinGoce, dso, bono, pagoDescanso, bonosFijos, variablesRegulares, recargoNocturno, basePrevisional } = remuneracion;
     const { onp, fondo, seguro, comision, tasa } = calcularPension(entrada, basePrevisional, parametros);
-    const beneficio = calcularGratificacion(entrada, mes, sueldo, familiar);
+    const beneficio = calcularGratificacion(entrada, mes, sueldo, familiarMensual);
     const { eps, gratificacion, bonificacion } = beneficio;
     const quinta = calcularQuinta(entrada, validada, remuneracion, beneficio);
     
@@ -87,10 +87,15 @@ export function calcularPlanilla(entrada: EntradaPlanilla): SalidaPlanilla {
 
     //Aplica la estrategia del régimen laboral al aporte de salud y conserva la base informativa.
     const estrategia = obtenerEstrategiaRegimen(entrada.regimen_laboral, entrada.salud_microempresa);
-    const baseEssalud = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero()
-        ? new Dinero(0)
-        : Dinero.max(basePrevisional, parametros.RMV);
-    const aporteSalud = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero()
+    const sinRemuneracion = entrada.dias_sin_goce === entrada.dias_vinculo && basePrevisional.isZero();
+    //El piso de 1 RMV solo aplica cuando el régimen aporta a EsSalud.
+    let baseEssalud = new Dinero(0);
+    if (!sinRemuneracion) {
+        baseEssalud = basePrevisional;
+        if (estrategia.aplicaPisoEssalud())
+            baseEssalud = Dinero.max(basePrevisional, parametros.RMV);
+    }
+    const aporteSalud = sinRemuneracion
         ? new Dinero(0)
         : estrategia.calcularAporteSalud(
             baseEssalud,

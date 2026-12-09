@@ -255,6 +255,100 @@ describe('planilla - Reglas aisladas del motor', () => {
         expect(r.gratificacion).toBe(esperado);
     });
 
+    it.each([
+        ['GENERAL', '135.0000'],
+        ['PEQUENA_EMPRESA', '67.5000'],
+        ['MICROEMPRESA', '0.0000'],
+    ])('Debe calcular la bonificación extraordinaria de %s en julio', (regimen, esperado) => {
+        // Arrange: julio con seis meses computables y sin asignación familiar.
+        const e = entrada();
+        e.periodo = '2026-07';
+        e.meses_gratificacion = 6;
+        e.regimen_laboral = regimen;
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: el bono equivale al 9 % de la gratificación del régimen.
+        expect(r.bonif_extraordinaria).toBe(esperado);
+    });
+
+    it('Debe mantener la bonificación extraordinaria fuera de la base previsional', () => {
+        // Arrange: julio del régimen general con gratificación y bono.
+        const e = entrada();
+        e.periodo = '2026-07';
+        e.meses_gratificacion = 6;
+        e.regimen_laboral = 'GENERAL';
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: el ONP se calcula solo sobre la remuneración mensual.
+        expect(r.gratificacion).toBe('1500.0000');
+        expect(r.bonif_extraordinaria).toBe('135.0000');
+        expect(r.descuento_onp).toBe('195.0000');
+    });
+
+    it('Debe aplicar el piso de una RMV a EsSalud cuando el ingreso del mes es parcial', () => {
+        // Arrange: ingreso a mitad de mes que devenga menos de una RMV.
+        const e = entrada();
+        e.sueldo_basico = '1230';
+        e.dias_vinculo = 10;
+        e.dias_remunerables = 10;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: la base se eleva a 1 RMV y el aporte mínimo es 110.70.
+        expect(r.base_previsional).toBe('410.0000');
+        expect(r.base_essalud).toBe('1230.0000');
+        expect(r.aporte_essalud).toBe('110.7000');
+    });
+
+    it('Debe prorratear la asignación familiar por los días de vínculo', () => {
+        // Arrange: quince días de vínculo con asignación familiar y RMV de 1230.
+        const e = entrada();
+        e.sueldo_basico = '1500';
+        e.dias_vinculo = 15;
+        e.dias_remunerables = 15;
+        e.asignacion_familiar = true;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: la asignación mensual de 123 se reduce a la mitad y el piso de EsSalud se mantiene.
+        expect(r.asignacion_familia).toBe('61.5000');
+        expect(r.base_previsional).toBe('811.5000');
+        expect(r.base_essalud).toBe('1230.0000');
+        expect(r.aporte_essalud).toBe('110.7000');
+    });
+
+    it('No debe aplicar el piso de EsSalud a la microempresa con SIS', () => {
+        // Arrange: microempresa con SIS e ingreso parcial.
+        const e = entrada();
+        e.sueldo_basico = '1230';
+        e.dias_vinculo = 10;
+        e.dias_remunerables = 10;
+        e.regimen_laboral = 'MICROEMPRESA';
+        e.salud_microempresa = 'SIS_MYPE';
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: la base informativa no se eleva y el aporte sigue siendo el fijo MYPE.
+        expect(r.base_essalud).toBe('410.0000');
+        expect(r.aporte_essalud).toBe('15.0000');
+    });
+
+    it('Debe aplicar el piso de EsSalud a la microempresa que opta por EsSalud', () => {
+        // Arrange: microempresa con cobertura EsSalud e ingreso parcial.
+        const e = entrada();
+        e.sueldo_basico = '1230';
+        e.dias_vinculo = 10;
+        e.dias_remunerables = 10;
+        e.regimen_laboral = 'MICROEMPRESA';
+        e.salud_microempresa = 'ESSALUD';
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: la base se eleva a 1 RMV y el aporte es el 9 %.
+        expect(r.base_essalud).toBe('1230.0000');
+        expect(r.aporte_essalud).toBe('110.7000');
+    });
+
     it('El descanso trabajado sin sustituto paga dos días adicionales e integra la base previsional', () => {
         // Arrange: sueldo de 1500 (50 diario) y un descanso trabajado sin sustituto.
         const e = entrada();

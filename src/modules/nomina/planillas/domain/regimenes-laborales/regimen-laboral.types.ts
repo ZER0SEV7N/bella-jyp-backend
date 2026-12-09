@@ -23,6 +23,8 @@ export interface EstrategiaRegimenLaboral {
   permiteAsignacionFamiliar(): boolean;
   factorGratificacion(): Decimal;
   tasaBonificacionGratificacion(eps: boolean): Decimal;
+  /** Indica si el régimen aporta a EsSalud y, por tanto, aplica la base mínima de 1 RMV. */
+  aplicaPisoEssalud(): boolean;
   calcularAporteSalud(
     base: Decimal,
     rmv: Decimal,

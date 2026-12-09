@@ -23,6 +23,10 @@ export class RegimenGeneralStrategy implements EstrategiaRegimenLaboral {
     return new Decimal(eps ? '0.0675' : '0.09');
   }
 
+  aplicaPisoEssalud(): boolean {
+    return true;
+  }
+
   calcularAporteSalud(
     base: Decimal,
     _rmv: Decimal,
