@@ -19,7 +19,7 @@ export { corteRetencionesQuinta, impuestoAnualQuinta } from './quinta-planilla';
  * - SERVICIO DE NEGOCIO: La versión del motor de cálculo de planillas es un servicio de negocio que proporciona información sobre la versión del motor a otros componentes del sistema, permitiendo la integración y coordinación entre diferentes módulos.
  * - TRANSACCIÓN DE NEGOCIO: La versión del motor de cálculo de planillas es una transacción de negocio que se registra y se utiliza para auditar y verificar los cálculos realizados en el sistema, asegurando la integridad y confiabilidad de los resultados.
  */
-export const VERSION_MOTOR_PLANILLA = '2026-12-08.3';
+export const VERSION_MOTOR_PLANILLA = '2026-12-08.4';
 
 /**
  * Calcula la planilla de un empleado a partir de los datos de entrada proporcionados.

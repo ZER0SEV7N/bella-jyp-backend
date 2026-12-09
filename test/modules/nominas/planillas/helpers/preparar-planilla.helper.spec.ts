@@ -175,4 +175,24 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       process.env.EMPRESA_REGIMEN_LABORAL = anterior;
     }
   });
+
+  it('Debe cambiar la fuente_hash cuando cambian las horas semanales de la empresa', async () => {
+    // Arrange: la jornada del colaborador es de 8 h en un día.
+    const anterior = process.env.EMPRESA_HORAS_SEMANA_ORDINARIA;
+    try {
+      process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = '48';
+      const jornada48 = await prepararPlanilla(tx, 'empleado', '2026-09');
+      process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = '40';
+      const jornada40 = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+      // Act y Assert: los parámetros de jornada viajan en la entrada y en la huella.
+      expect(jornada48.entrada.horas_semanales_pactadas).toBe('8');
+      expect(jornada48.entrada.dias_laborables_semana).toBe(1);
+      expect(jornada48.entrada.horas_ordinarias_semanales_empresa).toBe('48');
+      expect(jornada40.entrada.horas_ordinarias_semanales_empresa).toBe('40');
+      expect(jornada48.hash).not.toBe(jornada40.hash);
+    } finally {
+      process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = anterior;
+    }
+  });
 });

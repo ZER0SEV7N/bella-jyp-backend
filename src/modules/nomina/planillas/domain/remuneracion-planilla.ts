@@ -8,6 +8,7 @@ import {
   calcularBaseMinutoHoraExtra,
   calcularRecargoNocturno,
 } from './recargo-nocturno';
+import { rmvMinimaJornada } from './jornada-parcial';
 
 /**
  * Regla de negocio que encapsula la lógica de validación y cálculo de remuneración, ausencias y base previsional.
@@ -60,9 +61,15 @@ export function validarEntradaPlanilla(entrada: EntradaPlanilla) {
         Decimal
     >;
 
-    //Valida que el sueldo no sea inferior a la RMV vigente y que las tasas legales estén configuradas como fracciones entre cero y uno.
-    if (sueldo.lt(parametros.RMV)) 
-        throw new RangeError('El sueldo de una jornada completa no puede ser inferior a la RMV vigente.');
+    //Valida que el sueldo respete la RMV completa o la RMV proporcional de la jornada parcial (D2).
+    const rmvMinima = rmvMinimaJornada(parametros.RMV, {
+        horasSemanalesPactadas: entrada.horas_semanales_pactadas,
+        horasOrdinariasSemanalesEmpresa:
+            entrada.horas_ordinarias_semanales_empresa,
+        diasLaborablesSemana: entrada.dias_laborables_semana,
+    });
+    if (sueldo.lt(rmvMinima))
+        throw new RangeError('El sueldo no puede ser inferior a la RMV proporcional vigente.');
 
     //Valida que las tasas legales estén configuradas como fracciones entre cero y uno.
     for (const tasa of [parametros.ESSALUD_PCT, parametros.ONP_PCT, parametros.VIDA_LEY_PCT])
@@ -72,7 +79,7 @@ export function validarEntradaPlanilla(entrada: EntradaPlanilla) {
     if (!['ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS'].includes(entrada.regimen_salud))
         throw new RangeError('El régimen de salud requiere un cálculo específico no habilitado.');
 
-    return { mes, sueldo, horas, parametros };
+    return { mes, sueldo, horas, parametros, rmvMinima };
 }
 
 /**

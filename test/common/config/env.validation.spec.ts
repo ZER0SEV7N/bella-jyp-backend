@@ -97,4 +97,20 @@ describe('EnvValidation - Pruebas Unitarias de Variables de Entorno', () => {
       validateEnv({ ...validConfig, EMPRESA_REGIMEN_LABORAL: 'INVALIDO' })
     ).toThrow('Variables de entorno inválidas');
   });
+
+  it('Debe validar las horas ordinarias semanales de la empresa', () => {
+    // Arrange y Act
+    const porDefecto = validateEnv(validConfig);
+    const cuarenta = validateEnv({
+      ...validConfig,
+      EMPRESA_HORAS_SEMANA_ORDINARIA: '40',
+    });
+
+    // Assert
+    expect(porDefecto.EMPRESA_HORAS_SEMANA_ORDINARIA).toBe(48);
+    expect(cuarenta.EMPRESA_HORAS_SEMANA_ORDINARIA).toBe(40);
+    expect(() =>
+      validateEnv({ ...validConfig, EMPRESA_HORAS_SEMANA_ORDINARIA: '0' })
+    ).toThrow('Variables de entorno inválidas');
+  });
 });

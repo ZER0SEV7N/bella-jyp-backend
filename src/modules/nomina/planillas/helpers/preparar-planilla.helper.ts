@@ -102,6 +102,10 @@ export async function prepararPlanilla(
         regimen_laboral: regimenLaboral,
         salud_microempresa: saludMicroempresa,
         horas_diarias: horasDiariasPlanilla(contexto),
+        ...parametrosJornadaPlanilla(contexto),
+        horas_ordinarias_semanales_empresa: String(
+            process.env.EMPRESA_HORAS_SEMANA_ORDINARIA ?? '48'
+        ),
         regimen: esOnp ? 'ONP' : 'AFP',
         tipo_comision: financiero.tipo_comision,
         regimen_salud: financiero.regimen_salud,
@@ -192,4 +196,34 @@ export function horasDiariasPlanilla(contexto: ContextoAsistencia): string {
     
     //Convierte los minutos efectivos a horas diarias uniformes utilizando la clase Dinero y devuelve el resultado como cadena decimal
     return new Dinero([...minutos][0]).div(60).toString();
+}
+
+/**
+ * Obtiene las horas semanales pactadas y los días laborables de la jornada vigente al inicio del período.
+ * La jornada diaria uniforme ya se valida en `horasDiariasPlanilla`; aquí solo se expone la referencia contractual
+ * que usa el motor para la RMV proporcional de la jornada parcial (D2).
+ * @param contexto - Contexto de asistencia del empleado para el período.
+ * @returns Horas semanales pactadas y cantidad de días laborables de la semana.
+ * @throws ConflictException si no existe una jornada vigente al inicio del período.
+ */
+export function parametrosJornadaPlanilla(contexto: ContextoAsistencia): {
+    horas_semanales_pactadas: string;
+    dias_laborables_semana: number;
+} {
+    //Selecciona la jornada vigente al inicio del período, igual que la jornada que rige la asistencia.
+    const inicio = `${contexto.periodo}-01`;
+    const jornada = contexto.jornadas.findLast((j) => j.desde <= inicio);
+    if (!jornada)
+        throw new ConflictException('No hay una jornada vigente para calcular la planilla del período.');
+
+    //Usa los minutos semanales registrados; si el origen no los trae, suma los días laborables del horario.
+    const diasLaborables = jornada.horario.filter((dia) => dia.laborable);
+    const minutosSemanales = Number(jornada.minutos_semana) > 0
+        ? Number(jornada.minutos_semana)
+        : diasLaborables.reduce((total, dia) => total + minutosEfectivos(dia), 0);
+
+    return {
+        horas_semanales_pactadas: new Dinero(minutosSemanales).div(60).toString(),
+        dias_laborables_semana: Math.max(1, diasLaborables.length),
+    };
 }

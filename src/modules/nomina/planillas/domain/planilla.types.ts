@@ -17,6 +17,9 @@ export interface EntradaPlanilla {
     sueldo_basico: string; asignacion_familiar: boolean; dias_vinculo: number; dias_remunerables: number;
     faltas: number; dias_sin_goce: number; minutos_tardanza: number; minutos_salida_anticipada: number; minutos_sin_goce: number;
     minutos_extras_25: number; minutos_extras_35: number; horas_diarias: string;
+    horas_semanales_pactadas?: string;
+    horas_ordinarias_semanales_empresa?: string;
+    dias_laborables_semana?: number;
     minutos_nocturnos?: number;
     dias_descanso_pagados?: number;
     bonos_fijos?: string;

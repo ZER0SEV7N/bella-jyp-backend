@@ -349,6 +349,86 @@ describe('planilla - Reglas aisladas del motor', () => {
         expect(r.aporte_essalud).toBe('110.7000');
     });
 
+    it('Debe aceptar la RMV proporcional de 12 horas semanales', () => {
+        // Arrange: jornada parcial de 12 h en cinco días y RMV de 1230.
+        const e = entrada();
+        e.sueldo_basico = '307.5';
+        e.horas_semanales_pactadas = '12';
+        e.horas_ordinarias_semanales_empresa = '48';
+        e.dias_laborables_semana = 5;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: el sueldo pactado es válido y EsSalud conserva su piso de 1 RMV.
+        expect(r.sueldo_base).toBe('307.5000');
+        expect(r.base_essalud).toBe('1230.0000');
+        expect(r.aporte_essalud).toBe('110.7000');
+    });
+
+    it('Debe rechazar un sueldo menor a la RMV proporcional de la jornada', () => {
+        // Arrange: 12 h semanales con un sueldo inferior al proporcional.
+        const e = entrada();
+        e.sueldo_basico = '307.49';
+        e.horas_semanales_pactadas = '12';
+        e.horas_ordinarias_semanales_empresa = '48';
+        e.dias_laborables_semana = 5;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act y Assert: la validación exige la RMV proporcional.
+        expect(() => calcularPlanilla(e)).toThrow(/RMV proporcional/);
+    });
+
+    it('Debe exigir la RMV completa cuando el promedio alcanza cuatro horas diarias', () => {
+        // Arrange: 24 h semanales en seis días con un sueldo apenas menor a la RMV.
+        const e = entrada();
+        e.sueldo_basico = '1229.99';
+        e.horas_semanales_pactadas = '24';
+        e.horas_ordinarias_semanales_empresa = '48';
+        e.dias_laborables_semana = 6;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act y Assert: el umbral de 4 h/día activa la RMV completa.
+        expect(() => calcularPlanilla(e)).toThrow(/RMV proporcional/);
+
+        // Arrange: el mismo escenario con la RMV completa.
+        e.sueldo_basico = '1230';
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: el sueldo completo es aceptado.
+        expect(r.sueldo_base).toBe('1230.0000');
+    });
+
+    it('Debe pagar la asignación familiar completa en jornada parcial', () => {
+        // Arrange: jornada parcial de 12 h con asignación familiar.
+        const e = entrada();
+        e.sueldo_basico = '307.5';
+        e.asignacion_familiar = true;
+        e.horas_semanales_pactadas = '12';
+        e.horas_ordinarias_semanales_empresa = '48';
+        e.dias_laborables_semana = 5;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: la asignación no se reduce por la jornada parcial.
+        expect(r.asignacion_familia).toBe('123.0000');
+        expect(r.base_essalud).toBe('1230.0000');
+    });
+
+    it('Debe calcular la gratificación sobre la remuneración pactada en jornada parcial', () => {
+        // Arrange: julio con seis meses computables y jornada parcial de 12 h.
+        const e = entrada();
+        e.periodo = '2026-07';
+        e.meses_gratificacion = 6;
+        e.sueldo_basico = '307.5';
+        e.horas_semanales_pactadas = '12';
+        e.horas_ordinarias_semanales_empresa = '48';
+        e.dias_laborables_semana = 5;
+        e.parametros = { ...e.parametros, RMV: '1230' };
+        // Act: calcular la planilla del período.
+        const r = calcularPlanilla(e);
+        // Assert: la gratificación usa el sueldo pactado y su bonificación del 9 %.
+        expect(r.gratificacion).toBe('307.5000');
+        expect(r.bonif_extraordinaria).toBe('27.6750');
+    });
+
     it('El descanso trabajado sin sustituto paga dos días adicionales e integra la base previsional', () => {
         // Arrange: sueldo de 1500 (50 diario) y un descanso trabajado sin sustituto.
         const e = entrada();
