@@ -224,6 +224,14 @@ export class ProcesarFilaEmpleadoUseCase {
 
       regimen_salud: fila.regimen_salud,
       eps_costo_adicional: fila.eps_costo_adicional,
+      sctr_salud: fila.sctr_salud ?? false,
+      sctr_salud_condicion: fila.sctr_salud_condicion ?? null,
+      sctr_salud_entidad: sanitizarTexto(fila.sctr_salud_entidad),
+      sctr_salud_tasa: fila.sctr_salud_tasa ?? 0,
+      sctr_pension: fila.sctr_pension ?? false,
+      sctr_pension_condicion: fila.sctr_pension_condicion ?? null,
+      sctr_pension_entidad: sanitizarTexto(fila.sctr_pension_entidad),
+      sctr_pension_tasa: fila.sctr_pension_tasa ?? 0,
     };
 
     //Persistir o actualizar los datos financieros del empleado de manera atómica usando upsert.

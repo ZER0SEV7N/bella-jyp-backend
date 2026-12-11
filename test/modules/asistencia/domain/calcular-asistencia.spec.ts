@@ -53,6 +53,19 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(14);
   });
 
+  it('Debe acumular minutos nocturnos trabajados entre las 22:00 y las 06:00', () => {
+    // Arrange: marcas de una jornada que ingresa al horario nocturno.
+    const c = contexto();
+    cambiarMarcas(c, [
+      ['ENTRADA', '20:00'],
+      ['SALIDA', '23:00'],
+    ]);
+    // Act: evaluar el día.
+    const r = dia(c);
+    // Assert: solo la hora posterior a las 22:00 es nocturna.
+    expect(r.minutos_nocturnos).toBe(60);
+  });
+
   it('Una entrada sin salida es una incidencia pendiente', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();

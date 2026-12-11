@@ -41,6 +41,35 @@ describe('SUNAT Anexo 3: estructuras 14 y 18', () => {
     expect(r).toContain('01|09900001|0121|1500.00|1500.00');
     expect(r.some((x) => /\|(0607|0804)\|/.test(x))).toBe(false);
   });
+  it('Debe declarar el crédito EPS y el SCTR público en PLAME', () => {
+    // Arrange: planilla con EPS y ambos SCTR públicos.
+    const fila = filaExportacion();
+    fila.resultado.credito_eps = '33.75';
+    fila.resultado.aporte_sctr_salud = '9.45';
+    fila.resultado.aporte_sctr_pension = '5.25';
+    fila.resultado.sctr_salud_condicion = 'PUBLICO';
+    fila.resultado.sctr_pension_condicion = 'PUBLICO';
+    // Act: generar las líneas de remuneraciones.
+    const r = lineasRemuneracionPlame(fila, configuracionExportacion());
+    // Assert: se usan las casillas 602, 0810 y 0814.
+    expect(r).toContain('01|09900001|0602|33.75|33.75');
+    expect(r).toContain('01|09900001|0810|9.45|9.45');
+    expect(r).toContain('01|09900001|0814|5.25|5.25');
+  });
+
+  it('Debe omitir del PLAME el SCTR privado que se paga por factura', () => {
+    // Arrange: planilla con ambos SCTR privados.
+    const fila = filaExportacion();
+    fila.resultado.aporte_sctr_salud = '9.45';
+    fila.resultado.aporte_sctr_pension = '5.25';
+    fila.resultado.sctr_salud_condicion = 'PRIVADO';
+    fila.resultado.sctr_pension_condicion = 'PRIVADO';
+    // Act: generar las líneas de remuneraciones.
+    const r = lineasRemuneracionPlame(fila, configuracionExportacion());
+    // Assert: no se declaran montos SCTR privados.
+    expect(r.some((x) => /\|(0810|0814)\|/.test(x))).toBe(false);
+  });
+
   it('no asigna un código arbitrario a un bono ambiguo', () => {
     // Arrange: bono sin clasificación expresa.
     const fila = filaExportacion();

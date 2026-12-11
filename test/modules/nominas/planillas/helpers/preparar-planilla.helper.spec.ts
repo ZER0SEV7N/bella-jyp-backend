@@ -157,4 +157,65 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       undefined
     );
   });
+
+  it('Debe cambiar la fuente_hash cuando cambia el régimen laboral de la empresa', async () => {
+    // Arrange: dos configuraciones de empresa sobre las mismas fuentes.
+    const anterior = process.env.EMPRESA_REGIMEN_LABORAL;
+    try {
+      process.env.EMPRESA_REGIMEN_LABORAL = 'GENERAL';
+      const general = await prepararPlanilla(tx, 'empleado', '2026-09');
+      process.env.EMPRESA_REGIMEN_LABORAL = 'MICROEMPRESA';
+      const micro = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+      // Act y Assert: el régimen forma parte de la huella y del payload.
+      expect(general.entrada.regimen_laboral).toBe('GENERAL');
+      expect(micro.entrada.regimen_laboral).toBe('MICROEMPRESA');
+      expect(general.hash).not.toBe(micro.hash);
+    } finally {
+      process.env.EMPRESA_REGIMEN_LABORAL = anterior;
+    }
+  });
+
+  it('Debe cambiar la fuente_hash cuando cambian las horas semanales de la empresa', async () => {
+    // Arrange: la jornada del colaborador es de 8 h en un día.
+    const anterior = process.env.EMPRESA_HORAS_SEMANA_ORDINARIA;
+    try {
+      process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = '48';
+      const jornada48 = await prepararPlanilla(tx, 'empleado', '2026-09');
+      process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = '40';
+      const jornada40 = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+      // Act y Assert: los parámetros de jornada viajan en la entrada y en la huella.
+      expect(jornada48.entrada.horas_semanales_pactadas).toBe('8');
+      expect(jornada48.entrada.dias_laborables_semana).toBe(1);
+      expect(jornada48.entrada.horas_ordinarias_semanales_empresa).toBe('48');
+      expect(jornada40.entrada.horas_ordinarias_semanales_empresa).toBe('40');
+      expect(jornada48.hash).not.toBe(jornada40.hash);
+    } finally {
+      process.env.EMPRESA_HORAS_SEMANA_ORDINARIA = anterior;
+    }
+  });
+
+  it('Debe cambiar la fuente_hash cuando cambia la cobertura SCTR', async () => {
+    // Arrange: misma ficha financiera con y sin SCTR Salud público.
+    const datos = financiero as unknown as Record<string, unknown>;
+    const original = { ...datos };
+    try {
+      const sinSctr = await prepararPlanilla(tx, 'empleado', '2026-09');
+      datos.sctr_salud = true;
+      datos.sctr_salud_condicion = 'PUBLICO';
+      datos.sctr_salud_entidad = 'EsSalud';
+      datos.sctr_salud_tasa = decimal('0.63');
+      const conSctr = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+      // Act y Assert: la cobertura SCTR integra el payload y la huella.
+      expect(sinSctr.entrada.sctr_salud).toBe(false);
+      expect(conSctr.entrada.sctr_salud).toBe(true);
+      expect(conSctr.entrada.sctr_salud_tasa).toBe('0.63');
+      expect(sinSctr.hash).not.toBe(conSctr.hash);
+    } finally {
+      for (const clave of Object.keys(datos)) delete datos[clave];
+      Object.assign(datos, original);
+    }
+  });
 });

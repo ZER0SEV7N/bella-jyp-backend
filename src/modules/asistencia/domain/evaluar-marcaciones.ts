@@ -1,7 +1,7 @@
 //src/modules/asistencia/domain/evaluar-marcaciones.ts
 import type { DecisionAsistencia, HorarioDia, JornadaHistorica, ResultadoDia, SolicitudAsistencia } from './asistencia.types';
 import type { Intervalo } from './intervalos-asistencia';
-import { duracion, intervalosTrabajados, minutos, restar } from './intervalos-asistencia';
+import { duracion, intervalosTrabajados, minutos, minutosNocturnos, restar } from './intervalos-asistencia';
 
 /**
  * Función que calcula la tardanza en el retorno del refrigerio, considerando los intervalos programados, trabajados y faltantes.
@@ -81,6 +81,7 @@ export function evaluarMarcaciones(r: ResultadoDia, horario: HorarioDia, jornada
     //Si no hay faltantes en la asistencia, se considera que la asistencia está registrada correctamente y se actualizan los minutos trabajados.
     r.estado = 'ASISTENCIA_REGISTRADA';
     r.minutos_trabajados = duracion(trabajado);
+    r.minutos_nocturnos = minutosNocturnos(trabajado);
     //Si hay solicitudes de vacaciones aprobadas, se agrega una alerta indicando que las marcaciones durante las vacaciones requieren revisión.
     if (aprobadas.some((s) => s.tipo === 'VACACIONES')) 
         r.alertas.push('MARCACIONES_DURANTE_VACACIONES_REQUIEREN_REVISION');

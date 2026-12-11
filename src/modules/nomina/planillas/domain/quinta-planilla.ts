@@ -72,10 +72,10 @@ export function corteRetencionesQuinta(mes: number): { hastaMes: number; divisor
 export function calcularQuinta(entrada: EntradaPlanilla, validada: ReturnType<typeof validarEntradaPlanilla>, remuneracion: ReturnType<typeof calcularRemuneracion>, beneficio: ReturnType<typeof calcularGratificacion>) {
     //Extrae los valores necesarios de los resultados de validación, cálculo de remuneración y cálculo de beneficios.
     const { mes, sueldo, parametros } = validada;
-    const { basePrevisional, bono, familiar } = remuneracion;
-    const { gratificacion, bonificacion, eps } = beneficio;
-    //La proyección usa remuneración ordinaria; la gratificación del mes ya se incluye en ingresos actuales.
-    const ingresosActualesAfectos = basePrevisional.sub(bono).add(gratificacion).add(bonificacion);
+    const { basePrevisional, bono, familiarMensual } = remuneracion;
+    const { gratificacion } = beneficio;
+    //La bonificación extraordinaria de la Ley 30334 es inafecta; solo la gratificación integra la renta.
+    const ingresosActualesAfectos = basePrevisional.sub(bono).add(gratificacion);
     let gratificacionesFuturas: number;
     
     //Calcula el número de gratificaciones futuras según el mes del período de cálculo, considerando que las gratificaciones se pagan en julio y diciembre.
@@ -88,9 +88,9 @@ export function calcularQuinta(entrada: EntradaPlanilla, validada: ReturnType<ty
     
     //Calcula la proyeccion anual de ingresos afectos a quinta categoría, sumando los ingresos previos, 
     //los ingresos actuales afectos y la proyección de ingresos futuros según el sueldo, familiar y gratificaciones futuras.
-    const proyectado = decimal(entrada.ingresos_previos).add(ingresosActualesAfectos).add(sueldo.add(familiar)
+    const proyectado = decimal(entrada.ingresos_previos).add(ingresosActualesAfectos).add(sueldo.add(familiarMensual)
         .mul(12 - mes))
-        .add(sueldo.add(familiar).mul(gratificacionesFuturas).mul(eps ? '1.0675' : '1.09'));
+        .add(sueldo.add(familiarMensual).mul(gratificacionesFuturas));
     
     //Calcula la renta neta anual afecto a quinta categoría, restando la deducción por 7 UIT de la proyección anual de ingresos.
     const rentaNeta = Dinero.max(0, proyectado.sub(parametros.UIT.mul(7)));

@@ -66,6 +66,16 @@ export async function generarPlantillaExcel(): Promise<Buffer> {
     //7. Salud
     { header: 'regimen_salud', key: 'regimen_salud', width: 20 },
     { header: 'eps_costo_adicional', key: 'eps_costo_adicional', width: 20 },
+
+    //8. SCTR Salud y Pensión (opcional)
+    { header: 'sctr_salud', key: 'sctr_salud', width: 14 },
+    { header: 'sctr_salud_condicion', key: 'sctr_salud_condicion', width: 18 },
+    { header: 'sctr_salud_entidad', key: 'sctr_salud_entidad', width: 24 },
+    { header: 'sctr_salud_tasa', key: 'sctr_salud_tasa', width: 16 },
+    { header: 'sctr_pension', key: 'sctr_pension', width: 14 },
+    { header: 'sctr_pension_condicion', key: 'sctr_pension_condicion', width: 18 },
+    { header: 'sctr_pension_entidad', key: 'sctr_pension_entidad', width: 24 },
+    { header: 'sctr_pension_tasa', key: 'sctr_pension_tasa', width: 16 },
   ];
 
   //Formatear la fila de encabezado con estilo y color de fondo
@@ -121,6 +131,14 @@ export async function generarPlantillaExcel(): Promise<Buffer> {
       cci_cts: '011-123-000100012345-67',
       regimen_salud: 'ESSALUD_REGULAR',
       eps_costo_adicional: 0,
+      sctr_salud: 'NO',
+      sctr_salud_condicion: '',
+      sctr_salud_entidad: '',
+      sctr_salud_tasa: 0,
+      sctr_pension: 'NO',
+      sctr_pension_condicion: '',
+      sctr_pension_entidad: '',
+      sctr_pension_tasa: 0,
     },
     {
       tipo_documento: 'CE',
@@ -160,6 +178,14 @@ export async function generarPlantillaExcel(): Promise<Buffer> {
       cci_cts: '003-200-00300987654321-22',
       regimen_salud: 'EPS',
       eps_costo_adicional: 45.5,
+      sctr_salud: 'SI',
+      sctr_salud_condicion: 'PUBLICO',
+      sctr_salud_entidad: 'EsSalud',
+      sctr_salud_tasa: 0.63,
+      sctr_pension: 'SI',
+      sctr_pension_condicion: 'PUBLICO',
+      sctr_pension_entidad: 'ONP',
+      sctr_pension_tasa: 0.35,
     },
   ];
 

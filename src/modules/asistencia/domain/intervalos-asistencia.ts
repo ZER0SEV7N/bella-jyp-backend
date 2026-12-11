@@ -11,6 +11,42 @@ export const minutos = (hora: string) => {
     const [h, m] = hora.split(':').map(Number);
     return h * 60 + m;
 };
+
+const MINUTOS_DIA = 24 * 60;
+//La ventana nocturna (22:00-06:00) se mide en un marco que empieza a las 06:00.
+const ANCLA_NOCTURNA = 6 * 60;
+const INICIO_VENTANA_NOCTURNA = 22 * 60 - ANCLA_NOCTURNA;
+const FIN_VENTANA_NOCTURNA = MINUTOS_DIA;
+
+function solapamiento(
+    inicio: number,
+    fin: number,
+    desde: number,
+    hasta: number
+): number {
+    return Math.max(0, Math.min(fin, hasta) - Math.max(inicio, desde));
+}
+
+/** Lleva una hora del día al marco que empieza a las 06:00. */
+function aMarcoNocturno(minutosDia: number): number {
+    return ((minutosDia - ANCLA_NOCTURNA) % MINUTOS_DIA + MINUTOS_DIA) % MINUTOS_DIA;
+}
+
+/**
+ * Calcula los minutos trabajados entre las 22:00 y las 06:00.
+ * Soporta intervalos que cruzan la medianoche y los que empiezan después de ella.
+ */
+export function minutosNocturnos(intervalos: Intervalo[]): number {
+    return intervalos.reduce((total, [inicio, fin]) => {
+        //Un intervalo vacío no puede aportar minutos nocturnos.
+        if (fin === inicio) return total;
+
+        const desde = aMarcoNocturno(inicio);
+        const hastaBase = aMarcoNocturno(fin);
+        const hasta = hastaBase > desde ? hastaBase : hastaBase + MINUTOS_DIA;
+        return total + solapamiento(desde, hasta, INICIO_VENTANA_NOCTURNA, FIN_VENTANA_NOCTURNA);
+    }, 0);
+}
 export const duracion = (intervalos: Intervalo[]) => intervalos.reduce((total, [inicio, fin]) => total + fin - inicio, 0); //Calcula la duración total de un conjunto de intervalos 
 //sumando las diferencias entre el inicio y el fin de cada intervalo.
 

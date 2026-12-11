@@ -176,7 +176,9 @@ paths:
         \ Clasificar una inasistencia como justificada con goce (`CON_GOCE`), sin goce (`SIN_GOCE`), compensable\
         \ (`COMPENSABLE`) o falta injustificada (`INJUSTIFICADA`).\n  3. `SOBRETIEMPO`: Autorizar horas extras pagadas\
         \ (`PAGAR` al 25%/35%), compensar con descanso (`COMPENSAR`) o rechazar (`RECHAZAR`).\n  4. `MARCACIONES`:\
-        \ Corregir las marcas de entrada/refrigerio/salida del día dejando constancia auditable del motivo."
+        \ Corregir las marcas de entrada/refrigerio/salida del día dejando constancia auditable del motivo.\n\
+        \  5. `TRABAJO_DESCANSO`: Resolver el trabajo en descanso semanal o feriado como `PAGO` (sin\
+        \ descanso sustitutorio) o `DESCANSO_SUSTITUTORIO`, con opción de marcar una excepción legal."
       operationId: GestionAsistenciaController_resolver
       parameters: []
       requestBody:
@@ -298,6 +300,42 @@ paths:
                 - referencia_evidencia
                 - tipo
                 - reconocer
+                additionalProperties: false
+              - type: object
+                properties:
+                  empleado_id:
+                    type: string
+                    format: uuid
+                  fecha:
+                    type: string
+                    format: date
+                  motivo:
+                    type: string
+                    minLength: 5
+                    maxLength: 1000
+                  referencia_evidencia:
+                    type: string
+                    minLength: 3
+                    maxLength: 255
+                  tipo:
+                    type: string
+                    enum:
+                    - TRABAJO_DESCANSO
+                  compensacion:
+                    type: string
+                    enum:
+                    - PAGO
+                    - DESCANSO_SUSTITUTORIO
+                  excepcion:
+                    type: boolean
+                    default: false
+                required:
+                - empleado_id
+                - fecha
+                - motivo
+                - referencia_evidencia
+                - tipo
+                - compensacion
                 additionalProperties: false
       responses:
         '201':
@@ -2962,6 +3000,67 @@ paths:
       summary: Obtener Registro de Auditoría por ID
       tags:
       - Modulo Auditoria
+  /api/v1/core/catalogos/tipos-documento:
+    get:
+      description: "Devuelve el catálogo dinámico de tipos de documento con su código, nombre legible,\
+        \ longitudes esperadas y estado. Por defecto solo incluye los activos; con `incluir_inactivos=true`\
+        \ devuelve también los desactivados."
+      operationId: CatalogosController_listarTiposDocumentoPorDefecto
+      parameters:
+      - name: incluir_inactivos
+        required: false
+        in: query
+        description: Si es `true`, incluye también los tipos de documento desactivados.
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Catálogo de tipos de documento.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - id
+                  - codigo
+                  - nombre
+                  - activo
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    codigo:
+                      type: string
+                      example: DNI
+                    nombre:
+                      type: string
+                      example: Documento Nacional de Identidad
+                    longitud_min:
+                      type: integer
+                      nullable: true
+                      example: 8
+                    longitud_max:
+                      type: integer
+                      nullable: true
+                      example: 8
+                    activo:
+                      type: boolean
+        '401':
+          description: No autenticado.
+        '403':
+          description: El rol no permite esta acción.
+      security:
+      - JWT-auth: []
+      summary: Listar tipos de documento dinámicos
+      tags:
+      - Modulo Core - submodulo de Catalogos
+      x-roles:
+      - ADMIN
+      - CONTADOR
+      - RRHH
+      - ASISTENTE
   /api/v1/health:
     get:
       operationId: AppController_getHealth

@@ -69,6 +69,16 @@ export class ObtenerDatoFinancieroUseCase {
       eps_plan: datoFinanciero.eps_plan,
       eps_costo_adicional: Number(datoFinanciero.eps_costo_adicional),
 
+      // SCTR Salud y Pensión
+      sctr_salud: datoFinanciero.sctr_salud,
+      sctr_salud_condicion: datoFinanciero.sctr_salud_condicion as 'PUBLICO' | 'PRIVADO' | null,
+      sctr_salud_entidad: datoFinanciero.sctr_salud_entidad,
+      sctr_salud_tasa: Number(datoFinanciero.sctr_salud_tasa),
+      sctr_pension: datoFinanciero.sctr_pension,
+      sctr_pension_condicion: datoFinanciero.sctr_pension_condicion as 'PUBLICO' | 'PRIVADO' | null,
+      sctr_pension_entidad: datoFinanciero.sctr_pension_entidad,
+      sctr_pension_tasa: Number(datoFinanciero.sctr_pension_tasa),
+
       created_at: datoFinanciero.created_at,
       updated_at: datoFinanciero.updated_at,
     };

@@ -115,7 +115,36 @@ function mapearDatosEconomicos(filaRaw: Record<string, any>): Record<string, any
 
     regimen_salud: regimenSalud,
     eps_costo_adicional: filaRaw.eps_costo_adicional || filaRaw.costo_eps || 0,
+    sctr_salud: parseBooleano(filaRaw.sctr_salud ?? filaRaw.tiene_sctr_salud),
+    sctr_salud_condicion: parseCondicionSctr(filaRaw.sctr_salud_condicion ?? filaRaw.sctr_condicion),
+    sctr_salud_entidad: (filaRaw.sctr_salud_entidad || '').toString().trim() || undefined,
+    sctr_salud_tasa: Number(filaRaw.sctr_salud_tasa ?? filaRaw.tasa_sctr_salud ?? 0),
+    sctr_pension: parseBooleano(filaRaw.sctr_pension ?? filaRaw.tiene_sctr_pension),
+    sctr_pension_condicion: parseCondicionSctr(filaRaw.sctr_pension_condicion ?? filaRaw.sctr_condicion),
+    sctr_pension_entidad: (filaRaw.sctr_pension_entidad || '').toString().trim() || undefined,
+    sctr_pension_tasa: Number(filaRaw.sctr_pension_tasa ?? filaRaw.tasa_sctr_pension ?? 0),
   };
+}
+
+/** Normaliza valores de planilla tipo SI/NO, 1/0 o X. */
+function parseBooleano(valor: unknown): boolean {
+  return ['1', 'SI', 'SÍ', 'TRUE', 'X'].includes(textoCsv(valor));
+}
+
+/** Normaliza la condición público/privado de una cobertura SCTR. */
+function parseCondicionSctr(valor: unknown): 'PUBLICO' | 'PRIVADO' | undefined {
+  const texto = textoCsv(valor);
+  if (texto.includes('PRIV')) return 'PRIVADO';
+  if (texto.includes('PUB')) return 'PUBLICO';
+  return undefined;
+}
+
+/** Convierte un valor de celda CSV/Excel a texto en mayúsculas sin objetos. */
+function textoCsv(valor: unknown): string {
+  if (typeof valor === 'string') return valor.trim().toUpperCase();
+  if (typeof valor === 'number' || typeof valor === 'boolean')
+    return String(valor).trim().toUpperCase();
+  return '';
 }
 
 /**

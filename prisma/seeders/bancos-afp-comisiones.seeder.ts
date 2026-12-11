@@ -31,8 +31,22 @@ export async function seedBancosAfpComisiones(prisma: ClienteSeed) {
     }
 
     // Seed de tipo de documento
-    await Promise.all(['DNI', 'CE', 'PASAPORTE'].map((tipo_documento) =>
-        prisma.tipo_documento.upsert({ where: { tipo_documento }, update: {}, create: { id: IdentityGenerator.generateId(), tipo_documento } }),
+    const tiposDocumento = [
+        { tipo_documento: 'DNI', nombre: 'Documento Nacional de Identidad', longitud_min: 8, longitud_max: 8 },
+        { tipo_documento: 'CE', nombre: 'Carné de Extranjería', longitud_min: 9, longitud_max: 12 },
+        { tipo_documento: 'PASAPORTE', nombre: 'Pasaporte', longitud_min: 9, longitud_max: 12 },
+    ];
+    await Promise.all(tiposDocumento.map((tipo) =>
+        prisma.tipo_documento.upsert({
+            where: { tipo_documento: tipo.tipo_documento },
+            update: {
+                nombre: tipo.nombre,
+                longitud_min: tipo.longitud_min,
+                longitud_max: tipo.longitud_max,
+                activo: true,
+            },
+            create: { id: IdentityGenerator.generateId(), activo: true, ...tipo },
+        }),
     ));
 
     // Seed de regimen de pensiones y tipo de AFP

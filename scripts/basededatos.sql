@@ -213,10 +213,19 @@ CREATE TYPE "estado_integracion_enum" AS ENUM ('PARCIAL', 'PENDIENTE', 'PROCESAN
 CREATE TABLE "tipo_documento" (
     "id" UUID NOT NULL,
     "tipo_documento" VARCHAR(100) NOT NULL,
+    "nombre" VARCHAR(150),
+    "longitud_min" SMALLINT,
+    "longitud_max" SMALLINT,
+    "activo" BOOLEAN NOT NULL DEFAULT true,
     CONSTRAINT "tipo_documento_pkey" PRIMARY KEY ("id")
 );
 
 COMMENT ON TABLE "tipo_documento" IS 'Catálogo compartido por empleados y derechohabientes; por ejemplo, DNI, CE o pasaporte.';
+COMMENT ON COLUMN "tipo_documento"."tipo_documento" IS 'Código histórico del documento (DNI, CE, PASAPORTE...).';
+COMMENT ON COLUMN "tipo_documento"."nombre" IS 'Nombre legible del tipo de documento; si falta, el catálogo usa el código.';
+COMMENT ON COLUMN "tipo_documento"."longitud_min" IS 'Longitud mínima esperada del número de documento.';
+COMMENT ON COLUMN "tipo_documento"."longitud_max" IS 'Longitud máxima esperada del número de documento.';
+COMMENT ON COLUMN "tipo_documento"."activo" IS 'Indica si el tipo de documento se ofrece en los formularios.';
 
 -- Índices de tipo_documento. Las claves primarias se declararon dentro de CREATE TABLE.
 
@@ -671,6 +680,15 @@ CREATE TABLE "dato_financiero" (
     "eps_nombre" VARCHAR(100),
     "eps_plan" VARCHAR(100),
     "eps_costo_adicional" DECIMAL(10, 4) NOT NULL DEFAULT 0.0000,
+    -- SCTR Salud y Pensión: coberturas independientes, 100 % a cargo del empleador (D1).
+    "sctr_salud" BOOLEAN NOT NULL DEFAULT false,
+    "sctr_salud_condicion" VARCHAR(10),
+    "sctr_salud_entidad" VARCHAR(100),
+    "sctr_salud_tasa" DECIMAL(8, 4) NOT NULL DEFAULT 0.0000,
+    "sctr_pension" BOOLEAN NOT NULL DEFAULT false,
+    "sctr_pension_condicion" VARCHAR(10),
+    "sctr_pension_entidad" VARCHAR(100),
+    "sctr_pension_tasa" DECIMAL(8, 4) NOT NULL DEFAULT 0.0000,
     "deleted_at" TIMESTAMPTZ(6),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1030,6 +1048,11 @@ CREATE TABLE "incidencias_mes" (
     "minutos_salida_anticipada" INTEGER NOT NULL DEFAULT 0,
     "minutos_extras_25" INTEGER NOT NULL DEFAULT 0,
     "minutos_extras_35" INTEGER NOT NULL DEFAULT 0,
+    -- Minutos trabajados entre las 22:00 y las 06:00.
+    "minutos_nocturnos" INTEGER NOT NULL DEFAULT 0,
+    -- Días de descanso trabajados sin sustituto (pago triple) y con descanso sustitutorio.
+    "dias_descanso_pagados" INTEGER NOT NULL DEFAULT 0,
+    "dias_descanso_sustitutorio" INTEGER NOT NULL DEFAULT 0,
     -- Asuntos por resolver; deben ser cero para aprobar.
     "pendientes" INTEGER NOT NULL DEFAULT 0,
     -- Indica si el período puede cerrarse según la evaluación del motor.
@@ -1124,6 +1147,14 @@ CREATE TABLE "historial_planillas" (
     "descuento_adelanto" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "descuento_eps" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "aporte_essalud" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    -- Crédito EPS (2.25 %) y SCTR público/privado (100 % empleador).
+    "credito_eps" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    "aporte_sctr_salud" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    "aporte_sctr_pension" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    "sctr_salud_condicion" VARCHAR(10),
+    "sctr_pension_condicion" VARCHAR(10),
+    "sctr_salud_entidad" VARCHAR(100),
+    "sctr_pension_entidad" VARCHAR(100),
     "aporte_vida_ley" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "total_ingresos" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "total_descuentos" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,

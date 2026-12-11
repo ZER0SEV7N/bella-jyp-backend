@@ -54,6 +54,9 @@ const BASE: Record<string, string> = {
     descuento_tardanzas: '0704',
     descuento_faltas: '0705',
     aporte_vida_ley: '0803',
+    credito_eps: '0602',
+    aporte_sctr_salud: '0810',
+    aporte_sctr_pension: '0814',
 };
 const SIN_CLASIFICACION = CamposClasificacionPlameSchema.options; //Campos que requieren confirmación expresa de la empresa para su clasificación contable en la Tabla 22
 
@@ -70,7 +73,17 @@ export function lineasRemuneracionPlame(fila: FilaExportacionDto, configuracion:
         throw new RangeError('Confirme los importes pagados/descontados antes de generar .rem.');
 
     //Validación de que los conceptos sin clasificación explícita tienen confirmación expresa de la empresa
-    const codigos = { ...BASE, ...configuracion.conceptos_plame };
+    const codigos: Record<string, string> = { ...BASE, ...configuracion.conceptos_plame };
+
+    //Los snapshots anteriores a 4.4/4.5 no traen EPS/SCTR: no se inventan conceptos en cero.
+    for (const campo of ['credito_eps', 'aporte_sctr_salud', 'aporte_sctr_pension'])
+        if (fila.resultado[campo] === undefined) delete codigos[campo];
+
+    //El SCTR privado se paga por factura y no se declara en PLAME.
+    if (fila.resultado.sctr_salud_condicion === 'PRIVADO')
+        delete codigos.aporte_sctr_salud;
+    if (fila.resultado.sctr_pension_condicion === 'PRIVADO')
+        delete codigos.aporte_sctr_pension;
 
     //Validación de que los conceptos sin clasificación explícita tienen confirmación expresa de la empresa
     for (const campo of SIN_CLASIFICACION) {

@@ -3061,7 +3061,7 @@
               }
             ],
             "url": "{{base_url}}/api/v1/asistencia/decisiones",
-            "description": "Admite decisiones AUSENCIA, MARCACIONES o SOBRETIEMPO. Requiere motivo y referencia de evidencia. Conserva las marcas originales y bloquea fuentes de períodos aprobados o congelados.\n\nRuta: POST /api/v1/asistencia/decisiones\nRoles: ADMIN, RRHH\nLos valores DEMO deben ajustarse al caso; consultar openapi.json.",
+            "description": "Admite decisiones AUSENCIA, MARCACIONES, SOBRETIEMPO o TRABAJO_DESCANSO. TRABAJO_DESCANSO distingue PAGO de DESCANSO_SUSTITUTORIO y permite marcar una excepción legal. Requiere motivo y referencia de evidencia. Conserva las marcas originales y bloquea fuentes de períodos aprobados o congelados.\n\nRuta: POST /api/v1/asistencia/decisiones\nRoles: ADMIN, RRHH\nLos valores DEMO deben ajustarse al caso; consultar openapi.json.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"empleado_id\": \"{{empleado_id}}\",\n  \"fecha\": \"2026-09-01\",\n  \"motivo\": \"Dato de prueba documentado\",\n  \"referencia_evidencia\": \"DEMO\",\n  \"tipo\": \"AUSENCIA\",\n  \"resultado\": \"FALTA_INJUSTIFICADA\"\n}",

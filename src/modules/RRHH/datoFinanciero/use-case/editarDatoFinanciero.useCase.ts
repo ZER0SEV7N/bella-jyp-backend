@@ -156,6 +156,16 @@ export class EditarDatoFinancieroUseCase {
         eps_nombre: sanitizarTexto(dto.eps_nombre),
         eps_plan: sanitizarTexto(dto.eps_plan),
         eps_costo_adicional: dto.eps_costo_adicional,
+
+        // SCTR Salud y Pensión
+        sctr_salud: dto.sctr_salud,
+        sctr_salud_condicion: dto.sctr_salud_condicion,
+        sctr_salud_entidad: sanitizarTexto(dto.sctr_salud_entidad),
+        sctr_salud_tasa: dto.sctr_salud_tasa,
+        sctr_pension: dto.sctr_pension,
+        sctr_pension_condicion: dto.sctr_pension_condicion,
+        sctr_pension_entidad: sanitizarTexto(dto.sctr_pension_entidad),
+        sctr_pension_tasa: dto.sctr_pension_tasa,
       },
     });
 
