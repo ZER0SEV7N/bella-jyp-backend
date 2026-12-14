@@ -34,7 +34,7 @@ describe('FirmaN8NGuard', () => {
     jest.clearAllMocks();
     process.env.N8N_WEBHOOK_SECRET = secret;
   });
-  it('acepta una firma válida y reserva su nonce', async () => {
+  it('Debe aceptar una firma válida y reserva su nonce', async () => {
     // Arrange: JSON firmado por la llave compartida y nonce sin uso.
     const { context } = peticion();
     redis.set.mockResolvedValue('OK');
@@ -50,7 +50,7 @@ describe('FirmaN8NGuard', () => {
       'NX'
     );
   });
-  it('rechaza la repetición aunque la firma sea correcta', async () => {
+  it('Debe rechazar la repetición aunque la firma sea correcta', async () => {
     // Arrange: Redis informa que el nonce ya existe.
     const { context } = peticion();
     redis.set.mockResolvedValue(null);
@@ -59,7 +59,7 @@ describe('FirmaN8NGuard', () => {
     // Assert: no se ejecuta una segunda operación con el mismo sobre.
     await expect(r).rejects.toThrow('utilizado');
   });
-  it('no reserva el nonce de un cuerpo alterado', async () => {
+  it('Debe garantizar que no reserva el nonce de un cuerpo alterado', async () => {
     // Arrange: cambiar el identificador después de firmar.
     const { context, req } = peticion();
     req.body.trabajo_id = 'alterado';

@@ -1,7 +1,7 @@
 import { ImportarMarcacionesUseCase } from '@/modules/asistencia/use-cases/asistencias/importarMarcaciones.useCase';
 import { prepararImportacion } from '@/modules/asistencia/helpers/preparar-importacion.helper';
 jest.mock('@/modules/asistencia/helpers/preparar-importacion.helper');
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ImportarMarcacionesUseCase', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -9,9 +9,13 @@ describe('ImportarMarcacionesUseCase', () => {
   };
   const servicio = { guardar: jest.fn() };
   const cache = { invalidate: jest.fn() };
-  const caso = new ImportarMarcacionesUseCase({} as never, servicio as never, cache as never);
+  const caso = new ImportarMarcacionesUseCase(
+    {} as never,
+    servicio as never,
+    cache as never
+  );
   beforeEach(() => jest.clearAllMocks());
-  it('guarda un archivo validado y conserva al actor', async () => {
+  it('Debe guardar un archivo validado y conserva al actor', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     const preparada = { vista: { errores: [] } };
     jest.mocked(prepararImportacion).mockResolvedValue(preparada as never);
@@ -22,7 +26,7 @@ describe('ImportarMarcacionesUseCase', () => {
     expect(r.insertadas).toBe(4);
     expect(servicio.guardar).toHaveBeenCalledWith(preparada, actor);
   });
-  it('no guarda ni una fila si alguna tiene errores', async () => {
+  it('Debe garantizar que no guarda ni una fila si alguna tiene errores', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     jest.mocked(prepararImportacion).mockResolvedValue({
       vista: { errores: [{ fila: 4 }] },

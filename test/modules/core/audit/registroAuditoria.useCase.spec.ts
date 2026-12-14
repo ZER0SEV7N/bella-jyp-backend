@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { InternalServerErrorException } from '@nestjs/common';
+
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { ClsService } from 'nestjs-cls';
 import { RegistroAuditoriaUseCase } from '@/modules/core/audit/use-cases/registroAuditoria.useCase';
@@ -38,7 +38,8 @@ describe('RegistroAuditoriaUseCase - Pruebas Unitarias de Registro Manual', () =
   });
 
   describe('execute() - Registro Manual de Auditoría', () => {
-    it('Happy Path: Debe registrar un log de auditoría manual extrayendo userId e IP del contexto CLS', async () => {
+    it('Debe registrar un log de auditoría manual extrayendo userId e IP del contexto CLS', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const payload: AuditLogDto = {
         accion: 'EXPORT_PLAME',
         tabla_afectada: 'historial_planillas',
@@ -62,8 +63,10 @@ describe('RegistroAuditoriaUseCase - Pruebas Unitarias de Registro Manual', () =
 
       mockPrismaService.audit_log.create.mockResolvedValue(mockCreatedLog);
 
+      // Act: ejecutar la operación del componente.
       const result = await useCase.execute(payload);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(clsService.get).toHaveBeenCalledWith(CLS_USER_ID);
       expect(clsService.get).toHaveBeenCalledWith(CLS_IP_ADDRESS);
       expect(prismaService.audit_log.create).toHaveBeenCalledWith({
@@ -80,7 +83,8 @@ describe('RegistroAuditoriaUseCase - Pruebas Unitarias de Registro Manual', () =
       expect(result).toEqual(mockCreatedLog);
     });
 
-    it('Edge Case: Debe usar IP por defecto (127.0.0.1) y userId null cuando el contexto CLS está vacío', async () => {
+    it('Debe validar que edge Case: Debe usar IP por defecto (127.0.0.1) y userId null cuando el contexto CLS está vacío', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const payload: AuditLogDto = {
         accion: 'SELECT_CRITICAL',
         tabla_afectada: 'empleados',
@@ -88,10 +92,14 @@ describe('RegistroAuditoriaUseCase - Pruebas Unitarias de Registro Manual', () =
       };
 
       mockClsService.get.mockReturnValue(undefined);
-      mockPrismaService.audit_log.create.mockResolvedValue({ id: 'log-created' });
+      mockPrismaService.audit_log.create.mockResolvedValue({
+        id: 'log-created',
+      });
 
+      // Act: ejecutar la operación del componente.
       await useCase.execute(payload);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(prismaService.audit_log.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           usuario_id: null,
@@ -102,7 +110,8 @@ describe('RegistroAuditoriaUseCase - Pruebas Unitarias de Registro Manual', () =
       });
     });
 
-    it('Resiliencia: Debe lanzar InternalServerErrorException con respuesta RFC 7807 si la inserción en BD falla', async () => {
+    it('Debe propagar el error original si la inserción en BD falla', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const payload: AuditLogDto = {
         accion: 'REPORT_DOWNLOAD',
         tabla_afectada: 'dato_financiero',
@@ -110,14 +119,15 @@ describe('RegistroAuditoriaUseCase - Pruebas Unitarias de Registro Manual', () =
       };
 
       mockClsService.get.mockReturnValue(null);
-      mockPrismaService.audit_log.create.mockRejectedValue(new Error('PostgreSQL deadlock'));
-
-      await expect(useCase.execute(payload)).rejects.toThrow(
-        new InternalServerErrorException({
-          title: 'Fallo de Auditoría Manual',
-          detail: 'No se pudo guardar el rastro del sistema.',
-        }),
+      mockPrismaService.audit_log.create.mockRejectedValue(
+        new Error('PostgreSQL deadlock')
       );
+
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payload)).rejects.toThrow(
+        'PostgreSQL deadlock'
+      );
+      // Act: ejecutar la operación del componente.
     });
   });
 });

@@ -45,41 +45,44 @@ describe('RolesGuard', () => {
     } as unknown as ExecutionContext;
   };
 
-  it('Deberia permitir el acceso si el endpoint no tiene el decorador @Roles (público)', () => {
-    //Arrange
+  it('Debe permitir el acceso si el endpoint no tiene el decorador @Roles (público)', () => {
+    // Arrange
     mockReflector.getAllAndOverride.mockReturnValue(undefined);
     const context = createMockContext();
 
-    expect(guard.canActivate(context)).toBe(true); //Assert: Se espera que el guard permita el acceso
+    expect(guard.canActivate(context)).toBe(true); // Assert: Se espera que el guard permita el acceso
   });
 
-  it('Deberia permitir el acceso si el usuario tiene un rol permitido', () => {
-    //Arrange
+  it('Debe permitir el acceso si el usuario tiene un rol permitido', () => {
+    // Arrange
     const requiredRoles = ['ADMIN', 'RRHH'];
     mockReflector.getAllAndOverride.mockReturnValue(requiredRoles);
     const context = createMockContext('ADMIN'); //Simulamos que el usuario tiene el rol ADMIN
 
-    //Act & Assert
-    expect(guard.canActivate(context)).toBe(true); //Assert: Se espera que el guard permita el acceso
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    expect(guard.canActivate(context)).toBe(true); // Assert: Se espera que el guard permita el acceso
   });
 
-  it('Deberia lanzar ForbiddenException si no hay usuario en la solicitud', () => {
-    //Arrange
+  it('Debe lanzar ForbiddenException si no hay usuario en la solicitud', () => {
+    // Arrange
     const requiredRoles = ['ADMIN'];
     mockReflector.getAllAndOverride.mockReturnValue(requiredRoles);
     const context = createMockContext(undefined); //Simulamos que no hay usuario en la solicitud
 
-    //Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
   });
 
-  it('Deberia lanzar ForbiddenException si el usuario no tiene un rol permitido', () => {
-    //Arrange
+  it('Debe lanzar ForbiddenException si el usuario no tiene un rol permitido', () => {
+    // Arrange
     const requiredRoles = ['ADMIN'];
     mockReflector.getAllAndOverride.mockReturnValue(requiredRoles);
     const context = createMockContext('USER'); //Simulamos que el usuario tiene el rol USER
 
-    //Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
     try {
       guard.canActivate(context);

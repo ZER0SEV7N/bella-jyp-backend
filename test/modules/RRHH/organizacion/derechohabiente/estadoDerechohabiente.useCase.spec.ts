@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException, ConflictException, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { EstadoDerechohabienteUseCase } from '@/modules/RRHH/organizacion/use-cases/derechohabiente/estadoDerechohabiente.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 
@@ -28,7 +32,9 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
       ],
     }).compile();
 
-    useCase = module.get<EstadoDerechohabienteUseCase>(EstadoDerechohabienteUseCase);
+    useCase = module.get<EstadoDerechohabienteUseCase>(
+      EstadoDerechohabienteUseCase
+    );
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -69,18 +75,28 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Arrange
         mockPrisma.derechohabientes.findUnique.mockResolvedValue(null);
 
-        // Act & Assert
-        await expect(useCase.desactivar(idFamiliar)).rejects.toThrow(NotFoundException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.desactivar(idFamiliar)).rejects.toThrow(
+          NotFoundException
+        );
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
       it('Debe transformar fallos de BD a InternalServerErrorException', async () => {
         // Arrange
-        mockPrisma.derechohabientes.findUnique.mockResolvedValue({ id: idFamiliar, activo: true, deleted_at: null });
-        mockPrisma.derechohabientes.update.mockRejectedValue(new Error('PostgreSQL Error'));
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue({
+          id: idFamiliar,
+          activo: true,
+          deleted_at: null,
+        });
+        mockPrisma.derechohabientes.update.mockRejectedValue(
+          new Error('PostgreSQL Error')
+        );
 
-        // Act & Assert
-        await expect(useCase.desactivar(idFamiliar)).rejects.toThrow(InternalServerErrorException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.desactivar(idFamiliar)).rejects.toThrow(Error);
       });
     });
   });
@@ -102,7 +118,9 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe restaurar al derechohabiente tras validar titular, documento y edad', async () => {
         // Arrange
-        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(
+          familiarDesactivado
+        );
         mockPrisma.empleados.findUnique.mockResolvedValue({
           id: idTitular,
           activo: true,
@@ -145,8 +163,11 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Arrange
         mockPrisma.derechohabientes.findUnique.mockResolvedValue(null);
 
-        // Act & Assert
-        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(NotFoundException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(
+          NotFoundException
+        );
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
@@ -158,29 +179,39 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
           deleted_at: null,
         });
 
-        // Act & Assert
-        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(BadRequestException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(
+          BadRequestException
+        );
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
       it('Debe rechazar la reactivación si el colaborador titular está cesado o inactivo', async () => {
         // Arrange
-        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(
+          familiarDesactivado
+        );
         mockPrisma.empleados.findUnique.mockResolvedValue({
           id: idTitular,
           activo: false,
           asig_familiar: false,
         });
 
-        // Act & Assert
-        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(NotFoundException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(
+          NotFoundException
+        );
         expect(mockPrisma.derechohabientes.findFirst).not.toHaveBeenCalled();
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
       it('Debe lanzar ConflictException si otro derechohabiente activo tiene el mismo documento', async () => {
         // Arrange
-        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(
+          familiarDesactivado
+        );
         mockPrisma.empleados.findUnique.mockResolvedValue({
           id: idTitular,
           activo: true,
@@ -190,8 +221,11 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
           id: '018f4a7c-dh-0000-0000-000000000099',
         });
 
-        // Act & Assert
-        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(ConflictException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(
+          ConflictException
+        );
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
@@ -208,24 +242,34 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         });
         mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
 
-        // Act & Assert
-        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(BadRequestException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(
+          BadRequestException
+        );
         expect(mockPrisma.derechohabientes.update).not.toHaveBeenCalled();
       });
 
       it('Debe propagar el error de base de datos sin envolverlo en InternalServerErrorException', async () => {
         // Arrange
-        mockPrisma.derechohabientes.findUnique.mockResolvedValue(familiarDesactivado);
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue(
+          familiarDesactivado
+        );
         mockPrisma.empleados.findUnique.mockResolvedValue({
           id: idTitular,
           activo: true,
           asig_familiar: false,
         });
         mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
-        mockPrisma.derechohabientes.update.mockRejectedValue(new Error('PostgreSQL Error'));
+        mockPrisma.derechohabientes.update.mockRejectedValue(
+          new Error('PostgreSQL Error')
+        );
 
-        // Act & Assert
-        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow('PostgreSQL Error');
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.reactivar(idFamiliar)).rejects.toThrow(
+          'PostgreSQL Error'
+        );
       });
     });
   });

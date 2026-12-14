@@ -1,12 +1,12 @@
 import { ListarMarcacionesUseCase } from '@/modules/asistencia/use-cases/asistencias/listarMarcaciones.useCase';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ListarMarcacionesUseCase', () => {
   const prisma = {
     asistencia_marcacion: { count: jest.fn(), findMany: jest.fn() },
   };
   const caso = new ListarMarcacionesUseCase(prisma as never);
-  it('pagina sin exponer el legajo completo', async () => {
+  it('Debe paginar sin exponer el legajo completo', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.asistencia_marcacion.count.mockResolvedValue(11);
     prisma.asistencia_marcacion.findMany.mockResolvedValue([
@@ -43,14 +43,14 @@ describe('ListarMarcacionesUseCase', () => {
       })
     );
   });
-  it('convierte un fallo de consulta en error HTTP de servidor', async () => {
+  it('Debe convertir un fallo de consulta en error HTTP de servidor', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.asistencia_marcacion.count.mockRejectedValue(new Error('BD caída'));
     prisma.asistencia_marcacion.findMany.mockResolvedValue([]);
     // Act: ejecutar una única operación del componente.
     const r = caso.execute({ page: 1, limit: 10 });
-    // Assert: comprobar resultado, efectos y reglas de negocio.
-    await expect(r).rejects.toThrow('Error al obtener');
+    // Assert: el error original llega al filtro global sin ocultarse.
+    await expect(r).rejects.toThrow('BD caída');
   });
 });
 
@@ -72,7 +72,7 @@ describe('Listado de marcaciones - filtros y zona horaria', () => {
     { fecha_inicio: '2026-09-01' },
     { fecha_fin: '2026-09-30' },
     { fecha_inicio: '2026-09-01', fecha_fin: '2026-09-30' },
-  ])('aplica el rango local %j', async (fechas) => {
+  ])('Debe aplicar el rango local %j', async (fechas) => {
     // Arrange: filtro unilateral o completo; las fechas de consulta son civiles de Perú.
     // Act: consultar la segunda página con empleado y tipo de marca.
     const resultado = await caso.execute({
@@ -103,14 +103,14 @@ describe('Listado de marcaciones - filtros y zona horaria', () => {
     });
   });
   it.each([new Error('sin conexión'), 'sin conexión'])(
-    'controla el fallo de consulta %s',
+    'Debe validar que controla el fallo de consulta %s',
     async (error) => {
       // Arrange: una de las consultas paralelas rechaza.
       prisma.asistencia_marcacion.count.mockRejectedValue(error);
       // Act: obtener el listado.
       const operacion = caso.execute({ page: 1, limit: 10 });
-      // Assert: no devolver una página incompleta como si fuera exitosa.
-      await expect(operacion).rejects.toThrow('Error al obtener');
+      // Assert: no devolver una página incompleta ni envolver el error original.
+      await expect(operacion).rejects.toBe(error);
     }
   );
 });

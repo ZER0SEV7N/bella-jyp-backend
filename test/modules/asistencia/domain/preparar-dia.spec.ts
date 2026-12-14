@@ -4,7 +4,7 @@ import {
 } from '@/modules/asistencia/domain/preparar-dia';
 import { contexto, solicitud } from '../../../fixtures/motores.fixture';
 
-/** Cada caso usa un resultado nuevo para evitar estado compartido entre días. */
+// Cada caso usa un resultado nuevo para evitar estado compartido entre días.
 const resultado = (): any => ({
   fecha: '2026-09-01',
   estado: 'PENDIENTE',
@@ -17,7 +17,7 @@ describe('Preparación del día de asistencia', () => {
     ['sin ingreso', { fecha_inicio: null }, 'FECHA_DE_INGRESO_NO_REGISTRADA'],
     ['antes de ingresar', { fecha_inicio: '2026-09-02' }, null],
     ['después del cese', { fecha_cese: '2026-08-31' }, null],
-  ])('omite evaluación %s', (_nombre, cambio, alerta) => {
+  ])('Debe omitir evaluación %s', (_nombre, cambio, alerta) => {
     // Arrange: fecha fuera del vínculo o legajo incompleto.
     const ctx = contexto();
     Object.assign(ctx.empleado, cambio);
@@ -35,7 +35,7 @@ describe('Preparación del día de asistencia', () => {
       [{ desde: '2026-09-01', horario: [] }],
       'HORARIO_NO_CONFIGURADO',
     ],
-  ])('detecta configuración %s', (_nombre, jornadas, alerta) => {
+  ])('Debe detectar configuración %s', (_nombre, jornadas, alerta) => {
     // Arrange: configuración histórica incompleta.
     const ctx = contexto();
     ctx.jornadas = jornadas as any;
@@ -55,7 +55,7 @@ describe('Preparación del día de asistencia', () => {
     [{ tipo: 'ENTRADA', hora: 9 }],
     [{ tipo: 'ENTRADA', hora: '09:00', id: 1 }],
     [{ tipo: 'ENTRADA', hora: '09:00', origen: 1 }],
-  ])('rechaza corrección de marcas mal formada %j', (marcas) => {
+  ])('Debe rechazar corrección de marcas mal formada %j', (marcas) => {
     // Arrange: la decisión persistida puede provenir de versiones anteriores del contrato.
     const ctx = contexto();
     ctx.decisiones = [
@@ -66,11 +66,12 @@ describe('Preparación del día de asistencia', () => {
       },
     ] as any;
     // Act / Assert: el dominio también impide procesar datos inválidos.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => prepararDia(ctx, '2026-09-01', resultado())).toThrow(
       'formato válido'
     );
   });
-  it('usa las marcas corregidas y la modalidad por defecto sin modificar las originales', () => {
+  it('Debe usar las marcas corregidas y la modalidad por defecto sin modificar las originales', () => {
     // Arrange: modalidad omitida y decisión válida con ID y origen opcionales.
     const ctx = contexto();
     ctx.jornadas[0].horario = ctx.jornadas[0].horario.map((h) => ({
@@ -108,7 +109,7 @@ describe('Descanso y ausencia sin goce', () => {
     { fecha_inicio: '2026-09-02' },
     { fecha_fin: '2026-08-31' },
   ])(
-    'no convierte una solicitud parcial o ajena al día en ausencia completa: %j',
+    'Debe garantizar que no convierte una solicitud parcial o ajena al día en ausencia completa: %j',
     (cambio) => {
       // Arrange: partir de una solicitud de día completo y variar un requisito.
       const ctx = contexto();
@@ -122,7 +123,7 @@ describe('Descanso y ausencia sin goce', () => {
       expect(r.sin_goce).toBe(0);
     }
   );
-  it('respeta licencia sin goce completa que cubre un feriado', () => {
+  it('Debe respetar licencia sin goce completa que cubre un feriado', () => {
     // Arrange: permiso aprobado que abarca la fecha completa.
     const ctx = contexto();
     ctx.solicitudes = [solicitud('SIN_GOCE', null, null)];
@@ -132,7 +133,7 @@ describe('Descanso y ausencia sin goce', () => {
     expect(r.estado).toBe('AUSENCIA_SIN_GOCE');
     expect(r.sin_goce).toBe(1);
   });
-  it('respeta la decisión de ausencia sin goce', () => {
+  it('Debe respetar la decisión de ausencia sin goce', () => {
     // Arrange: decisión expresa y sin marcas físicas.
     const decisiones: any = [
       { tipo: 'AUSENCIA', datos: { resultado: 'SIN_GOCE' } },
@@ -148,7 +149,7 @@ describe('Descanso y ausencia sin goce', () => {
     // Assert: generar un solo día sin goce.
     expect(r.sin_goce).toBe(1);
   });
-  it('genera alerta si se trabaja un feriado y no aplica ausencia completa', () => {
+  it('Debe generar alerta si se trabaja un feriado y no aplica ausencia completa', () => {
     // Arrange: hay marca física aunque exista permiso sin goce.
     const ctx = contexto();
     ctx.solicitudes = [solicitud('SIN_GOCE', null, null)];

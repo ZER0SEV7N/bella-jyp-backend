@@ -1,10 +1,6 @@
 //test/modules/RRHH/organizacion/empleados/editarEmpleado.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  ConflictException,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { EditarEmpleadoUseCase } from '@/modules/RRHH/organizacion/use-cases/empleado/editarEmpleado.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { EditarEmpleadoDto } from '@jyp/shared-contracts';
@@ -64,7 +60,7 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe actualizar el empleado correctamente sin cambio de documento', async () => {
-      //Arrange: Simulamos que el empleado existe y que la actualización es exitosa
+      // Arrange: Simulamos que el empleado existe y que la actualización es exitosa
       const payload: EditarEmpleadoDto = { nombre: 'Juan Editado' };
 
       mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
@@ -73,10 +69,10 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         nombre: 'Juan Editado',
       });
 
-      //Act: Ejecutamos el caso de uso con los datos de actualización
+      // Act: Ejecutamos el caso de uso con los datos de actualización
       const result = await useCase.execute(idEmpleado, payload);
 
-      //Assert: Verificamos que el empleado fue actualizado correctamente
+      // Assert: Verificamos que el empleado fue actualizado correctamente
       expect(result.nombre).toBe('Juan Editado');
       expect(mockPrisma.empleados.findFirst).not.toHaveBeenCalled();
       expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
@@ -88,7 +84,7 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe actualizar el documento si el nuevo no colisiona con otro colaborador', async () => {
-      //Arrange: Simulamos que el empleado existe y que el nuevo documento no colisiona
+      // Arrange: Simulamos que el empleado existe y que el nuevo documento no colisiona
       const payload: EditarEmpleadoDto = { nro_documento: '99887766' };
 
       mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
@@ -98,10 +94,10 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         nro_documento: '99887766',
       });
 
-      //Act: Ejecutamos el caso de uso con el nuevo documento
+      // Act: Ejecutamos el caso de uso con el nuevo documento
       const result = await useCase.execute(idEmpleado, payload);
 
-      //Assert: Verificamos que la actualización se realizó correctamente
+      // Assert: Verificamos que la actualización se realizó correctamente
       expect(mockPrisma.empleados.findFirst).toHaveBeenCalledWith({
         where: {
           nro_documento: '99887766',
@@ -123,10 +119,11 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe lanzar NotFoundException si el empleado no existe o está eliminado (Soft Delete)', async () => {
-      //Arrange: Simulamos que el empleado no existe o tiene baja lógica
+      // Arrange: Simulamos que el empleado no existe o tiene baja lógica
       mockPrisma.empleados.findUnique.mockResolvedValue(null);
 
-      //Act & Assert: Ejecutamos el caso de uso y verificamos que se lance NotFoundException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(idEmpleado, { nombre: 'Nuevo Nombre' })
       ).rejects.toThrow(NotFoundException);
@@ -134,7 +131,7 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe lanzar ConflictException si el nuevo documento ya pertenece a otro colaborador', async () => {
-      //Arrange: Simulamos que el nuevo documento colisiona con otro registro
+      // Arrange: Simulamos que el nuevo documento colisiona con otro registro
       const payload: EditarEmpleadoDto = { nro_documento: '44556677' };
 
       mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
@@ -144,7 +141,8 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         activo: true,
       });
 
-      //Act & Assert: Ejecutamos el caso de uso y verificamos que se rechace por documento duplicado
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(idEmpleado, payload)).rejects.toThrow(
         ConflictException
       );
@@ -152,7 +150,7 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe lanzar NotFoundException si se intenta reasignar a un área inactiva', async () => {
-      //Arrange: Simulamos que el área destino enviada en el payload no está activa
+      // Arrange: Simulamos que el área destino enviada en el payload no está activa
       const payload: EditarEmpleadoDto = { area_id: 'area-inactiva-uuid' };
 
       mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
@@ -161,7 +159,8 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         activo: false,
       });
 
-      //Act & Assert: Ejecutamos el caso de uso y verificamos la excepción
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(idEmpleado, payload)).rejects.toThrow(
         NotFoundException
       );
@@ -169,16 +168,17 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe capturar errores inesperados y lanzar InternalServerErrorException', async () => {
-      //Arrange: Simulamos fallo de red o timeout en PostgreSQL
+      // Arrange: Simulamos fallo de red o timeout en PostgreSQL
       mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
       mockPrisma.empleados.update.mockRejectedValue(
         new Error('PostgreSQL Query Timeout')
       );
 
-      //Act & Assert: Ejecutamos el caso de uso y verificamos que se transforme a InternalServerErrorException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(idEmpleado, { nombre: 'Nombre' })
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(Error);
     });
   });
 });

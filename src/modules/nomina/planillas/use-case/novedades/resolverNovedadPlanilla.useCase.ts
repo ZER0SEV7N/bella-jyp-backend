@@ -10,64 +10,132 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
 import { verificarPlanillaAbierta } from '../../helpers/verificar-planilla-abierta.helper';
 
 /**
+ * Datos mínimos de una novedad para validar su resolución.
+ */
+interface NovedadResoluble {
+  id: string;
+  empleado_id: string;
+  periodo: string;
+  tipo: string;
+  estado: string;
+  version: number;
+}
+
+/**
+ * Conflicto de negocio cuando ya existe un descuento por descanso semanal aprobado
+ * en el mismo período (índice parcial `uq_novedad_dso_aprobada`, PLA-F8).
+ */
+function conflictoDso() {
+  return new ConflictException({
+    codigo: 'DSO_YA_APROBADO',
+    title: 'Descuento por descanso semanal ya aprobado',
+    detail:
+      'Ya existe un descuento por descanso semanal aprobado para este colaborador en el período. Anule el anterior antes de aprobar otro.',
+  });
+}
+
+/**
+ * Indica si el error corresponde a la restricción única del DSO aprobado.
+ */
+function esViolacionDso(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
+/**
+ * Valida que la novedad siga pendiente y que la versión coincida.
+ */
+function validarNovedadResoluble(
+  novedad: NovedadResoluble,
+  dto: ResolverNovedadPlanillaDto
+): void {
+  const transicionValida =
+    novedad.estado === 'PENDIENTE' ||
+    (novedad.estado === 'APROBADO' && dto.estado === 'ANULADO');
+
+  if (!transicionValida || novedad.version !== dto.version)
+    throw new ConflictException({
+      codigo: 'NOVEDAD_VERSION',
+      title: 'Novedad desactualizada',
+      detail: 'La novedad ya se resolvió o cambió de versión.',
+    });
+}
+
+/**
+ * Impide aprobar un segundo DSO en el mismo período antes de escribir (PLA-F8).
+ */
+async function asegurarDsoUnico(
+  tx: Prisma.TransactionClient,
+  novedad: NovedadResoluble,
+  dto: ResolverNovedadPlanillaDto
+): Promise<void> {
+  if (dto.estado !== 'APROBADO' || novedad.tipo !== 'DESCUENTO_DSO') return;
+
+  const dsoExistente = await tx.novedad_planilla.findFirst({
+    where: {
+      empleado_id: novedad.empleado_id,
+      periodo: novedad.periodo,
+      tipo: 'DESCUENTO_DSO',
+      estado: 'APROBADO',
+      id: { not: novedad.id },
+    },
+    select: { id: true },
+  });
+  if (dsoExistente) throw conflictoDso();
+}
+
+/**
  * Caso de uso para resolver una novedad de planilla.
- * Este caso de uso permite aprobar, rechazar o anular una novedad de planilla, validando que la novedad exista, esté pendiente y que la versión coincida con la proporcionada.
- * @requires - PrismaService para acceder a la base de datos y realizar las operaciones de resolución de la novedad.
- * @requires - ActorOperacion para registrar la auditoría de la operación realizada por el usuario.
+ * Permite aprobar, rechazar o anular una novedad pendiente, validando la versión y que la
+ * planilla siga abierta. La aprobación de un segundo descuento por descanso semanal se
+ * traduce a un 409 de negocio con código estable (PLA-F8).
  */
 @Injectable()
 export class ResolverNovedadPlanillaUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Ejecuta el caso de uso para resolver una novedad de planilla.
-   * Valida que la novedad exista, esté pendiente y que la versión coincida con la proporcionada antes de actualizar su estado y registrar la resolución.
-   * @param id - Identificador de la novedad de planilla que se desea resolver.
-   * @param dto - Objeto que contiene los datos necesarios para resolver la novedad, incluyendo el nuevo estado, motivo de resolución y versión.
-   * @param actor - Objeto que representa al actor que realiza la operación, incluyendo su identificador y rol.
-   * @returns - Promesa que se resuelve con el registro actualizado de la novedad de planilla si la operación es exitosa.
-   * @throws NotFoundException si la novedad no existe.
-   * @throws ConflictException si la novedad ya se resolvió, cambió de versión o no está pendiente.
+   * Ejecuta la resolución de una novedad de planilla.
+   * @param id Identificador de la novedad.
+   * @param dto Nuevo estado, motivo y versión esperada.
+   * @param actor Usuario contador que resuelve.
+   * @returns La novedad actualizada.
+   * @throws NotFoundException Si la novedad no existe.
+   * @throws ConflictException Si ya se resolvió, cambió de versión, la planilla está cerrada o ya hay un DSO aprobado.
    */
   execute(id: string, dto: ResolverNovedadPlanillaDto, actor: ActorOperacion) {
     return transaccionAuditada(this.prisma, actor, async (tx) => {
-      //Se obtiene la novedad de planilla por su ID y se valida que exista.
-      const n = await tx.novedad_planilla.findUnique({ where: { id } });
+      const novedad = await tx.novedad_planilla.findUnique({ where: { id } });
 
-      //Si la novedad no existe, lanza una excepción de not found indicando que la novedad no existe.
-      if (!n) throw new NotFoundException('La novedad no existe.');
+      if (!novedad) throw new NotFoundException('La novedad no existe.');
 
-      //Se bloquea el empleado asociado a la novedad para evitar modificaciones concurrentes
-      //y se valida que la novedad esté pendiente y que la versión coincida con la proporcionada.
-      await bloquearEmpleado(tx, n.empleado_id);
+      await bloquearEmpleado(tx, novedad.empleado_id);
+      await verificarPlanillaAbierta(tx, novedad.empleado_id, novedad.periodo);
+      validarNovedadResoluble(novedad, dto);
+      await asegurarDsoUnico(tx, novedad, dto);
 
-      //Se rechaza la resolución si la planilla del período ya fue congelada o declarada (PLA-F7).
-      await verificarPlanillaAbierta(tx, n.empleado_id, n.periodo);
-
-      //Si la novedad no está pendiente, o si la versión no coincide con la proporcionada, lanza una excepción de conflicto indicando que la novedad ya se resolvió o cambió de versión.
-      if (
-        (n.estado !== 'PENDIENTE' &&
-          !(n.estado === 'APROBADO' && dto.estado === 'ANULADO')) ||
-        n.version !== dto.version
-      )
-        throw new ConflictException(
-          'La novedad ya se resolvió o cambió de versión.'
-        );
-
-      //Actualiza el estado de la novedad de planilla con el nuevo estado, motivo de resolución, ID del actor que resolvió y aumenta la versión en 1.
-      return tx.novedad_planilla.update({
-        where: { id, estado: n.estado, version: dto.version },
-        data: {
-          estado: dto.estado,
-          motivo_resolucion: dto.motivo,
-          resuelto_por: actor.id,
-          version: { increment: 1 },
-        },
-      });
+      try {
+        return await tx.novedad_planilla.update({
+          where: { id, estado: novedad.estado, version: dto.version },
+          data: {
+            estado: dto.estado,
+            motivo_resolucion: dto.motivo,
+            resuelto_por: actor.id,
+            version: { increment: 1 },
+          },
+        });
+      } catch (error) {
+        //Una carrera contra el índice parcial se traduce al mismo 409 de negocio.
+        if (esViolacionDso(error)) throw conflictoDso();
+        throw error;
+      }
     });
   }
 }

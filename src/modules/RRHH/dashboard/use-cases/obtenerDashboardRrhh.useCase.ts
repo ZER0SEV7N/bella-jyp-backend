@@ -1,9 +1,5 @@
 //src/modules/RRHH/dashboard/use-cases/obtenerDashboardRrhh.useCase.ts
 import { Injectable } from '@nestjs/common';
-import type {
-  DashboardRrhhQueryDto,
-  DashboardRrhhResponseDto,
-} from '@jyp/shared-contracts';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { CacheCatalogoService } from '@/common/config/redis/cache-catalogo.service';
 import {
@@ -23,10 +19,14 @@ import {
 import { obtenerCumpleanosDashboard } from '../helpers/dashboard-cumpleanos.helper';
 import { obtenerContratosAlertasDashboard } from '../helpers/dashboard-contratos.helper';
 import { obtenerSolicitudesTramiteDashboard } from '../helpers/dashboard-solicitudes.helper';
+import type {
+  DashboardSemanaQueryDto,
+  DashboardSemanaResponseDto,
+} from '../dashboard-semana.schema';
 
 /**
  * Caso de uso para construir el resumen integral del dashboard de RRHH.
- * Orquesta los bloques especializados y mantiene la caché por período.
+ * Orquesta los bloques especializados y mantiene la caché por período y semana.
  */
 @Injectable()
 export class ObtenerDashboardRrhhUseCase {
@@ -37,21 +37,25 @@ export class ObtenerDashboardRrhhUseCase {
   ) {}
 
   /**
-   * Obtiene todos los bloques del dashboard de RRHH para el período indicado o el mes en curso.
+   * Obtiene todos los bloques del dashboard de RRHH para el período y la semana indicados.
    *
-   * @param query - Parámetros validados de consulta (`periodo` opcional en formato `YYYY-MM`).
-   * @returns Respuesta completa ajustada a `DashboardRrhhResponseSchema`.
+   * @param query - Parámetros validados: `periodo` (`YYYY-MM`), `fecha_referencia` (`YYYY-MM-DD`)
+   * y `desplazamiento_semanas` (entero relativo a la semana actual).
+   * @returns Respuesta completa con `metadata.semana_inicio` y `metadata.semana_fin`.
    * @throws {UnprocessableEntityException} Si el período solicitado corresponde a un mes futuro.
    */
   async execute(
-    query: DashboardRrhhQueryDto
-  ): Promise<DashboardRrhhResponseDto> {
-    const fechas = resolverContextoFechasDashboard(query.periodo);
+    query: DashboardSemanaQueryDto
+  ): Promise<DashboardSemanaResponseDto> {
+    const fechas = resolverContextoFechasDashboard(query.periodo, {
+      fechaReferencia: query.fecha_referencia,
+      desplazamientoSemanas: query.desplazamiento_semanas,
+    });
 
-    // Cache-aside por período: evita recalcular los indicadores en cada petición (Mejora 3).
+    // Cache-aside por período y semana: evita recalcular los indicadores en cada petición (Mejora 3).
     // Se invalida cuando cambia la asistencia o las planillas del período.
     return this.cache.getOrSet(
-      claveDashboardCache(fechas.periodo),
+      claveDashboardCache(fechas.periodo, fechas.semanaInicio),
       DASHBOARD_CACHE_TTL_SEGUNDOS,
       () => this.construir(fechas)
     );
@@ -65,7 +69,7 @@ export class ObtenerDashboardRrhhUseCase {
    */
   private async construir(
     fechas: ContextoFechasDashboard
-  ): Promise<DashboardRrhhResponseDto> {
+  ): Promise<DashboardSemanaResponseDto> {
     const [
       dotacion,
       asistenciaSemana,
@@ -96,6 +100,8 @@ export class ObtenerDashboardRrhhUseCase {
       metadata: {
         periodo: fechas.periodo,
         fecha_corte: fechas.fechaCorte,
+        semana_inicio: fechas.semanaInicio,
+        semana_fin: fechas.semanaFin,
         generado_en: fechas.generadoEn,
       },
     };

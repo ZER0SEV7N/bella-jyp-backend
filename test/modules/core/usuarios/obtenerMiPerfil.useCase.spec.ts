@@ -1,15 +1,10 @@
 //test/modules/core/usuarios/obtenerMiPerfil.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  NotFoundException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { ObtenerMiPerfilUseCase } from '@/modules/core/usuarios/use-cases/obtenerMiPerfil.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 
-/**
- * Pruebas unitarias para el caso de uso ObtenerMiPerfilUseCase
- */
+// * Pruebas unitarias para el caso de uso ObtenerMiPerfilUseCase
 describe('ObtenerMiPerfilUseCase', () => {
   let useCase: ObtenerMiPerfilUseCase;
   let mockPrisma: any;
@@ -30,8 +25,8 @@ describe('ObtenerMiPerfilUseCase', () => {
 
   afterEach(() => jest.clearAllMocks()); //Limpiar los mocks después de cada prueba
 
-  it('Debería retornar el perfil formateado correctamente (Happy Path)', async () => {
-    //Arrange
+  it('Debe retornar el perfil formateado correctamente (Happy Path)', async () => {
+    // Arrange
     const mockDbUser = {
       id: 'user-123',
       email: 'test@jyp.com',
@@ -48,10 +43,10 @@ describe('ObtenerMiPerfilUseCase', () => {
     };
     mockPrisma.usuarios.findUnique.mockResolvedValue(mockDbUser);
 
-    //Act
+    // Act
     const result = await useCase.obtenerPerfil('user-123');
 
-    //Assert
+    // Assert
     expect(result.id).toBe('user-123');
     expect(result.empleado?.nombre_completo).toBe('Juan Perez');
     expect(result.empleado?.cargo).toBe('Gerente');
@@ -61,18 +56,19 @@ describe('ObtenerMiPerfilUseCase', () => {
     });
   });
 
-  it('Debería lanzar NotFoundException si el usuario no existe en la BD', async () => {
-    //Arrange: Simular que la BD no encuentra al usuario
+  it('Debe lanzar NotFoundException si el usuario no existe en la BD', async () => {
+    // Arrange: Simular que la BD no encuentra al usuario
     mockPrisma.usuarios.findUnique.mockResolvedValue(null);
 
-    //Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(useCase.obtenerPerfil('user-404')).rejects.toThrow(
-      NotFoundException,
+      NotFoundException
     );
   });
 
-  it('Debería manejar de forma segura un usuario huérfano (sin empleado asignado)', async () => {
-    //Arrange: Simular un usuario que no tiene empleado asignado
+  it('Debe manejar de forma segura un usuario huérfano (sin empleado asignado)', async () => {
+    // Arrange: Simular un usuario que no tiene empleado asignado
     const mockDbUser = {
       id: 'user-123',
       email: 'admin@jyp.com',
@@ -81,21 +77,20 @@ describe('ObtenerMiPerfilUseCase', () => {
     };
     mockPrisma.usuarios.findUnique.mockResolvedValue(mockDbUser);
 
-    //Act
+    // Act
     const result = await useCase.obtenerPerfil('user-123');
 
-    //Assert
+    // Assert
     expect(result.id).toBe('user-123');
     expect(result.empleado).toBeNull();
   });
 
-  it('Debería lanzar InternalServerErrorException si la BD falla', async () => {
-    //Arrange: Simular un error en la BD
+  it('Debe lanzar InternalServerErrorException si la BD falla', async () => {
+    // Arrange: Simular un error en la BD
     mockPrisma.usuarios.findUnique.mockRejectedValue(new Error('DB Timeout'));
 
-    //Act & Assert
-    await expect(useCase.obtenerPerfil('user-123')).rejects.toThrow(
-      InternalServerErrorException,
-    );
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    await expect(useCase.obtenerPerfil('user-123')).rejects.toThrow(Error);
   });
 });

@@ -1,6 +1,6 @@
 import { ObtenerDetalleAsistenciaUseCase } from '@/modules/asistencia/use-cases/asistencias/obtenerDetalleAsistencia.useCase';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ObtenerDetalleAsistenciaUseCase', () => {
   const prisma = {
     incidencias_mes: { findUnique: jest.fn() },
@@ -8,7 +8,7 @@ describe('ObtenerDetalleAsistenciaUseCase', () => {
   };
   const caso = new ObtenerDetalleAsistenciaUseCase(prisma as never);
   beforeEach(() => jest.clearAllMocks());
-  it('devuelve el resumen solicitado junto con las acciones permitidas', async () => {
+  it('Debe devolver el resumen solicitado junto con las acciones permitidas', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     const resumen = {
       id: 'resumen',
@@ -54,7 +54,7 @@ describe('ObtenerDetalleAsistenciaUseCase', () => {
       select: { estado: true },
     });
   });
-  it('rechaza cuando aún no se generó el resumen', async () => {
+  it('Debe rechazar cuando aún no se generó el resumen', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findUnique.mockResolvedValue(null);
     prisma.historial_planillas.findUnique.mockResolvedValue(null);

@@ -11,7 +11,7 @@ import { HorarioAsistenciaSchema } from '@jyp/shared-contracts';
 import { horario } from '../../../../fixtures/motores.fixture';
 import { Prisma } from '@prisma/client';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('AsignarJornadaAsistenciaUseCase', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -37,14 +37,17 @@ describe('AsignarJornadaAsistenciaUseCase', () => {
   };
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.empleados.update.mockResolvedValue({ id: dto.empleado_id, jornada_id: dto.jornada_id });
+    prisma.empleados.update.mockResolvedValue({
+      id: dto.empleado_id,
+      jornada_id: dto.jornada_id,
+    });
     prisma.jornada_area.findMany.mockResolvedValue([]);
     prisma.incidencias_mes.findFirst.mockResolvedValue(null);
     prisma.incidencias_mes.updateMany.mockResolvedValue({ count: 0 });
     prisma.historial_planillas.findFirst.mockResolvedValue(null);
   });
-  
-  it('registra una sola vigencia inicial con copia del horario', async () => {
+
+  it('Debe registrar una sola vigencia inicial con copia del horario', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.empleados.findUnique.mockResolvedValue({
       fecha_inicio: new Date('2026-09-01'),
@@ -81,7 +84,7 @@ describe('AsignarJornadaAsistenciaUseCase', () => {
       data: { vigente: false, version: { increment: 1 } },
     });
   });
-  it('impide dos asignaciones desde la misma fecha', async () => {
+  it('Debe impedir dos asignaciones desde la misma fecha', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.empleados.findUnique.mockResolvedValue({
       fecha_inicio: new Date('2026-09-01'),
@@ -101,7 +104,7 @@ describe('AsignarJornadaAsistenciaUseCase', () => {
     await expect(r).rejects.toThrow('Ya existe');
     expect(prisma.asistencia_jornada.create).not.toHaveBeenCalled();
   });
-  it('rechaza asignar jornada si existe un mes posterior a desde aprobado o con planilla cerrada', async () => {
+  it('Debe rechazar asignar jornada si existe un mes posterior a desde aprobado o con planilla cerrada', async () => {
     // Arrange: el colaborador tiene un resumen aprobado en un período posterior a desde.
     prisma.empleados.findUnique.mockResolvedValue({
       fecha_inicio: new Date('2026-09-01'),
@@ -162,7 +165,7 @@ describe('Asignación de jornada: validaciones antes de persistir', () => {
     prisma.historial_planillas.findFirst.mockResolvedValue(null);
   });
   it.each([null, { fecha_inicio: null }])(
-    'requiere empleado y fecha de ingreso',
+    'Debe requerir empleado y fecha de ingreso',
     async (empleado) => {
       // Arrange: empleado inexistente o sin fecha necesaria para la vigencia.
       prisma.empleados.findUnique.mockResolvedValue(empleado);
@@ -187,7 +190,7 @@ describe('Asignación de jornada: validaciones antes de persistir', () => {
       },
       400,
     ],
-  ])('rechaza una jornada %s', async (_nombre, jornada, status) => {
+  ])('Debe rechazar una jornada %s', async (_nombre, jornada, status) => {
     // Arrange: configurar una condición inválida de la jornada.
     prisma.jornada.findUnique.mockResolvedValue(jornada);
     // Act: intentar crear una nueva vigencia.
@@ -196,7 +199,7 @@ describe('Asignación de jornada: validaciones antes de persistir', () => {
     await expect(resultado).rejects.toMatchObject({ status });
     expect(prisma.asistencia_jornada.create).not.toHaveBeenCalled();
   });
-  it('rechaza una asignación anterior al ingreso del trabajador', async () => {
+  it('Debe rechazar una asignación anterior al ingreso del trabajador', async () => {
     // Arrange: el empleado recién ingresa después de la fecha solicitada.
     prisma.empleados.findUnique.mockResolvedValue({
       fecha_inicio: new Date('2026-09-02'),

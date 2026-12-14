@@ -15,7 +15,11 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
   //Transacción simulada: replica los delegados que usan el caso de uso y sus helpers de cese.
   const mockTx = {
     empleados: { update: jest.fn() },
-    vinculo_laboral: { updateMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
+    vinculo_laboral: {
+      updateMany: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+    },
     usuarios: { updateMany: jest.fn() },
     tokens_seguridad: { updateMany: jest.fn() },
     contratos: { updateMany: jest.fn() },
@@ -109,7 +113,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Arrange: Simulamos que el empleado no existe o ya posee deleted_at
         mockPrisma.empleados.findUnique.mockResolvedValue(null);
 
-        // Act & Assert: Ejecutamos el caso de uso y verificamos que se lance NotFoundException
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(useCase.desactivar('emp-404')).rejects.toThrow(
           NotFoundException
         );
@@ -124,7 +129,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           deleted_at: null,
         });
 
-        // Act & Assert
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           useCase.desactivar(idEmpleado, { fecha_cese: '2026-01-01' })
         ).rejects.toThrow(BadRequestException);
@@ -142,7 +148,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           new Error('Conexión perdida a PostgreSQL')
         );
 
-        // Act & Assert: el cese es atómico, por lo que no se reporta éxito parcial.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(useCase.desactivar(idEmpleado)).rejects.toThrow(
           'Conexión perdida a PostgreSQL'
         );
@@ -224,9 +231,18 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       it('Debe conservar el vínculo vigente sin crear uno nuevo (D7)', async () => {
         // Arrange: ya existe un vínculo abierto (reintento de reactivación).
         mockPrisma.empleados.findUnique.mockResolvedValue(empleadoCesado);
-        mockPrisma.area.findUnique.mockResolvedValue({ id: 'area-1', activo: true });
-        mockPrisma.cargo.findUnique.mockResolvedValue({ id: 'cargo-1', activo: true });
-        mockPrisma.jornada.findUnique.mockResolvedValue({ id: 'jornada-1', activo: true });
+        mockPrisma.area.findUnique.mockResolvedValue({
+          id: 'area-1',
+          activo: true,
+        });
+        mockPrisma.cargo.findUnique.mockResolvedValue({
+          id: 'cargo-1',
+          activo: true,
+        });
+        mockPrisma.jornada.findUnique.mockResolvedValue({
+          id: 'jornada-1',
+          activo: true,
+        });
         mockTx.empleados.update.mockResolvedValue({
           id: idEmpleado,
           activo: true,
@@ -249,7 +265,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Arrange: Simulamos que el ID no coincide con ningún registro
         mockPrisma.empleados.findUnique.mockResolvedValue(null);
 
-        // Act & Assert: Ejecutamos el caso de uso y verificamos NotFoundException
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(useCase.reactivar('emp-inexistente')).rejects.toThrow(
           NotFoundException
         );
@@ -264,7 +281,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           deleted_at: null,
         });
 
-        // Act & Assert: Ejecutamos el caso de uso y verificamos que se bloquee por redundancia
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(useCase.reactivar(idEmpleado)).rejects.toThrow(
           BadRequestException
         );
@@ -287,7 +305,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           activo: true,
         });
 
-        // Act & Assert
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(useCase.reactivar(idEmpleado)).rejects.toThrow(
           NotFoundException
         );
@@ -313,7 +332,8 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           new Error('Fallo crítico en transacción')
         );
 
-        // Act & Assert
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(useCase.reactivar(idEmpleado)).rejects.toThrow(
           'Fallo crítico en transacción'
         );

@@ -8,9 +8,12 @@ import {
   huellaAsistencia,
 } from '@/modules/asistencia/helpers/asistencia-contexto.helper';
 
-jest.mock('@/modules/nomina/planillas/helpers/preparar-planilla.helper', () => ({
-  prepararPlanilla: jest.fn(),
-}));
+jest.mock(
+  '@/modules/nomina/planillas/helpers/preparar-planilla.helper',
+  () => ({
+    prepararPlanilla: jest.fn(),
+  })
+);
 jest.mock('@/modules/asistencia/helpers/asistencia-contexto.helper', () => ({
   cargarContextoAsistencia: jest.fn(),
   huellaAsistencia: jest.fn(),
@@ -45,10 +48,7 @@ class GestorLocks {
   }
 
   async adquirirExclusiva(clave: string): Promise<void> {
-    while (
-      this.exclusivas.has(clave) ||
-      (this.compartidas.get(clave) ?? 0) > 0
-    )
+    while (this.exclusivas.has(clave) || (this.compartidas.get(clave) ?? 0) > 0)
       await this.esperar();
     this.exclusivas.add(clave);
   }
@@ -120,9 +120,11 @@ describe('concurrencia entre aprobación de asistencia y planilla', () => {
       }),
     },
     incidencias_mes: {
-      findMany: jest.fn().mockImplementation(async () =>
-        estado.incidencia ? [estado.incidencia] : []
-      ),
+      findMany: jest
+        .fn()
+        .mockImplementation(async () =>
+          estado.incidencia ? [estado.incidencia] : []
+        ),
       update: jest.fn().mockImplementation(async () => {
         estado.incidencia = estado.incidencia
           ? {
@@ -139,9 +141,7 @@ describe('concurrencia entre aprobación de asistencia y planilla', () => {
 
   const prisma = {
     $transaction: jest.fn(
-      async (
-        trabajo: (tx: ReturnType<typeof crearTx>) => Promise<unknown>
-      ) => {
+      async (trabajo: (tx: ReturnType<typeof crearTx>) => Promise<unknown>) => {
         const tomadas: LlaveTomada[] = [];
         try {
           return await trabajo(crearTx(tomadas));
@@ -156,10 +156,7 @@ describe('concurrencia entre aprobación de asistencia y planilla', () => {
     calcular: jest.fn().mockResolvedValue({ version_motor: 'test' }),
   };
 
-  const generar = new GenerarPlanillaUseCase(
-    prisma as never,
-    piscina as never
-  );
+  const generar = new GenerarPlanillaUseCase(prisma as never, piscina as never);
   const aprobar = new AprobacionMasivaAsistenciaService(prisma as never);
 
   beforeEach(() => {
@@ -196,11 +193,7 @@ describe('concurrencia entre aprobación de asistencia y planilla', () => {
   it('Debe impedir que la aprobación se cuele entre la lectura y el upsert de la planilla', async () => {
     // Arrange: la planilla toma el período compartido y queda pausada después de leer.
     pausarLectura = true;
-    const promesaPlanilla = generar.execute(
-      'emp-1',
-      '2026-09',
-      actor as never
-    );
+    const promesaPlanilla = generar.execute('emp-1', '2026-09', actor as never);
     await lecturaLista;
 
     let aprobacionTerminada = false;
@@ -226,12 +219,10 @@ describe('concurrencia entre aprobación de asistencia y planilla', () => {
     expect(estado.planilla?.fuente_hash).toBe('hash-v1');
     expect(estado.huella).toBe('hash-v2');
     expect(estado.planilla?.fuente_hash).not.toBe(estado.huella);
-    expect(
-      () => {
-        if (estado.planilla?.fuente_hash !== estado.huella)
-          throw new ConflictException('Las fuentes cambiaron.');
-      }
-    ).toThrow(ConflictException);
+    expect(() => {
+      if (estado.planilla?.fuente_hash !== estado.huella)
+        throw new ConflictException('Las fuentes cambiaron.');
+    }).toThrow(ConflictException);
   });
 
   it('Debe leer la nueva huella al regenerar después de la aprobación', async () => {

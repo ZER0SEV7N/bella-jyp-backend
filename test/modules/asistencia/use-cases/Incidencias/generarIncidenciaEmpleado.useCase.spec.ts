@@ -19,7 +19,7 @@ import {
   huellaAsistencia,
 } from '@/modules/asistencia/helpers/asistencia-contexto.helper';
 jest.mock('@/modules/asistencia/helpers/asistencia-contexto.helper');
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('GenerarIncidenciaEmpleadoUseCase', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -31,7 +31,7 @@ describe('GenerarIncidenciaEmpleadoUseCase', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
-  it('calcula el resumen real y mantiene el estado pendiente de aprobación', async () => {
+  it('Debe calcular el resumen real y mantiene el estado pendiente de aprobación', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     jest
       .mocked(cargarContextoAsistencia)
@@ -66,11 +66,11 @@ describe('GenerarIncidenciaEmpleadoUseCase', () => {
     await caso.execute('empleado', '2026-09', actor);
 
     // Assert: período antes que empleado, ambos antes de leer las fuentes y con ReadCommitted.
-    const periodo =
-      jest.mocked(bloquearPeriodoCompartido).mock.invocationCallOrder[0];
+    const periodo = jest.mocked(bloquearPeriodoCompartido).mock
+      .invocationCallOrder[0];
     const empleado = jest.mocked(bloquearEmpleado).mock.invocationCallOrder[0];
-    const lectura =
-      jest.mocked(cargarContextoAsistencia).mock.invocationCallOrder[0];
+    const lectura = jest.mocked(cargarContextoAsistencia).mock
+      .invocationCallOrder[0];
     expect(periodo).toBeLessThan(empleado);
     expect(empleado).toBeLessThan(lectura);
     expect(bloquearPeriodoCompartido).toHaveBeenCalledWith(prisma, '2026-09');

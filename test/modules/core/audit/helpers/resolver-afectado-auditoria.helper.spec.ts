@@ -98,6 +98,7 @@ describe('extraerAfectadoAuditoria', () => {
     };
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       extraerAfectadoAuditoria('jornada_area', ID_REGISTRO, null, crearMasivo)
     ).toEqual({ tipo: 'jornada', id: ID_JORNADA });
@@ -106,7 +107,7 @@ describe('extraerAfectadoAuditoria', () => {
     ).toEqual({ tipo: 'jornada', id: ID_JORNADA });
   });
 
-  it('No debe elegir afectado cuando una operación masiva mezcla varias jornadas', () => {
+  it('Debe garantizar que no debe elegir afectado cuando una operación masiva mezcla varias jornadas', () => {
     // Arrange
     const masivo = {
       operacion_masiva: 'createMany',
@@ -126,7 +127,7 @@ describe('extraerAfectadoAuditoria', () => {
   });
 
   it.each(['empleados', 'area', 'cargo', 'jornada'])(
-    'No debe usar el registro_id inventado de una operación masiva en %s',
+    'Debe garantizar que no debe usar el registro_id inventado de una operación masiva en %s',
     (tabla) => {
       // Arrange
       const masivo = {
@@ -163,7 +164,10 @@ describe('extraerAfectadoAuditoria', () => {
   });
 
   it('Debe devolver null si la tabla no está configurada o la fila no trae el campo', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       extraerAfectadoAuditoria('usuarios', ID_REGISTRO, null, {
         id: ID_REGISTRO,
@@ -193,4 +197,3 @@ describe('extraerAfectadoAuditoria', () => {
     });
   });
 });
-

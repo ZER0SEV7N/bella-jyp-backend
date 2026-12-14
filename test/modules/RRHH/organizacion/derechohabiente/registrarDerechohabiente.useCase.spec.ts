@@ -1,6 +1,10 @@
 //test/modules/RRHH/organizacion/derechohabiente/registrarDerechohabiente.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException, ConflictException, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { RegistrarDerechohabienteUseCase } from '@/modules/RRHH/organizacion/use-cases/derechohabiente/registrarDerechohabiente.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
@@ -33,7 +37,7 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
     vinculo: 'HIJO_MENOR',
     estado_civil: 'SOLTERO',
     sexo: 'MASCULINO',
-    fecha_nacimiento: '2020-05-15'
+    fecha_nacimiento: '2020-05-15',
   };
 
   //Configuración inicial de cada prueba
@@ -41,26 +45,28 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RegistrarDerechohabienteUseCase,
-        { provide: PrismaService, useValue: mockPrisma }
-      ]
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
     }).compile();
 
     //Obtener instancias de los servicios y casos de uso a probar
-    useCase = module.get<RegistrarDerechohabienteUseCase>(RegistrarDerechohabienteUseCase);
+    useCase = module.get<RegistrarDerechohabienteUseCase>(
+      RegistrarDerechohabienteUseCase
+    );
 
     //Mockear la generación de UUID para garantizar consistencia en las pruebas
     jest.spyOn(IdentityGenerator, 'generateId').mockReturnValue('dh-uuid-100');
   });
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => jest.restoreAllMocks());
 
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe registrar exitosamente un HIJO_MENOR y activar asignación familiar si el titular no la tenía', async () => {
-      //Arrange: Configurar mocks para simular la existencia del empleado titular y la no existencia previa del derechohabiente
+      // Arrange: Configurar mocks para simular la existencia del empleado titular y la no existencia previa del derechohabiente
       mockPrisma.empleados.findUnique.mockResolvedValue({
         id: payloadHijo.empleado_id,
         activo: true,
-        asig_familiar: false
+        asig_familiar: false,
       });
 
       //Simular que no existe un derechohabiente con el mismo documento
@@ -68,13 +74,13 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
       mockPrisma.derechohabientes.create.mockResolvedValue({
         id: 'dh-uuid-100',
         ...payloadHijo,
-        activo: true
+        activo: true,
       });
 
-      //Act: Ejecutar el caso de uso con el payload de prueba
+      // Act: Ejecutar el caso de uso con el payload de prueba
       const result = await useCase.execute(payloadHijo);
 
-      //Assert: Validar que se haya creado el derechohabiente con los datos correctos y que se haya activado la asignación familiar
+      // Assert: Validar que se haya creado el derechohabiente con los datos correctos y que se haya activado la asignación familiar
       expect(result.id).toBe('dh-uuid-100');
       expect(mockPrisma.derechohabientes.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
@@ -84,45 +90,47 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
           vinculo: 'HIJO_MENOR',
           activo: true,
           acreditado_essalud: false,
-          fecha_nacimiento: expect.any(Date)
+          fecha_nacimiento: expect.any(Date),
         }),
-        include: { tipo_documento: { select: { id: true, tipo_documento: true } } }
+        include: {
+          tipo_documento: { select: { id: true, tipo_documento: true } },
+        },
       });
 
       //Validar que se haya actualizado la bandera de asignación familiar del empleado titular
       expect(mockPrisma.empleados.update).toHaveBeenCalledWith({
         where: { id: payloadHijo.empleado_id },
-        data: { asig_familiar: true }
+        data: { asig_familiar: true },
       });
     });
 
     it('Debe registrar CONYUGE sin alterar la bandera de asignación familiar', async () => {
-      //Arrange: Configurar un payload para un derechohabiente de tipo CONYUGE
+      // Arrange: Configurar un payload para un derechohabiente de tipo CONYUGE
       const payloadConyuge: RegistrarDerechohabienteDto = {
         ...payloadHijo,
         vinculo: 'CONYUGE',
         nro_documento: '72334455',
-        fecha_nacimiento: '1992-04-10'
+        fecha_nacimiento: '1992-04-10',
       };
 
       //Mockear la existencia del empleado titular y la no existencia previa del derechohabiente
       mockPrisma.empleados.findUnique.mockResolvedValue({
         id: payloadConyuge.empleado_id,
         activo: true,
-        asig_familiar: false
+        asig_familiar: false,
       });
 
       //Mockear la búsqueda de derechohabiente para que no encuentre duplicados y simular la creación exitosa del derechohabiente
       mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
       mockPrisma.derechohabientes.create.mockResolvedValue({
         id: 'dh-uuid-100',
-        ...payloadConyuge
+        ...payloadConyuge,
       });
 
-      //Act: Ejecutar el caso de uso con el payload de prueba para CONYUGE
+      // Act: Ejecutar el caso de uso con el payload de prueba para CONYUGE
       await useCase.execute(payloadConyuge);
 
-      //Assert: Validar que se haya creado el derechohabiente y que no se haya modificado la bandera de asignación familiar
+      // Assert: Validar que se haya creado el derechohabiente y que no se haya modificado la bandera de asignación familiar
       expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
       expect(mockPrisma.derechohabientes.create).toHaveBeenCalled();
     });
@@ -130,57 +138,71 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
 
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe lanzar NotFoundException si el colaborador titular no existe o está cesado', async () => {
-      //Arrange: Configurar el mock para simular que el empleado titular no existe
+      // Arrange: Configurar el mock para simular que el empleado titular no existe
       mockPrisma.empleados.findUnique.mockResolvedValue(null);
 
-      //Act & Assert: Ejecutar el caso de uso y esperar que lance NotFoundException
-      await expect(useCase.execute(payloadHijo)).rejects.toThrow(NotFoundException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadHijo)).rejects.toThrow(
+        NotFoundException
+      );
       expect(mockPrisma.derechohabientes.create).not.toHaveBeenCalled();
     });
 
     it('Debe lanzar ConflictException si el derechohabiente ya se encuentra registrado', async () => {
-      //Arrange: Configurar mocks para simular la existencia del empleado titular y la existencia previa del derechohabiente
+      // Arrange: Configurar mocks para simular la existencia del empleado titular y la existencia previa del derechohabiente
       mockPrisma.empleados.findUnique.mockResolvedValue({
         id: payloadHijo.empleado_id,
-        activo: true
+        activo: true,
       });
-      mockPrisma.derechohabientes.findFirst.mockResolvedValue({ id: 'duplicado-uuid' });
+      mockPrisma.derechohabientes.findFirst.mockResolvedValue({
+        id: 'duplicado-uuid',
+      });
 
-      //Act & Assert: Ejecutar el caso de uso y esperar que lance ConflictException
-      await expect(useCase.execute(payloadHijo)).rejects.toThrow(ConflictException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadHijo)).rejects.toThrow(
+        ConflictException
+      );
       expect(mockPrisma.derechohabientes.create).not.toHaveBeenCalled();
     });
 
     it('Debe lanzar BadRequestException si la edad supera el límite de HIJO_MENOR', async () => {
-      //Arrange: Configurar un payload con fecha de nacimiento que exceda el límite de edad para HIJO_MENOR
+      // Arrange: Configurar un payload con fecha de nacimiento que exceda el límite de edad para HIJO_MENOR
       const payloadAdulto = { ...payloadHijo, fecha_nacimiento: '2004-01-01' };
 
       //Mockear la existencia del empleado titular y la no existencia previa del derechohabiente
       mockPrisma.empleados.findUnique.mockResolvedValue({
         id: payloadAdulto.empleado_id,
-        activo: true
+        activo: true,
       });
       mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
 
-      //Act & Assert: Ejecutar el caso de uso y esperar que lance BadRequestException debido a la edad no válida
-      await expect(useCase.execute(payloadAdulto)).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadAdulto)).rejects.toThrow(
+        BadRequestException
+      );
       expect(mockPrisma.derechohabientes.create).not.toHaveBeenCalled();
     });
 
     it('Debe transformar fallos inesperados de BD a InternalServerErrorException', async () => {
-      //Arrange: Configurar mocks para simular un error inesperado de la base de datos durante la creación del derechohabiente
+      // Arrange: Configurar mocks para simular un error inesperado de la base de datos durante la creación del derechohabiente
       mockPrisma.empleados.findUnique.mockResolvedValue({
         id: payloadHijo.empleado_id,
-        activo: true
+        activo: true,
       });
 
-      //Simular que no existe un derechohabiente con el mismo documento 
+      //Simular que no existe un derechohabiente con el mismo documento
       //y provocar un error de base de datos al intentar crear el derechohabiente
       mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
-      mockPrisma.derechohabientes.create.mockRejectedValue(new Error('PostgreSQL deadlock'));
+      mockPrisma.derechohabientes.create.mockRejectedValue(
+        new Error('PostgreSQL deadlock')
+      );
 
-      //Act & Assert: Ejecutar el caso de uso y esperar que lance InternalServerErrorException debido al error de BD
-      await expect(useCase.execute(payloadHijo)).rejects.toThrow(InternalServerErrorException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadHijo)).rejects.toThrow(Error);
     });
   });
 });

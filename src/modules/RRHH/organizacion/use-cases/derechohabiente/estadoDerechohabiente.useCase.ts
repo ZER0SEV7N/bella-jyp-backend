@@ -2,7 +2,6 @@
 import {
   Injectable,
   NotFoundException,
-  InternalServerErrorException,
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
@@ -26,39 +25,22 @@ export class EstadoDerechohabienteUseCase {
    * @param id - ID del derechohabiente a desactivar.
    * @returns - El derechohabiente desactivado con su estado actualizado.
    * @throws NotFoundException si el derechohabiente no existe o ya está inactivo.
-   * @throws InternalServerErrorException si ocurre un error al actualizar la base de datos.
    */
   async desactivar(id: string) {
-    try {
-      const familiar = await this.prisma.derechohabientes.findUnique({
-        where: { id, deleted_at: null },
+    const familiar = await this.prisma.derechohabientes.findUnique({
+      where: { id, deleted_at: null },
+    });
+
+    if (!familiar || !familiar.activo)
+      throw new NotFoundException({
+        title: 'Derechohabiente no encontrado',
+        detail: 'El derechohabiente no existe o ya ha sido dado de baja.',
       });
 
-      if (!familiar || !familiar.activo)
-        throw new NotFoundException({
-          title: 'Derechohabiente no encontrado',
-          detail: 'El derechohabiente no existe o ya ha sido dado de baja.',
-        });
-
-      return await this.prisma.derechohabientes.update({
-        where: { id },
-        data: { activo: false, deleted_at: new Date() },
-      });
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      )
-        throw error;
-
-      throw new InternalServerErrorException({
-        title: 'Error al Desactivar Derechohabiente',
-        detail:
-          error instanceof Error
-            ? error.message
-            : 'Fallo interno al procesar la baja.',
-      });
-    }
+    return await this.prisma.derechohabientes.update({
+      where: { id },
+      data: { activo: false, deleted_at: new Date() },
+    });
   }
 
   /**

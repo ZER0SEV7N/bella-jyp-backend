@@ -1,11 +1,11 @@
 import { ConsultarTrabajoIntegracionUseCase } from '@/modules/integraciones/use-cases/consultarTrabajoIntegracion.useCase';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ConsultarTrabajoIntegracionUseCase', () => {
   const prisma = { integracionTrabajo: { findUnique: jest.fn() } };
   const caso = new ConsultarTrabajoIntegracionUseCase(prisma as never);
   beforeEach(() => jest.clearAllMocks());
-  it('no expone un trabajo de recuperación en la consulta contable', async () => {
+  it('Debe garantizar que no expone un trabajo de recuperación en la consulta contable', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.findUnique.mockResolvedValue(null);
     // Act: ejecutar una única operación del componente.
@@ -21,7 +21,7 @@ describe('ConsultarTrabajoIntegracionUseCase', () => {
       })
     );
   });
-  it('no abre un nombre no registrado en el manifiesto', async () => {
+  it('Debe garantizar que no abre un nombre no registrado en el manifiesto', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.findUnique.mockResolvedValue({
       estado: 'PARCIAL',

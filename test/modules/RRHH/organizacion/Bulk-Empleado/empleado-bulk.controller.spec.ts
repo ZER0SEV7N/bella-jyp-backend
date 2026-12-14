@@ -3,7 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { EmpleadoBulkController } from '@/modules/RRHH/organizacion/controllers/empleado-bulk.controller';
 import { ConsultarEstadoCargaMasivaUseCase } from '@/modules/RRHH/organizacion/use-cases/carga-masiva/consultarEstadoCargaMasiva.useCase';
 import { ValidarCargaMasivaUseCase } from '@/modules/RRHH/organizacion/use-cases/carga-masiva/validarCargaMasiva.useCase';
-import { ConfirmarCargaMasivaDTO, ConfirmarCargaMasivaUseCase } from '@/modules/RRHH/organizacion/use-cases/carga-masiva/confirmarCargaMasiva.useCase';
+import {
+  ConfirmarCargaMasivaDTO,
+  ConfirmarCargaMasivaUseCase,
+} from '@/modules/RRHH/organizacion/use-cases/carga-masiva/confirmarCargaMasiva.useCase';
 import { ClsService } from 'nestjs-cls';
 import { BadRequestException, HttpStatus } from '@nestjs/common';
 import type { FastifyRequest, FastifyReply } from 'fastify';
@@ -28,11 +31,17 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EmpleadoBulkController],
       providers: [
-        { provide: ConsultarEstadoCargaMasivaUseCase, useValue: mockConsultarUseCase },
+        {
+          provide: ConsultarEstadoCargaMasivaUseCase,
+          useValue: mockConsultarUseCase,
+        },
         { provide: ValidarCargaMasivaUseCase, useValue: mockValidarUseCase },
-        { provide: ConfirmarCargaMasivaUseCase, useValue: mockConfirmarUseCase },
+        {
+          provide: ConfirmarCargaMasivaUseCase,
+          useValue: mockConfirmarUseCase,
+        },
         { provide: ClsService, useValue: mockClsService },
-      ]
+      ],
     }).compile();
 
     controller = module.get<EmpleadoBulkController>(EmpleadoBulkController);
@@ -42,27 +51,33 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
 
   describe('getBulkStatus (GET /api/rrhh/empleados/bulk/:jobId)', () => {
     it('Debe lanzar BadRequestException si no se proporciona jobId', async () => {
-      //Assert: Se espera que la llamada al método getBulkStatus con un jobId vacío lance una excepción BadRequestException
-      await expect(controller.getBulkStatus('')).rejects.toThrow(new BadRequestException('El parámetro jobId es obligatorio.'));
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Assert: Se espera que la llamada al método getBulkStatus con un jobId vacío lance una excepción BadRequestException
+      await expect(controller.getBulkStatus('')).rejects.toThrow(
+        new BadRequestException('El parámetro jobId es obligatorio.')
+      );
       expect(mockConsultarUseCase.execute).not.toHaveBeenCalled();
     });
 
     it('Debe retornar el estado del job y timestamp correctamente', async () => {
-      //Arrange
+      // Arrange
       const mockStatus = {
         id: 'job-123',
         estado: 'PROCESANDO',
         total_registros: 10,
         procesados: 5,
-        fallidos: 0
+        fallidos: 0,
       };
 
-      //Act
+      // Act
       mockConsultarUseCase.execute.mockResolvedValue(mockStatus);
       const result = await controller.getBulkStatus('job-123');
 
-      //Assert
-      expect(mockConsultarUseCase.execute).toHaveBeenCalledWith('job-123', 'user-uuid-123');
+      // Assert
+      expect(mockConsultarUseCase.execute).toHaveBeenCalledWith(
+        'job-123',
+        'user-uuid-123'
+      );
       expect(result.data).toEqual(mockStatus);
       expect(result).toHaveProperty('timestamp');
     });
@@ -70,34 +85,42 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
 
   describe('validateBulk (POST /api/rrhh/empleados/bulk/validar)', () => {
     it('Debe lanzar BadRequestException si la petición no es multipart/form-data', async () => {
-      //Arrange: Simular una solicitud que no es multipart/form-data
-      const mockRequest = {isMultipart: jest.fn().mockReturnValue(false) } as unknown as FastifyRequest;
-
-      //Act & Assert: Se espera que la llamada al método validateBulk lance una excepción BadRequestException
-      await expect(controller.validateBulk(mockRequest)).rejects.toThrow(new BadRequestException('El formato de la petición debe ser multipart/form-data.'));
-      expect(mockValidarUseCase.execute).not.toHaveBeenCalled();
-    });
-
-
-    it('Debe lanzar BadRequestException si no se adjunta ningún archivo', async () => {
-      //Arrange: Simular una solicitud multipart/form-data sin archivo adjunto
+      // Arrange: Simular una solicitud que no es multipart/form-data
       const mockRequest = {
-        isMultipart: jest.fn().mockReturnValue(true),
-        file: jest.fn().mockResolvedValue(null)
+        isMultipart: jest.fn().mockReturnValue(false),
       } as unknown as FastifyRequest;
 
-      //Act & Assert: Se espera que la llamada al método validateBulk lance una excepción BadRequestException
-      await expect(controller.validateBulk(mockRequest)).rejects.toThrow(new BadRequestException('No se encontró ningún archivo en la petición.'));
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(controller.validateBulk(mockRequest)).rejects.toThrow(
+        new BadRequestException(
+          'El formato de la petición debe ser multipart/form-data.'
+        )
+      );
       expect(mockValidarUseCase.execute).not.toHaveBeenCalled();
     });
 
+    it('Debe lanzar BadRequestException si no se adjunta ningún archivo', async () => {
+      // Arrange: Simular una solicitud multipart/form-data sin archivo adjunto
+      const mockRequest = {
+        isMultipart: jest.fn().mockReturnValue(true),
+        file: jest.fn().mockResolvedValue(null),
+      } as unknown as FastifyRequest;
+
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(controller.validateBulk(mockRequest)).rejects.toThrow(
+        new BadRequestException('No se encontró ningún archivo en la petición.')
+      );
+      expect(mockValidarUseCase.execute).not.toHaveBeenCalled();
+    });
 
     it('Debe lanzar BadRequestException si el archivo no tiene extensión .csv ni .xlsx', async () => {
-      //Arrange: Simular una solicitud multipart/form-data con un archivo de extensión no permitida
+      // Arrange: Simular una solicitud multipart/form-data con un archivo de extensión no permitida
       const mockFileData = {
         filename: 'documento_no_permitido.pdf',
         mimetype: 'application/pdf',
-        file: {}
+        file: {},
       };
 
       //Simular una solicitud multipart/form-data con un archivo de extensión no permitida
@@ -106,24 +129,28 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
         file: jest.fn().mockResolvedValue(mockFileData),
       } as unknown as FastifyRequest;
 
-      //Act & Assert: Se espera que la llamada al método validateBulk lance una excepción BadRequestException
-      await expect(controller.validateBulk(mockRequest)).rejects.toThrow(new BadRequestException('El archivo debe ser de formato Excel (.xlsx) o CSV (.csv).'));
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(controller.validateBulk(mockRequest)).rejects.toThrow(
+        new BadRequestException(
+          'El archivo debe ser de formato Excel (.xlsx) o CSV (.csv).'
+        )
+      );
       expect(mockValidarUseCase.execute).not.toHaveBeenCalled();
     });
 
-
     it('Debe ejecutar la pre-validación correctamente y retornar el reporte 200 OK', async () => {
-      //Arrange: Simular una solicitud multipart/form-data con un archivo CSV válido
+      // Arrange: Simular una solicitud multipart/form-data con un archivo CSV válido
       const mockFileData = {
         filename: 'empleados.csv',
         mimetype: 'text/csv',
-        file: {}
+        file: {},
       };
 
       //Simular una solicitud multipart/form-data con un archivo CSV válido
       const mockRequest = {
         isMultipart: jest.fn().mockReturnValue(true),
-        file: jest.fn().mockResolvedValue(mockFileData)
+        file: jest.fn().mockResolvedValue(mockFileData),
       } as unknown as FastifyRequest;
 
       //Simular un reporte de pre-validación que será retornado por el caso de uso ValidarCargaMasivaUseCase
@@ -135,11 +162,12 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
         filas_validas_data: [],
       };
 
-      //Act: Simular la ejecución del caso de uso ValidarCargaMasivaUseCase para retornar el reporte de pre-validación
+      // Act: Simular la ejecución del caso de uso ValidarCargaMasivaUseCase para retornar el reporte de pre-validación
       mockValidarUseCase.execute.mockResolvedValue(mockReporte);
 
       const result = await controller.validateBulk(mockRequest);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockValidarUseCase.execute).toHaveBeenCalledWith(
         'empleados.csv',
         'text/csv',
@@ -150,28 +178,31 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
       expect(result).toHaveProperty('timestamp');
     });
 
-
     it('Debe procesar archivos Excel sin lanzar excepciones de formato', async () => {
-      //Arrange: Simular una solicitud multipart/form-data con un archivo Excel válido
+      // Arrange: Simular una solicitud multipart/form-data con un archivo Excel válido
       const mockFileData = {
         filename: 'nomina.xlsx',
-        mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        file: {}
+        mimetype:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        file: {},
       };
 
       //Simular una solicitud multipart/form-data con un archivo Excel válido
       const mockRequest = {
         isMultipart: jest.fn().mockReturnValue(true),
-        file: jest.fn().mockResolvedValue(mockFileData)
+        file: jest.fn().mockResolvedValue(mockFileData),
       } as unknown as FastifyRequest;
 
       //Simular un reporte de pre-validación que será retornado por el caso de uso ValidarCargaMasivaUseCase
-      mockValidarUseCase.execute.mockResolvedValue({ total_filas: 5, filas_validas: 5 });
+      mockValidarUseCase.execute.mockResolvedValue({
+        total_filas: 5,
+        filas_validas: 5,
+      });
 
-      //Act: Ejecutar el método validateBulk con el archivo Excel simulado
+      // Act: Ejecutar el método validateBulk con el archivo Excel simulado
       const result = await controller.validateBulk(mockRequest);
 
-      //Assert: Verificar que el caso de uso ValidarCargaMasivaUseCase fue llamado correctamente y que la respuesta es 200 OK
+      // Assert: Verificar que el caso de uso ValidarCargaMasivaUseCase fue llamado correctamente y que la respuesta es 200 OK
       expect(mockValidarUseCase.execute).toHaveBeenCalledWith(
         'nomina.xlsx',
         mockFileData.mimetype,
@@ -181,11 +212,12 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
     });
   });
 
-
   describe('confirmBulk (POST /api/rrhh/empleados/bulk/confirmar)', () => {
     it('Debe aceptar el payload de filas confirmadas, fijar status 202 ACCEPTED y retornar jobId', async () => {
-      //Arrange: Simular un payload válido de filas confirmadas y un FastifyReply simulado
-      const mockReply = {status: jest.fn().mockReturnThis()} as unknown as FastifyReply;
+      // Arrange: Simular un payload válido de filas confirmadas y un FastifyReply simulado
+      const mockReply = {
+        status: jest.fn().mockReturnThis(),
+      } as unknown as FastifyReply;
 
       //Simular un payload válido de filas confirmadas
       const mockPayload: ConfirmarCargaMasivaDTO = {
@@ -216,33 +248,47 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
         ],
       };
 
-      mockConfirmarUseCase.execute.mockResolvedValue({ jobId: 'job-confirm-999' });
+      mockConfirmarUseCase.execute.mockResolvedValue({
+        jobId: 'job-confirm-999',
+      });
 
-      //Act: Ejecutar el método confirmBulk con el payload simulado y el FastifyReply simulado
+      // Act: Ejecutar el método confirmBulk con el payload simulado y el FastifyReply simulado
       const result = await controller.confirmBulk(mockPayload, mockReply);
 
-      //Assert: Verificar que el caso de uso ConfirmarCargaMasivaUseCase fue llamado correctamente y que la respuesta es 202 ACCEPTED con jobId
-      expect(mockConfirmarUseCase.execute).toHaveBeenCalledWith('user-uuid-123', mockPayload);
+      // Assert: Verificar que el caso de uso ConfirmarCargaMasivaUseCase fue llamado correctamente y que la respuesta es 202 ACCEPTED con jobId
+      expect(mockConfirmarUseCase.execute).toHaveBeenCalledWith(
+        'user-uuid-123',
+        mockPayload
+      );
       expect(mockReply.status).toHaveBeenCalledWith(HttpStatus.ACCEPTED);
       expect(result.jobId).toBe('job-confirm-999');
       expect(result.status).toBe(HttpStatus.ACCEPTED);
       expect(result).toHaveProperty('timestamp');
     });
 
-
     it('Debe propagar BadRequestException si el caso de uso la arroja por payload vacío o inválido', async () => {
-      //Arrange: Simular un payload vacío y un FastifyReply simulado
-      const mockReply = {status: jest.fn().mockReturnThis() } as unknown as FastifyReply;
+      // Arrange: Simular un payload vacío y un FastifyReply simulado
+      const mockReply = {
+        status: jest.fn().mockReturnThis(),
+      } as unknown as FastifyReply;
 
       //Simular que el caso de uso ConfirmarCargaMasivaUseCase arroja una BadRequestException por payload vacío
-      mockConfirmarUseCase.execute.mockRejectedValue(new BadRequestException('No hay filas válidas proporcionadas para procesar.'));
+      mockConfirmarUseCase.execute.mockRejectedValue(
+        new BadRequestException(
+          'No hay filas válidas proporcionadas para procesar.'
+        )
+      );
 
-      //Act & Assert: Se espera que la llamada al método confirmBulk lance una excepción BadRequestException
-      await expect(controller.confirmBulk({}, mockReply)).rejects.toThrow(new BadRequestException('No hay filas válidas proporcionadas para procesar.'));
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(controller.confirmBulk({}, mockReply)).rejects.toThrow(
+        new BadRequestException(
+          'No hay filas válidas proporcionadas para procesar.'
+        )
+      );
     });
   });
 
-  
   describe('descargarPlantilla (GET /api/rrhh/empleados/bulk/plantilla)', () => {
     it('Debe enviar las cabeceras de adjunto Excel (.xlsx) correctamente', async () => {
       // Arrange
@@ -255,8 +301,14 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
       await controller.descargarPlantilla(mockReply);
 
       // Assert
-      expect(mockReply.header).toHaveBeenCalledWith( 'Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' );
-      expect(mockReply.header).toHaveBeenCalledWith( 'Content-Disposition', 'attachment; filename="plantilla_carga_masiva_empleados.xlsx"' );
+      expect(mockReply.header).toHaveBeenCalledWith(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      expect(mockReply.header).toHaveBeenCalledWith(
+        'Content-Disposition',
+        'attachment; filename="plantilla_carga_masiva_empleados.xlsx"'
+      );
       expect(mockReply.send).toHaveBeenCalledWith(expect.any(Buffer));
     });
   });

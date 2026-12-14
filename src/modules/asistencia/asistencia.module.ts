@@ -8,6 +8,7 @@ import { ContarIncidenciasMesUseCase } from './use-cases/Incidencias/contarIncid
 import { GenerarIncidenciasMesUseCase } from './use-cases/Incidencias/generarIncidenciasMes.useCase';
 import { ListarIncidenciasMesUseCase } from './use-cases/Incidencias/listarIncidenciasMes.useCase';
 import { CrearMarcacionManualUseCase } from './use-cases/asistencias/crearMarcacionManual.useCase';
+import { DescargarEvidenciaMarcacionUseCase } from './use-cases/asistencias/descargarEvidenciaMarcacion.useCase';
 import { ListarMarcacionesUseCase } from './use-cases/asistencias/listarMarcaciones.useCase';
 import { AprobacionMasivaAsistenciaService } from './services/aprobacion-masiva-asistencia.service';
 import { EsquemaAsistenciaService } from './services/esquema-asistencia.service';
@@ -53,6 +54,7 @@ import { ImportarMarcacionesService } from './services/importar-marcaciones.serv
     ImportarMarcacionesService,
     GenerarIncidenciasMesUseCase,
     CrearMarcacionManualUseCase,
+    DescargarEvidenciaMarcacionUseCase,
     AprobarIncidenciaMesUseCase,
     ContarIncidenciasMesUseCase,
     ListarIncidenciasMesUseCase,

@@ -19,24 +19,27 @@ COPY package.json package-lock.json pnpm-lock.yaml pnpm-workspace.yaml* ./
 COPY vendor ./vendor
 COPY prisma ./prisma
 
-# Soporta instalación mediante paquete local en vendor/ o con secret github_token
+# Instala con pnpm usando el lockfile estricto si hay token; si no, usa el paquete local en vendor/
 RUN --mount=type=secret,id=github_token,required=false \
     if [ -f /run/secrets/github_token ] && [ -s /run/secrets/github_token ]; then \
       git config --global url."https://$(cat /run/secrets/github_token)@github.com/".insteadOf "https://github.com/" && \
-      pnpm install && \
+      pnpm install --frozen-lockfile && \
       git config --global --unset-all url."https://$(cat /run/secrets/github_token)@github.com/".insteadOf; \
     else \
-      node -e "const fs=require('fs'); \
-        const p=JSON.parse(fs.readFileSync('package.json','utf8')); \
-        if(fs.existsSync('vendor/jyp-shared-contracts-1.2.0.tgz')){ \
-          p.dependencies['@jyp/shared-contracts']='file:vendor/jyp-shared-contracts-1.2.0.tgz'; \
-          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n'); \
-        }" && \
-      npm install --no-audit --no-fund; \
+      TARBALL=$(ls -1 vendor/jyp-shared-contracts-*.tgz 2>/dev/null | sort -V | tail -n 1) && \
+      if [ -n "$TARBALL" ]; then \
+        node -e "const fs=require('fs'); \
+          const p=JSON.parse(fs.readFileSync('package.json','utf8')); \
+          p.dependencies['@jyp/shared-contracts']='file:' + process.argv[1]; \
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');" "$TARBALL" && \
+        pnpm install --no-frozen-lockfile; \
+      else \
+        pnpm install --frozen-lockfile; \
+      fi; \
     fi
 
 # Generar el cliente de Prisma para Linux
-RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" pnpm exec prisma generate
 
 # ==============================================================================
 # 2. Compilación (Builder Stage)
@@ -51,10 +54,14 @@ RUN corepack enable
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/prisma ./prisma
+COPY --from=deps /app/package.json ./package.json
+COPY --from=deps /app/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY . .
 
-# Compilar NestJS y podar dependencias de desarrollo
-RUN npm run build && npm prune --omit=dev
+# Compilar NestJS y podar devDependencies con pnpm (sin invocar npm ni git)
+RUN pnpm run build && \
+    pnpm prune --prod --ignore-scripts && \
+    DATABASE_URL="postgresql://build:build@localhost:5432/build" ./node_modules/.bin/prisma generate
 
 # ==============================================================================
 # 3. Entorno de Producción (Runner Stage)
@@ -80,11 +87,15 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/src/modules/nomina/planillas/fonts ./dist/modules/nomina/planillas/fonts
 
-RUN mkdir -p /app/archivos/contratos /app/archivos/integraciones && chown -R nestuser:nestgroup /app/archivos
+RUN mkdir -p \
+      /app/archivos/contratos \
+      /app/archivos/derechohabientes \
+      /app/archivos/marcaciones \
+      /app/archivos/integraciones && \
+    chown -R nestuser:nestgroup /app/archivos
 
 USER nestuser
 
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/main.js"]
-

@@ -22,9 +22,16 @@ describe('EnvValidation - Pruebas Unitarias de Variables de Entorno', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
+  afterEach(() => {
+    //Restaura console.error para no contaminar las suites siguientes.
+    jest.restoreAllMocks();
+  });
+
   it('Debe validar configuración base y generar valores dinámicos opcionales', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const result = validateEnv(validConfig);
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(result.NODE_ENV).toBe('test');
     expect(result.DATABASE_URL).toBe(validConfig.DATABASE_URL);
     expect(result.RENIEC_API_URL).toBeUndefined();
@@ -35,36 +42,44 @@ describe('EnvValidation - Pruebas Unitarias de Variables de Entorno', () => {
   });
 
   it('Debe lanzar un error si falta una variable estrictamente requerida como JWT_ACCESS_SECRET', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const invalidConfig: Record<string, unknown> = {
       ...validConfig,
       JWT_ACCESS_SECRET: undefined,
     };
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => validateEnv(invalidConfig)).toThrow(
       'Variables de entorno inválidas'
     );
   });
 
   it('Debe rechazar llaves JWT_ACCESS_SECRET de menos de 32 caracteres por seguridad', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const invalidConfig = {
       ...validConfig,
       JWT_ACCESS_SECRET: 'clave_corta_123',
     };
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => validateEnv(invalidConfig)).toThrow(
       'Variables de entorno inválidas'
     );
   });
 
   it('Debe rechazar NODE_ENV con valores fuera del enumerado permitido', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const invalidConfig = { ...validConfig, NODE_ENV: 'invalid_env' };
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => validateEnv(invalidConfig)).toThrow(
       'Variables de entorno inválidas'
     );
   });
 
   it('Debe aceptar AUDITORIA_HUELLA_SECRETO ausente o vacío y rechazar uno corto', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Assert: comprobar el resultado y las interacciones.
     expect(validateEnv(validConfig).AUDITORIA_HUELLA_SECRETO).toBeUndefined();
     expect(
       validateEnv({ ...validConfig, AUDITORIA_HUELLA_SECRETO: '' })

@@ -17,6 +17,7 @@ describe('estrategias de régimen laboral (D9)', () => {
     const estrategia = new RegimenGeneralStrategy();
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(estrategia.diasVacacionesAnuales).toBe(30);
     expect(estrategia.permiteAsignacionFamiliar()).toBe(true);
     expect(estrategia.factorGratificacion().toFixed(2)).toBe('1.00');
@@ -32,6 +33,7 @@ describe('estrategias de régimen laboral (D9)', () => {
     const estrategia = new PequenaEmpresaStrategy();
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(estrategia.diasVacacionesAnuales).toBe(15);
     expect(estrategia.permiteAsignacionFamiliar()).toBe(false);
     expect(estrategia.factorGratificacion().toFixed(2)).toBe('0.50');
@@ -47,6 +49,7 @@ describe('estrategias de régimen laboral (D9)', () => {
     const estrategia = new MicroempresaStrategy('SIS_MYPE');
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(estrategia.diasVacacionesAnuales).toBe(15);
     expect(estrategia.permiteAsignacionFamiliar()).toBe(false);
     expect(estrategia.factorGratificacion().toFixed(2)).toBe('0.00');
@@ -62,13 +65,16 @@ describe('estrategias de régimen laboral (D9)', () => {
     const estrategia = new MicroempresaStrategy('ESSALUD');
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(estrategia.calcularAporteSalud(base, rmv, essalud).toFixed(2)).toBe(
       '90.00'
     );
   });
 
   it('Debe seleccionar la estrategia por configuración y rechazar un régimen inválido', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(obtenerEstrategiaRegimen('GENERAL').codigo).toBe('GENERAL');
     expect(obtenerEstrategiaRegimen('GENERAL_PRIVADO').codigo).toBe('GENERAL');
     expect(obtenerEstrategiaRegimen('PEQUENA_EMPRESA').codigo).toBe(

@@ -1,10 +1,13 @@
-/** Actualización de esta prueba: Arrange prepara datos y mocks; Act ejecuta la operación; Assert comprueba el resultado y sus efectos. Se conservan los comentarios originales. */
+// Actualización de esta prueba: Arrange prepara datos y mocks; Act ejecuta la operación; Assert comprueba el resultado y sus efectos. Se conservan los comentarios originales.
 // Actualización AAA: los datos de Arrange y las verificaciones corresponden al contrato actual.
 import { Test, TestingModule } from '@nestjs/testing';
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { ObtenerLogsUseCase } from '@/modules/core/audit/use-cases/obtenerLogs.useCase';
+import { TABLAS_PERMITIDAS_CONTADOR } from '@/modules/core/audit/config/auditoria-tablas.config';
 import { ObtenerAuditQueryDto } from '@jyp/shared-contracts';
+
+const CONTADOR = { id: 'contador-uuid-123', rol: 'CONTADOR' };
 
 describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', () => {
   let useCase: ObtenerLogsUseCase;
@@ -32,8 +35,14 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
     jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
+  afterEach(() => {
+    //Restaura console.error para que el silencio no se filtre a otras suites.
+    jest.restoreAllMocks();
+  });
+
   describe('execute() - Evaluación Exhaustiva de Query Params y Paginación', () => {
     it('Debe calcular correctamente el skip y la paginación con valores por defecto (page=1, limit=50)', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 1,
         limit: 50,
@@ -50,6 +59,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
 
       const result = await useCase.execute(query, userAdmin);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.count).toHaveBeenCalledWith({
         where: {},
       });
@@ -74,6 +84,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
     });
 
     it('Debe calcular skip de forma precisa cuando se especifica una página mayor (page=3, limit=10)', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 3,
         limit: 10,
@@ -86,6 +97,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
       const result = await useCase.execute(query, userAdmin);
 
       // (3 - 1) * 10 = 20
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           skip: 20,
@@ -96,6 +108,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
     });
 
     it('Debe aplicar todos los filtros de query params (tabla_afectada, accion, usuario_id, registro_id) para un ADMIN', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 1,
         limit: 20,
@@ -118,6 +131,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
         registro_id: 'registro-uuid-88',
       };
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.count).toHaveBeenCalledWith({
         where: expectedWhere,
       });
@@ -127,6 +141,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
     });
 
     it('Debe filtrar exclusivamente por tabla_afectada cuando solo se proporciona ese query param', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 1,
         limit: 10,
@@ -139,12 +154,14 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
 
       await useCase.execute(query, userJyp);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.count).toHaveBeenCalledWith({
         where: { tabla_afectada: 'contratos' },
       });
     });
 
     it('Debe filtrar exclusivamente por la acción ejecutada (ej: DELETE)', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 1,
         limit: 10,
@@ -157,6 +174,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
 
       await useCase.execute(query, userAdmin);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.count).toHaveBeenCalledWith({
         where: { accion: 'DELETE' },
       });
@@ -164,11 +182,11 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
   });
 
   describe('execute() - Reglas de Negocio y Privacidad por Rol', () => {
-    it('Regla de Negocio CONTADOR: Debe restringir la consulta a sus propios registros o los del rol ASISTENTE', async () => {
+    it('Debe validar que regla de Negocio CONTADOR: Debe limitar la consulta a la lista fija de tablas de nómina', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 1,
         limit: 10,
-        tabla_afectada: 'empleados',
       };
       const userContador = { id: 'contador-uuid-123', rol: 'CONTADOR' };
 
@@ -178,12 +196,10 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
       await useCase.execute(query, userContador);
 
       const expectedWhereContador = {
-        tabla_afectada: 'empleados',
-        usuarios: {
-          OR: [{ id: 'contador-uuid-123' }, { rol: 'ASISTENTE' }],
-        },
+        tabla_afectada: { in: [...TABLAS_PERMITIDAS_CONTADOR] },
       };
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.count).toHaveBeenCalledWith({
         where: expectedWhereContador,
       });
@@ -192,7 +208,8 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
       );
     });
 
-    it('Regla de Negocio CONTADOR: Debe permitir filtrar por usuario_id manteniendo la cláusula OR de privacidad', async () => {
+    it('Debe validar que regla de Negocio CONTADOR: Debe permitir filtrar por usuario_id sin volver a la regla de autor', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = {
         page: 1,
         limit: 10,
@@ -207,20 +224,21 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
 
       const expectedWhere = {
         usuario_id: 'asistente-uuid-456',
-        usuarios: {
-          OR: [{ id: 'contador-uuid-123' }, { rol: 'ASISTENTE' }],
-        },
+        tabla_afectada: { in: [...TABLAS_PERMITIDAS_CONTADOR] },
       };
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockPrismaService.audit_log.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expectedWhere })
       );
     });
 
-    it('Excepción / Seguridad: Debe lanzar ForbiddenException si un usuario con rol JYP intenta consultar los logs', async () => {
+    it('Debe lanzar ForbiddenException si un usuario con rol JYP intenta consultar los logs', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = { page: 1, limit: 10 };
       const userRRHH = { id: 'jyp-uuid-1', rol: 'JYP' };
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(query, userRRHH)).rejects.toThrow(
         new ForbiddenException(
           'No tiene los privilegios para auditar el sistema.'
@@ -229,10 +247,12 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
       expect(mockPrismaService.audit_log.count).not.toHaveBeenCalled();
     });
 
-    it('Excepción / Seguridad: Debe rechazar inmediatamente el acceso a un EMPLEADO', async () => {
+    it('Debe rechazar inmediatamente el acceso a un EMPLEADO', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query: ObtenerAuditQueryDto = { page: 1, limit: 10 };
       const userEmpleado = { id: 'emp-uuid-1', rol: 'EMPLEADO' };
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(query, userEmpleado)).rejects.toThrow(
         ForbiddenException
       );
@@ -240,7 +260,45 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
   });
 
   describe('obtenerPorId() - Huellas de campos protegidos', () => {
+    it('Debe dejar abrir al contador la auditoría de una planilla (AUD-M3)', async () => {
+      // Arrange
+      mockPrismaService.audit_log.findUnique.mockResolvedValue({
+        id: 'log-planilla',
+        accion: 'UPDATE',
+        tabla_afectada: 'historial_planillas',
+        valores_antes: { estado: 'ABIERTO' },
+        valores_despues: { estado: 'CONGELADO' },
+      });
+
+      // Act
+      const result = await useCase.obtenerPorId('log-planilla', CONTADOR);
+
+      // Assert: sin la regla de autor anterior y con la tabla permitida.
+      expect(mockPrismaService.audit_log.findUnique).toHaveBeenCalledWith({
+        where: { id: 'log-planilla' },
+      });
+      expect(result).toBeDefined();
+    });
+
+    it('Debe rechazar al contador la auditoría de una tabla fuera de su lista', async () => {
+      // Arrange
+      mockPrismaService.audit_log.findUnique.mockResolvedValue({
+        id: 'log-empleado',
+        accion: 'UPDATE',
+        tabla_afectada: 'empleados',
+        valores_antes: {},
+        valores_despues: {},
+      });
+
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        useCase.obtenerPorId('log-empleado', CONTADOR)
+      ).rejects.toThrow(ForbiddenException);
+    });
+
     it('Debe reemplazar la huella por [OCULTO] en los valores crudos y seguir detectando el cambio', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       mockPrismaService.audit_log.findUnique.mockResolvedValue({
         id: 'log-1',
         accion: 'UPDATE',
@@ -254,6 +312,7 @@ describe('ObtenerLogsUseCase - Pruebas Unitarias de Query Params y Privacidad', 
         rol: 'ADMIN',
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(result.valores_antes).toEqual({ nro_cuenta_sueldo: '[OCULTO]' });
       expect(result.valores_despues).toEqual({ nro_cuenta_sueldo: '[OCULTO]' });
       expect(result.cambios).toEqual([

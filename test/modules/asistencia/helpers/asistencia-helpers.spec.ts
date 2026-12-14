@@ -1,32 +1,46 @@
 // test/modules/asistencia/helpers/asistencia-helpers.spec.ts
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Readable } from 'node:stream';
 import ExcelJS from 'exceljs';
 import { conArchivoBiometrico } from '@/modules/asistencia/helpers/archivo-biometrico.helper';
-import { cargarContextoAsistencia, huellaAsistencia } from '@/modules/asistencia/helpers/asistencia-contexto.helper';
-import { fechaExcel, horaExcel, validarFilaMarcacion } from '@/modules/asistencia/helpers/fila-marcacion-excel.helper';
+import {
+  cargarContextoAsistencia,
+  huellaAsistencia,
+} from '@/modules/asistencia/helpers/asistencia-contexto.helper';
+import {
+  fechaExcel,
+  horaExcel,
+  validarFilaMarcacion,
+} from '@/modules/asistencia/helpers/fila-marcacion-excel.helper';
 import { leerMarcacionesExcel } from '@/modules/asistencia/helpers/leer-marcaciones-excel.helper';
 import { validarPeriodoEditable } from '@/modules/asistencia/helpers/periodo-editable.helper';
 import { prepararImportacion } from '@/modules/asistencia/helpers/preparar-importacion.helper';
-import { obtenerColaborador, validarExistencia } from '@/modules/asistencia/helpers/procesarAsistenciaWeb.helper';
+import {
+  obtenerColaborador,
+  validarExistencia,
+} from '@/modules/asistencia/helpers/procesarAsistenciaWeb.helper';
 import type { MultipartFile } from '@fastify/multipart';
 
-/**
- * Construye un MultipartFile simulado en memoria a partir de un Buffer XLSX.
- */
-function crearMultipartBuffer(buffer: Buffer, truncated = false): MultipartFile {
+// * Construye un MultipartFile simulado en memoria a partir de un Buffer XLSX.
+function crearMultipartBuffer(
+  buffer: Buffer,
+  truncated = false
+): MultipartFile {
   const stream = Readable.from(buffer) as Readable & { truncated: boolean };
   stream.truncated = truncated;
   return {
     file: stream,
     filename: 'marcaciones.xlsx',
-    mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    mimetype:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   } as unknown as MultipartFile;
 }
 
-/**
- * Genera un libro Excel real en memoria con las filas especificadas.
- */
+// * Genera un libro Excel real en memoria con las filas especificadas.
 async function crearExcelBuffer(filas: unknown[][]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Marcaciones');
@@ -39,8 +53,10 @@ async function crearExcelBuffer(filas: unknown[][]): Promise<Buffer> {
 
 describe('Helpers del Módulo de Asistencia', () => {
   describe('fila-marcacion-excel.helper.ts', () => {
-    it('debería convertir fechas seriales de Excel (sistemas 1900 y 1904) y horas fraccionarias', () => {
-      // Arrange & Act & Assert
+    it('Debe convertir fechas seriales de Excel (sistemas 1900 y 1904) y horas fraccionarias', () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       expect(fechaExcel(46300, false)).toBe('2026-10-05');
       expect(fechaExcel(30, false)).toBe('1900-01-30');
       expect(fechaExcel(10, true)).toBe('1904-01-11');
@@ -52,7 +68,7 @@ describe('Helpers del Módulo de Asistencia', () => {
       expect(() => horaExcel(1)).toThrow(BadRequestException);
     });
 
-    it('debería validar una fila de marcación biométrica y rechazar documentos numéricos o fechas futuras', () => {
+    it('Debe validar una fila de marcación biométrica y rechazar documentos numéricos o fechas futuras', () => {
       // Arrange
       const filaValida = {
         number: 2,
@@ -78,13 +94,17 @@ describe('Helpers del Módulo de Asistencia', () => {
         tipo_marcacion: 'ENTRADA',
         fila: 2,
       });
-      expect(() => validarFilaMarcacion(filaDocNumerico, false)).toThrow(BadRequestException);
-      expect(() => validarFilaMarcacion(filaFutura, false)).toThrow(BadRequestException);
+      expect(() => validarFilaMarcacion(filaDocNumerico, false)).toThrow(
+        BadRequestException
+      );
+      expect(() => validarFilaMarcacion(filaFutura, false)).toThrow(
+        BadRequestException
+      );
     });
   });
 
   describe('archivo-biometrico.helper.ts, leer-marcaciones-excel.helper.ts y preparar-importacion.helper.ts', () => {
-    it('debería leer y preparar un archivo Excel válido de marcaciones biométricas e identificar vínculos no vigentes', async () => {
+    it('Debe leer y preparar un archivo Excel válido de marcaciones biométricas e identificar vínculos no vigentes', async () => {
       // Arrange
       const buffer = await crearExcelBuffer([
         ['nro_documento', 'fecha', 'hora', 'tipo_marcacion'],
@@ -105,7 +125,10 @@ describe('Helpers del Módulo de Asistencia', () => {
       } as any;
 
       // Act
-      const preparada = await prepararImportacion(prismaMock, crearMultipartBuffer(buffer));
+      const preparada = await prepararImportacion(
+        prismaMock,
+        crearMultipartBuffer(buffer)
+      );
 
       // Assert
       expect(preparada.filas).toHaveLength(2);
@@ -114,7 +137,7 @@ describe('Helpers del Módulo de Asistencia', () => {
       expect(preparada.vista.errores[0].fila).toBe(3);
     });
 
-    it('debería rechazar archivos que no son ZIP/XLSX válidos o tienen cabeceras incorrectas', async () => {
+    it('Debe rechazar archivos que no son ZIP/XLSX válidos o tienen cabeceras incorrectas', async () => {
       // Arrange
       const bufferInvalido = Buffer.from('contenido-no-zip');
       const bufferCabeceraErronea = await crearExcelBuffer([
@@ -122,14 +145,22 @@ describe('Helpers del Módulo de Asistencia', () => {
         ['72345678', '2026-05-10', '08:00:00', 'ENTRADA'],
       ]);
 
-      // Act & Assert
-      await expect(conArchivoBiometrico(crearMultipartBuffer(bufferInvalido), async () => true)).rejects.toThrow(/FILE_ENDED/);
-      await expect(leerMarcacionesExcel(crearMultipartBuffer(bufferCabeceraErronea))).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        conArchivoBiometrico(
+          crearMultipartBuffer(bufferInvalido),
+          async () => true
+        )
+      ).rejects.toThrow(/FILE_ENDED/);
+      await expect(
+        leerMarcacionesExcel(crearMultipartBuffer(bufferCabeceraErronea))
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('asistencia-contexto.helper.ts', () => {
-    it('debería cargar el contexto completo de asistencia y generar su huella SHA-256 determinista', async () => {
+    it('Debe cargar el contexto completo de asistencia y generar su huella SHA-256 determinista', async () => {
       // Arrange
       const txMock = {
         empleados: {
@@ -165,7 +196,12 @@ describe('Helpers del Módulo de Asistencia', () => {
       } as any;
 
       // Act
-      const contexto = await cargarContextoAsistencia(txMock, 'emp-1', '2026-10', new Date('2026-10-31T12:00:00.000Z'));
+      const contexto = await cargarContextoAsistencia(
+        txMock,
+        'emp-1',
+        '2026-10',
+        new Date('2026-10-31T12:00:00.000Z')
+      );
       const hash = huellaAsistencia(contexto);
 
       // Assert
@@ -174,43 +210,73 @@ describe('Helpers del Módulo de Asistencia', () => {
       expect(hash).toHaveLength(64);
     });
 
-    it('debería lanzar NotFoundException o BadRequestException si el colaborador no existe o carece de fecha de ingreso', async () => {
+    it('Debe lanzar NotFoundException o BadRequestException si el colaborador no existe o carece de fecha de ingreso', async () => {
       // Arrange
-      const txNoExiste = { empleados: { findUnique: jest.fn().mockResolvedValue(null) } } as any;
+      const txNoExiste = {
+        empleados: { findUnique: jest.fn().mockResolvedValue(null) },
+      } as any;
       const txSinIngreso = {
-        empleados: { findUnique: jest.fn().mockResolvedValue({ id: 'emp-1', fecha_inicio: null, deleted_at: null }) },
+        empleados: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'emp-1',
+            fecha_inicio: null,
+            deleted_at: null,
+          }),
+        },
       } as any;
 
-      // Act & Assert
-      await expect(cargarContextoAsistencia(txNoExiste, 'emp-1', '2026-10', new Date())).rejects.toThrow(NotFoundException);
-      await expect(cargarContextoAsistencia(txSinIngreso, 'emp-1', '2026-10', new Date())).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        cargarContextoAsistencia(txNoExiste, 'emp-1', '2026-10', new Date())
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        cargarContextoAsistencia(txSinIngreso, 'emp-1', '2026-10', new Date())
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('periodo-editable.helper.ts y procesarAsistenciaWeb.helper.ts', () => {
-    it('debería validar períodos editables y rechazar planillas cerradas o incidencias aprobadas', async () => {
+    it('Debe validar períodos editables y rechazar planillas cerradas o incidencias aprobadas', async () => {
       // Arrange
       const txAbierto = {
-        historial_planillas: { findUnique: jest.fn().mockResolvedValue({ estado: 'ABIERTO' }) },
-        incidencias_mes: { findUnique: jest.fn().mockResolvedValue({ estado: 'PENDIENTE' }) },
+        historial_planillas: {
+          findUnique: jest.fn().mockResolvedValue({ estado: 'ABIERTO' }),
+        },
+        incidencias_mes: {
+          findUnique: jest.fn().mockResolvedValue({ estado: 'PENDIENTE' }),
+        },
       } as any;
       const txPlanillaCongelada = {
-        historial_planillas: { findUnique: jest.fn().mockResolvedValue({ estado: 'CONGELADO' }) },
+        historial_planillas: {
+          findUnique: jest.fn().mockResolvedValue({ estado: 'CONGELADO' }),
+        },
         incidencias_mes: { findUnique: jest.fn() },
       } as any;
       const txIncidenciaAprobada = {
         historial_planillas: { findUnique: jest.fn().mockResolvedValue(null) },
-        incidencias_mes: { findUnique: jest.fn().mockResolvedValue({ estado: 'APROBADO' }) },
+        incidencias_mes: {
+          findUnique: jest.fn().mockResolvedValue({ estado: 'APROBADO' }),
+        },
       } as any;
 
-      // Act & Assert
-      await expect(validarPeriodoEditable(txAbierto, 'emp-1', '2026-10')).resolves.toBeUndefined();
-      await expect(validarPeriodoEditable(txPlanillaCongelada, 'emp-1', '2026-10')).rejects.toThrow(ConflictException);
-      await expect(validarPeriodoEditable(txIncidenciaAprobada, 'emp-1', '2026-10')).rejects.toThrow(ConflictException);
-      await expect(validarPeriodoEditable(txIncidenciaAprobada, 'emp-1', '2026-10', true)).resolves.toBeUndefined();
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        validarPeriodoEditable(txAbierto, 'emp-1', '2026-10')
+      ).resolves.toBeUndefined();
+      await expect(
+        validarPeriodoEditable(txPlanillaCongelada, 'emp-1', '2026-10')
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        validarPeriodoEditable(txIncidenciaAprobada, 'emp-1', '2026-10')
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        validarPeriodoEditable(txIncidenciaAprobada, 'emp-1', '2026-10', true)
+      ).resolves.toBeUndefined();
     });
 
-    it('debería obtener un colaborador con vínculo vigente y verificar la existencia de marcaciones', async () => {
+    it('Debe obtener un colaborador con vínculo vigente y verificar la existencia de marcaciones', async () => {
       // Arrange
       const prismaMock = {
         empleados: {
@@ -229,20 +295,32 @@ describe('Helpers del Módulo de Asistencia', () => {
             }),
         },
         asistencia_marcacion: {
-          findFirst: jest.fn().mockResolvedValueOnce({ id: 'm-1' }).mockResolvedValueOnce(null),
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce({ id: 'm-1' })
+            .mockResolvedValueOnce(null),
         },
       } as any;
       const fecha = new Date('2026-10-05T13:00:00.000Z');
 
-      // Act & Assert
-      await expect(obtenerColaborador(prismaMock, '72345678', fecha)).resolves.toEqual(
-        expect.objectContaining({ id: 'emp-1' }),
-      );
-      await expect(obtenerColaborador(prismaMock, '00000000', fecha)).rejects.toThrow(NotFoundException);
-      await expect(obtenerColaborador(prismaMock, '72345678', fecha)).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        obtenerColaborador(prismaMock, '72345678', fecha)
+      ).resolves.toEqual(expect.objectContaining({ id: 'emp-1' }));
+      await expect(
+        obtenerColaborador(prismaMock, '00000000', fecha)
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        obtenerColaborador(prismaMock, '72345678', fecha)
+      ).rejects.toThrow(BadRequestException);
 
-      await expect(validarExistencia(prismaMock, 'emp-1', fecha, 'ENTRADA')).resolves.toBe(true);
-      await expect(validarExistencia(prismaMock, 'emp-1', fecha, 'SALIDA')).resolves.toBe(false);
+      await expect(
+        validarExistencia(prismaMock, 'emp-1', fecha, 'ENTRADA')
+      ).resolves.toBe(true);
+      await expect(
+        validarExistencia(prismaMock, 'emp-1', fecha, 'SALIDA')
+      ).resolves.toBe(false);
     });
   });
 });

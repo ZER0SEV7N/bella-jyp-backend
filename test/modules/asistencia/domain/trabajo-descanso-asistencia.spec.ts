@@ -14,7 +14,9 @@ const agregarMarcas = (ctx: ContextoAsistencia, horas: string[]) => {
     ctx.marcaciones.push({
       id: `descanso-${indice}`,
       fecha_hora: `${FECHA_DESCANSO}T${hora}:00-05:00`,
-      tipo_marcacion: tipos[indice] as ContextoAsistencia['marcaciones'][number]['tipo_marcacion'],
+      tipo_marcacion: tipos[
+        indice
+      ] as ContextoAsistencia['marcaciones'][number]['tipo_marcacion'],
       metodo: 'MANUAL',
     });
   });

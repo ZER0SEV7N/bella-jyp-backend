@@ -8,7 +8,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import type { ObtenerAuditQueryDto } from '@jyp/shared-contracts';
 import { calcularCambiosAuditoria } from '../helpers/calcular-cambios-auditoria.helper';
-import { TABLAS_PERMITIDAS_RRHH } from '../config/auditoria-tablas.config';
+import {
+  TABLAS_PERMITIDAS_CONTADOR,
+  TABLAS_PERMITIDAS_RRHH,
+} from '../config/auditoria-tablas.config';
 import { ocultarHuellasAuditoria } from '../helpers/ocultar-huellas-auditoria.helper';
 import { construirFiltroBase } from '../helpers/construir-filtro-base-auditoria.helper';
 
@@ -88,9 +91,6 @@ export class ObtenerLogsUseCase {
     }
 
     const where: Prisma.audit_logWhereUniqueInput = { id };
-    if (usuario.rol === 'CONTADOR') {
-      where.usuarios = { OR: [{ id: usuario.id }, { rol: 'ASISTENTE' }] };
-    }
 
     const registro = await this.prisma.audit_log.findUnique({ where });
     if (!registro) {
@@ -100,6 +100,18 @@ export class ObtenerLogsUseCase {
     if (
       usuario.rol === 'RRHH' &&
       !(TABLAS_PERMITIDAS_RRHH as readonly string[]).includes(
+        registro.tabla_afectada
+      )
+    ) {
+      throw new ForbiddenException(
+        'No tiene privilegios para consultar la auditoría de esta tabla.'
+      );
+    }
+
+    //El contador accede a la misma lista fija de nómina que en `/actividad` (AUD-M3).
+    if (
+      usuario.rol === 'CONTADOR' &&
+      !(TABLAS_PERMITIDAS_CONTADOR as readonly string[]).includes(
         registro.tabla_afectada
       )
     ) {

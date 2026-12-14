@@ -32,11 +32,18 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe retornar el cargo si existe y está activo', async () => {
         // Arrange: Simular que el cargo existe y está activo
-        const cargoMock = { id: 'cargo-1', nombre: 'Contador', deleted_at: null };
+        const cargoMock = {
+          id: 'cargo-1',
+          nombre: 'Contador',
+          deleted_at: null,
+        };
         mockPrisma.cargo.findUnique.mockResolvedValue(cargoMock);
 
         // Act: Llamar a la función obtenerCargo con el mock de Prisma
-        const result = await obtenerCargo(mockPrisma as PrismaService, 'cargo-1');
+        const result = await obtenerCargo(
+          mockPrisma as PrismaService,
+          'cargo-1'
+        );
 
         // Assert: Verificar que el resultado sea el cargo esperado y que se haya llamado a la función findUnique con los parámetros correctos
         expect(result).toEqual(cargoMock);
@@ -51,10 +58,11 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
         // Arrange: Simular que el cargo no existe (findUnique retorna null)
         mockPrisma.cargo.findUnique.mockResolvedValue(null);
 
-        // Act & Assert: Verificar que la función obtenerCargo lance NotFoundException al no encontrar el cargo
-        await expect(obtenerCargo(mockPrisma as PrismaService, 'cargo-invalido')).rejects.toThrow(
-          NotFoundException,
-        );
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(
+          obtenerCargo(mockPrisma as PrismaService, 'cargo-invalido')
+        ).rejects.toThrow(NotFoundException);
       });
     });
   });
@@ -70,7 +78,11 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
 
         // Act: Llamar a la función validarNombreCargoUnico y verificar que no se lance ninguna excepción
         await expect(
-          validarNombreCargoUnico(mockPrisma as PrismaService, 'Nuevo Cargo', 'area-1'),
+          validarNombreCargoUnico(
+            mockPrisma as PrismaService,
+            'Nuevo Cargo',
+            'area-1'
+          )
         ).resolves.toBeUndefined();
 
         // Assert: Verificar que se llamó a la función findFirst con los parámetros correctos para buscar colisiones de nombres
@@ -90,7 +102,12 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
 
         // Act: Llamar a la función validarNombreCargoUnico con idCargoExcluir y verificar que no se lance ninguna excepción
         await expect(
-          validarNombreCargoUnico(mockPrisma as PrismaService, 'Nuevo Cargo', 'area-1', 'cargo-100'),
+          validarNombreCargoUnico(
+            mockPrisma as PrismaService,
+            'Nuevo Cargo',
+            'area-1',
+            'cargo-100'
+          )
         ).resolves.toBeUndefined();
 
         // Assert: Verificar que se llamó a la función findFirst con los parámetros correctos, incluyendo la exclusión del cargo actual
@@ -100,7 +117,7 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
               id: { not: 'cargo-100' },
               id_area: 'area-1',
             }),
-          }),
+          })
         );
       });
     });
@@ -110,9 +127,14 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
         // Arrange: Simular que ya existe otro cargo con el mismo nombre en la misma área
         mockPrisma.cargo.findFirst.mockResolvedValue({ id: 'cargo-colision' });
 
-        // Act & Assert: Verificar que la función validarNombreCargoUnico lance BadRequestException al encontrar una colisión de nombres
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
-          validarNombreCargoUnico(mockPrisma as PrismaService, 'Nombre Duplicado', 'area-1'),
+          validarNombreCargoUnico(
+            mockPrisma as PrismaService,
+            'Nombre Duplicado',
+            'area-1'
+          )
         ).rejects.toThrow(BadRequestException);
       });
     });
@@ -124,13 +146,17 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
   describe('validarBandaSalarial()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe resolver si el sueldo máximo es mayor o igual al mínimo', () => {
-        // Act & Assert: Verificar que la función validarBandaSalarial no lance ninguna excepción si el sueldo máximo es mayor o igual al mínimo
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         expect(() => validarBandaSalarial(1500, 3000)).not.toThrow();
         expect(() => validarBandaSalarial(2000, 2000)).not.toThrow();
       });
 
       it('Debe resolver si alguno de los sueldos es nulo o indefinido', () => {
-        // Act & Assert: Verificar que la función validarBandaSalarial no lance ninguna excepción si alguno de los sueldos es nulo o indefinido
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         expect(() => validarBandaSalarial(null, 3000)).not.toThrow();
         expect(() => validarBandaSalarial(1500, null)).not.toThrow();
         expect(() => validarBandaSalarial(null, null)).not.toThrow();
@@ -139,8 +165,12 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
 
     describe('Validaciones de Negocio y Excepciones', () => {
       it('Debe lanzar BadRequestException de forma síncrona si el sueldo máximo es menor al mínimo', () => {
-        // Act & Assert: Verificar que la función validarBandaSalarial lance BadRequestException si el sueldo máximo es menor al mínimo
-        expect(() => validarBandaSalarial(3500, 2000)).toThrow(BadRequestException);
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        expect(() => validarBandaSalarial(3500, 2000)).toThrow(
+          BadRequestException
+        );
       });
     });
   });
@@ -151,19 +181,25 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
   describe('resolverSueldo()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe priorizar el valor provisto en payloadValue si está definido', () => {
-        // Act & Assert: Verificar que la función resolverSueldo retorne el valor de payloadValue si está definido
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         expect(resolverSueldo(2500, 1800)).toBe(2500);
         expect(resolverSueldo(0, 1800)).toBe(0);
       });
 
       it('Debe retornar el valor numérico de BD si payloadValue es undefined', () => {
-        // Act & Assert: Verificar que la función resolverSueldo retorne el valor de currentValue si payloadValue es undefined
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         expect(resolverSueldo(undefined, '1800.50')).toBe(1800.5);
         expect(resolverSueldo(undefined, 1800)).toBe(1800);
       });
 
       it('Debe retornar null para currentValue null o undefined cuando payloadValue es undefined', () => {
-        // Act & Assert: Verificar que la función resolverSueldo retorne null si ambos valores no representan número
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         expect(resolverSueldo(undefined, null)).toBeNull();
         expect(resolverSueldo(undefined, undefined)).toBeNull();
       });

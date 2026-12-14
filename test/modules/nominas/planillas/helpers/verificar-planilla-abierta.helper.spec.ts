@@ -7,9 +7,7 @@ import { verificarPlanillaAbierta } from '@/modules/nomina/planillas/helpers/ver
  * Evita que un rechazo legítimo del trigger `PLANILLA_BLOQUEADA` llegue como 500.
  */
 describe('verificarPlanillaAbierta', () => {
-  /**
-   * Construye una transacción falsa que devuelve el estado indicado (o null si no hay planilla).
-   */
+  // * Construye una transacción falsa que devuelve el estado indicado (o null si no hay planilla).
   const crearTransaccion = (estado?: string) =>
     ({
       historial_planillas: {
@@ -17,23 +15,25 @@ describe('verificarPlanillaAbierta', () => {
       },
     }) as never;
 
-  it('permite registrar la novedad cuando todavía no existe planilla del período', async () => {
-    //Arrange
+  it('Debe permitir registrar la novedad cuando todavía no existe planilla del período', async () => {
+    // Arrange
     const tx = crearTransaccion();
 
-    //Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       verificarPlanillaAbierta(tx, 'empleado-1', '2026-11')
     ).resolves.toBeUndefined();
   });
 
   it.each(['ABIERTO', 'EN_REVISION'])(
-    'permite registrar la novedad con la planilla en estado %s',
+    'Debe permitir registrar la novedad con la planilla en estado %s',
     async (estado) => {
-      //Arrange
+      // Arrange
       const tx = crearTransaccion(estado);
 
-      //Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         verificarPlanillaAbierta(tx, 'empleado-1', '2026-11')
       ).resolves.toBeUndefined();
@@ -41,26 +41,27 @@ describe('verificarPlanillaAbierta', () => {
   );
 
   it.each(['CONGELADO', 'DECLARADO'])(
-    'rechaza la novedad con ConflictException cuando la planilla está %s',
+    'Debe rechazar la novedad con ConflictException cuando la planilla está %s',
     async (estado) => {
-      //Arrange
+      // Arrange
       const tx = crearTransaccion(estado);
 
-      //Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         verificarPlanillaAbierta(tx, 'empleado-1', '2026-11')
       ).rejects.toThrow(ConflictException);
     }
   );
 
-  it('consulta la planilla por colaborador y período', async () => {
-    //Arrange
+  it('Debe consultar la planilla por colaborador y período', async () => {
+    // Arrange
     const tx = crearTransaccion('ABIERTO');
 
-    //Act
+    // Act
     await verificarPlanillaAbierta(tx, 'empleado-1', '2026-11');
 
-    //Assert
+    // Assert
     expect(
       (tx as unknown as { historial_planillas: { findUnique: jest.Mock } })
         .historial_planillas.findUnique

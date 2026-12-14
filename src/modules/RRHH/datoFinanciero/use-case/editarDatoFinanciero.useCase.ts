@@ -12,6 +12,7 @@ import type { ActualizarDatoFinancieroDto } from '@jyp/shared-contracts';
 import {
   validarEntidadesFinancieras,
   validarSueldoCargo,
+  validarRegimenSalud,
 } from './helper/validacionesDatoFinanciero.helper';
 import { sanitizarTexto } from '@/common/utils/transformacion.util';
 import { CryptoUtil } from '@/common/utils/crypto.util';
@@ -25,9 +26,9 @@ import { ControlIntentosService } from '@/common/guards/control-intentos.service
 @Injectable()
 export class EditarDatoFinancieroUseCase {
   constructor(
-  private readonly prisma: PrismaService,
-  @Optional() private readonly controlIntentos?: ControlIntentosService,
-) {}
+    private readonly prisma: PrismaService,
+    @Optional() private readonly controlIntentos?: ControlIntentosService
+  ) {}
 
   /**
    * Ejecuta el caso de uso para editar los datos financieros de un empleado (COM-F3).
@@ -38,13 +39,15 @@ export class EditarDatoFinancieroUseCase {
    * @throws {NotFoundException} Si el dato financiero o el empleado/cargo no existen.
    * @throws {UnauthorizedException} Si el usuario o la contraseña de confirmación son inválidos.
    * @throws {BadRequestException} Si el sueldo básico o los datos previsionales son inválidos.
-   * @throws {InternalServerErrorException} Si ocurre un error inesperado durante la actualización.
    */
   async execute(
     idEmpleado: string,
     dto: ActualizarDatoFinancieroDto,
     idUsuario: string
   ) {
+    //Rechaza el valor obsoleto SCTR antes de cualquier escritura (FIN-F4).
+    const regimenSalud = validarRegimenSalud(dto.regimen_salud);
+
     const datoFinanciero = await this.prisma.dato_financiero.findUnique({
       where: { empleado_id: idEmpleado },
     });
@@ -63,25 +66,35 @@ export class EditarDatoFinancieroUseCase {
       throw new UnauthorizedException('Usuario no autorizado.');
 
     //Control de intentos de confirmación para prevenir ataques de fuerza bruta
-    await this.controlIntentos?.verificarDisponible('dato-financiero:confirmar', idUsuario);
+    await this.controlIntentos?.verificarDisponible(
+      'dato-financiero:confirmar',
+      idUsuario
+    );
 
     //Validar la contraseña proporcionada para confirmar la identidad del usuario antes de permitir la actualización
     const passwordValida = await argon2.verify(
       usuarioActual.password_hash,
-      dto.password_confirmacion,
+      dto.password_confirmacion
     );
 
     // Si la contraseña es incorrecta, registrar el intento fallido y lanzar una excepción
     if (!passwordValida) {
-      await this.controlIntentos?.registrarIntento('dato-financiero:confirmar', idUsuario);
+      await this.controlIntentos?.registrarIntento(
+        'dato-financiero:confirmar',
+        idUsuario
+      );
       throw new UnauthorizedException({
         title: 'Confirmación de Seguridad Fallida',
-        detail: 'La contraseña ingresada es incorrecta. Operación financiera denegada.',
+        detail:
+          'La contraseña ingresada es incorrecta. Operación financiera denegada.',
       });
     }
 
     // Si la contraseña es correcta, limpiar los intentos fallidos para este usuario y acción
-    await this.controlIntentos?.limpiarIntentos('dato-financiero:confirmar', idUsuario);
+    await this.controlIntentos?.limpiarIntentos(
+      'dato-financiero:confirmar',
+      idUsuario
+    );
 
     //Validar entidades foráneas enviadas en la actualización
     await validarEntidadesFinancieras(this.prisma, dto);
@@ -152,7 +165,7 @@ export class EditarDatoFinancieroUseCase {
         cci_cts: CryptoUtil.encryptOptional(dto.cci_cts),
 
         // Salud y EPS
-        regimen_salud: dto.regimen_salud,
+        regimen_salud: regimenSalud,
         eps_nombre: sanitizarTexto(dto.eps_nombre),
         eps_plan: sanitizarTexto(dto.eps_plan),
         eps_costo_adicional: dto.eps_costo_adicional,

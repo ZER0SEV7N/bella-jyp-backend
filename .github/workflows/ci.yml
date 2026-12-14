@@ -6,6 +6,7 @@ on:
       - master
       - 'feature/**'
       - 'fix/**'
+      - 'feat/**'
   pull_request:
     branches:
       - master
@@ -42,7 +43,7 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
 
   # ----------------------------------------------------------------------------
-  # 2. Compilación, Lint, Complejidad y Quality Gate de Cobertura
+  # 2. Compilación, Lint, Complejidad, OpenAPI y Quality Gate de Cobertura
   # ----------------------------------------------------------------------------
   build-and-test:
     name: Build, Calidad y Pruebas
@@ -52,24 +53,26 @@ jobs:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
         with:
-          # Historial completo para comparar con master y revisar solo los archivos cambiados.
           fetch-depth: 0
 
       - name: Configurar pnpm
         uses: pnpm/action-setup@v4
-        # Sin `version`: toma la de `packageManager` en package.json (pnpm 12.21.0).
 
       - name: Configurar Node.js 24 con caché de pnpm
         uses: actions/setup-node@v4
         with:
-          # Jest 30 requiere Node >=24.9 para soportar `require(esm)` de dependencias
-          # como pdfmake/pdfkit/fontkit; Node 22 rompía la suite de planillas en CI.
           node-version: '24'
           cache: 'pnpm'
 
-      # Opcional: solo hace falta mientras @jyp/shared-contracts sea privado. Si el secreto no
-      # existe se continúa sin autenticación (funciona cuando el repositorio de contratos es público).
-      # GitHub no permite leer `secrets` dentro de un `if`, por eso se comprueba en el propio paso.
+      - name: Caché de Jest para acelerar pruebas unitarias
+        uses: actions/cache@v4
+        with:
+          path: .jest-cache
+          key: ${{ runner.os }}-jest-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-jest-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            ${{ runner.os }}-jest-
+
       - name: Autenticar acceso a @jyp/shared-contracts (opcional)
         env:
           GH_PAT: ${{ secrets.SHARED_CONTRACTS_TOKEN }}
@@ -85,15 +88,12 @@ jobs:
 
       - name: Generar cliente de Prisma
         env:
-          # URL sintética solo para generación de tipos/cliente en CI (no conecta a BD)
           DATABASE_URL: postgresql://ci:ci@localhost:5432/planillas_ci
         run: pnpm exec prisma generate
 
       - name: Compilar proyecto NestJS (TypeScript)
         run: pnpm run build
 
-      # Solo los .ts que cambian respecto a master (o al push anterior en master): frena la deuda
-      # nueva sin exigir reformatear todo el repositorio de una vez.
       - name: Verificar ESLint en los archivos cambiados (sin modificar archivos)
         env:
           ANTES: ${{ github.event.before }}
@@ -114,8 +114,13 @@ jobs:
       - name: Verificar complejidad ciclomática (SonarQube pre-check)
         run: pnpm run check:complejidad
 
+      - name: Verificar sincronización de documentación OpenAPI
+        run: |
+          pnpm run docs:exportar
+          git diff --exit-code openapi.json openapi.yml
+
       - name: Ejecutar pruebas unitarias y Quality Gate de cobertura
-        run: pnpm run test:cov
+        run: pnpm run test:cov --cacheDirectory=.jest-cache
 
       - name: Ejecutar pruebas de contratos n8n
         run: pnpm run test:n8n
@@ -129,7 +134,90 @@ jobs:
           retention-days: 14
 
   # ----------------------------------------------------------------------------
-  # 3. Auditoría de dependencias vulnerables (SCA)
+  # 3. Integridad de Base de Datos, Triggers PL/pgSQL y Drift
+  # ----------------------------------------------------------------------------
+  database-integrity:
+    name: Integridad BD, Triggers y Drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: jyp_ci
+          POSTGRES_PASSWORD: jyp_ci_password
+          POSTGRES_DB: bella_planillas_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Configurar Node.js 24 con caché de pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Autenticar acceso a @jyp/shared-contracts (opcional)
+        env:
+          GH_PAT: ${{ secrets.SHARED_CONTRACTS_TOKEN }}
+        run: |
+          if [ -n "$GH_PAT" ]; then
+            git config --global url."https://${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          fi
+
+      - name: Instalar dependencias (lockfile estricto)
+        run: pnpm install --frozen-lockfile
+
+      - name: Construir esquema base e instalar triggers PL/pgSQL
+        env:
+          DATABASE_URL: postgresql://jyp_ci:jyp_ci_password@localhost:5432/bella_planillas_ci
+        run: |
+          PGPASSWORD=jyp_ci_password psql -h localhost -U jyp_ci -d bella_planillas_ci -v ON_ERROR_STOP=1 -f scripts/basededatos.sql
+          PGPASSWORD=jyp_ci_password psql -h localhost -U jyp_ci -d bella_planillas_ci -v ON_ERROR_STOP=1 -f prisma/asistencia-payroll-instalar-objetos.sql
+
+      - name: Verificar Drift de Esquema e Índices Parciales
+        env:
+          DATABASE_URL: postgresql://jyp_ci:jyp_ci_password@localhost:5432/bella_planillas_ci
+        run: pnpm run verificar:drift
+
+  # ----------------------------------------------------------------------------
+  # 4. Validación de compilación del Dockerfile del Backend (Linux)
+  # ----------------------------------------------------------------------------
+  docker-build-check:
+    name: Validar Build Docker Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir imagen Docker del backend (sin push)
+        env:
+          GH_PAT: ${{ secrets.SHARED_CONTRACTS_TOKEN }}
+        run: |
+          if [ -n "$GH_PAT" ]; then
+            printf '%s' "$GH_PAT" > /tmp/github_token
+            docker buildx build --load --secret id=github_token,src=/tmp/github_token -t bella-planillas-backend:ci .
+            rm -f /tmp/github_token
+          else
+            docker buildx build --load -t bella-planillas-backend:ci .
+          fi
+
+  # ----------------------------------------------------------------------------
+  # 5. Auditoría de dependencias vulnerables (SCA)
   # ----------------------------------------------------------------------------
   dependency-audit:
     name: Auditoría de dependencias (SCA)
@@ -141,7 +229,6 @@ jobs:
 
       - name: Configurar pnpm
         uses: pnpm/action-setup@v4
-        # Sin `version`: toma la de `packageManager` en package.json (pnpm 12.21.0).
 
       - name: Configurar Node.js 24
         uses: actions/setup-node@v4
@@ -152,7 +239,7 @@ jobs:
         run: pnpm audit --prod --audit-level=high
 
   # ----------------------------------------------------------------------------
-  # 4. Análisis estático de seguridad (SAST con CodeQL nativo de GitHub)
+  # 6. Análisis estático de seguridad (SAST con CodeQL nativo de GitHub)
   # ----------------------------------------------------------------------------
   codeql-sast:
     name: Análisis SAST (CodeQL)

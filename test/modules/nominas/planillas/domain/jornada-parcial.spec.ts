@@ -16,17 +16,20 @@ describe('jornada parcial (4.6/D2)', () => {
     ['12', '307.50'],
     ['15', '384.38'],
     ['18', '461.25'],
-  ])('Debe calcular la RMV proporcional para %s horas semanales', (horas, esperado) => {
-    // Arrange: empresa de 48 horas y una jornada parcial de cinco días.
-    const params = { ...empresa48, horasSemanalesPactadas: horas };
+  ])(
+    'Debe calcular la RMV proporcional para %s horas semanales',
+    (horas, esperado) => {
+      // Arrange: empresa de 48 horas y una jornada parcial de cinco días.
+      const params = { ...empresa48, horasSemanalesPactadas: horas };
 
-    // Act: calcular la RMV mínima aplicable.
-    const rmv = rmvMinimaJornada(decimal('1230'), params);
+      // Act: calcular la RMV mínima aplicable.
+      const rmv = rmvMinimaJornada(decimal('1230'), params);
 
-    // Assert: la proporción se aplica sobre la RMV completa.
-    expect(rmv.toFixed(2)).toBe(esperado);
-    expect(esJornadaParcial(params)).toBe(true);
-  });
+      // Assert: la proporción se aplica sobre la RMV completa.
+      expect(rmv.toFixed(2)).toBe(esperado);
+      expect(esJornadaParcial(params)).toBe(true);
+    }
+  );
 
   it('Debe exigir la RMV completa cuando el promedio alcanza cuatro horas diarias', () => {
     // Arrange: 24 horas semanales repartidas en seis días.
@@ -85,6 +88,7 @@ describe('jornada parcial (4.6/D2)', () => {
     };
 
     // Act y Assert: la jornada contractual es inválida.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => promedioDiarioJornada(params)).toThrow(RangeError);
   });
 
@@ -97,6 +101,7 @@ describe('jornada parcial (4.6/D2)', () => {
     };
 
     // Act y Assert: no se puede calcular la proporción.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => rmvMinimaJornada(decimal('1230'), params)).toThrow(RangeError);
   });
 });

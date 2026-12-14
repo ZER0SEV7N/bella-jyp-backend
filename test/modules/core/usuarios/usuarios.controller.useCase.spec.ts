@@ -1,11 +1,14 @@
-jest.mock('@/modules/core/usuarios/decorators/usuarios-swagger.decorators', () => ({
-  ApiSwaggerUsuariosController: () => () => undefined,
-  ApiSwaggerObtenerMiPerfil: () => () => undefined,
-  ApiSwaggerListarUsuarios: () => () => undefined,
-  ApiSwaggerCambiarEstado: () => () => undefined,
-  ApiSwaggerCambiarRol: () => () => undefined,
-  ApiSwaggerCambiarMiPassword: () => () => undefined,
-}));
+jest.mock(
+  '@/modules/core/usuarios/decorators/usuarios-swagger.decorators',
+  () => ({
+    ApiSwaggerUsuariosController: () => () => undefined,
+    ApiSwaggerObtenerMiPerfil: () => () => undefined,
+    ApiSwaggerListarUsuarios: () => () => undefined,
+    ApiSwaggerCambiarEstado: () => () => undefined,
+    ApiSwaggerCambiarRol: () => () => undefined,
+    ApiSwaggerCambiarMiPassword: () => () => undefined,
+  })
+);
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsuariosController } from '@/modules/core/usuarios/controller/usuarios.controller';
@@ -42,7 +45,7 @@ describe('UsuariosController', () => {
     controller = module.get(UsuariosController);
   });
 
-  it('obtiene el perfil usando el ID del usuario autenticado', async () => {
+  it('Debe obtener el perfil usando el ID del usuario autenticado', async () => {
     // Arrange
     const req = {
       user: { id: 'user-123' },
@@ -55,25 +58,28 @@ describe('UsuariosController', () => {
 
     // Assert
     expect(resultado).toEqual(perfil);
-    expect(mockObtenerMiPerfilUC.obtenerPerfil).toHaveBeenCalledWith('user-123');
+    expect(mockObtenerMiPerfilUC.obtenerPerfil).toHaveBeenCalledWith(
+      'user-123'
+    );
   });
 
-  it('propaga los errores al obtener el perfil', async () => {
+  it('Debe propagar los errores al obtener el perfil', async () => {
     // Arrange
     const req = {
       user: { id: 'user-123' },
     } as unknown as Parameters<UsuariosController['obtenerMiPerfil']>[0];
     mockObtenerMiPerfilUC.obtenerPerfil.mockRejectedValue(
-      new Error('Error inesperado'),
+      new Error('Error inesperado')
     );
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(controller.obtenerMiPerfil(req)).rejects.toThrow(
-      'Error inesperado',
+      'Error inesperado'
     );
   });
 
-  it('lista usuarios con los filtros recibidos', async () => {
+  it('Debe listar usuarios con los filtros recibidos', async () => {
     // Arrange
     const query = { page: 2, limit: 10 } as Parameters<
       UsuariosController['listarUsuarios']
@@ -89,7 +95,7 @@ describe('UsuariosController', () => {
     expect(mockGestionUsuariosUC.listar).toHaveBeenCalledWith(query);
   });
 
-  it('cambia el estado del usuario con el actor autenticado', async () => {
+  it('Debe cambiar el estado del usuario con el actor autenticado', async () => {
     // Arrange
     const id = 'user-123';
     const body = { activo: false } as Parameters<
@@ -109,11 +115,11 @@ describe('UsuariosController', () => {
     expect(mockGestionUsuariosUC.cambiarEstado).toHaveBeenCalledWith(
       id,
       false,
-      req.user,
+      req.user
     );
   });
 
-  it('cambia el rol del usuario con el actor autenticado', async () => {
+  it('Debe cambiar el rol del usuario con el actor autenticado', async () => {
     // Arrange
     const id = 'user-123';
     const body = { rol: 'RRHH' } as Parameters<
@@ -133,11 +139,11 @@ describe('UsuariosController', () => {
     expect(mockGestionUsuariosUC.cambiarRol).toHaveBeenCalledWith(
       id,
       'RRHH',
-      req.user,
+      req.user
     );
   });
 
-  it('cambia la contraseña del usuario autenticado', async () => {
+  it('Debe cambiar la contraseña del usuario autenticado', async () => {
     // Arrange
     const body = {
       password_actual: 'actual',
@@ -157,7 +163,7 @@ describe('UsuariosController', () => {
     expect(mockCambiarMiPasswordUC.cambiarMiPassword).toHaveBeenCalledWith(
       'user-123',
       'actual',
-      'nueva',
+      'nueva'
     );
   });
 });

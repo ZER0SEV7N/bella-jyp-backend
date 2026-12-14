@@ -9,7 +9,7 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => ({
 jest.mock('@/modules/asistencia/helpers/periodo-editable.helper', () => ({
   validarPeriodoEditable: jest.fn(),
 }));
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ResolverIncidenciaUseCase', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -26,7 +26,7 @@ describe('ResolverIncidenciaUseCase', () => {
     motivo: 'Revisión documentada',
   };
   beforeEach(() => jest.clearAllMocks());
-  it('rechaza una incidencia pendiente sin mantener aprobación', async () => {
+  it('Debe rechazar una incidencia pendiente sin mantener aprobación', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findUnique.mockResolvedValue({
       id: 'inc',
@@ -50,7 +50,7 @@ describe('ResolverIncidenciaUseCase', () => {
       }) as unknown,
     });
   });
-  it('no rechaza una incidencia ya aprobada', async () => {
+  it('Debe garantizar que no rechaza una incidencia ya aprobada', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findUnique.mockResolvedValue({
       estado: 'APROBADO',
@@ -58,11 +58,13 @@ describe('ResolverIncidenciaUseCase', () => {
       completo: true,
       pendientes: 0,
     });
-    // Act & Assert: comprobar resultado, efectos y reglas de negocio.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     try {
       await caso.execute(dto as never, actor);
       throw new Error('Debió lanzar ConflictException');
     } catch (error) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toEqual({
         title: 'Acción no permitida',
@@ -71,7 +73,7 @@ describe('ResolverIncidenciaUseCase', () => {
     }
     expect(prisma.incidencias_mes.update).not.toHaveBeenCalled();
   });
-  it('no reabre una incidencia que ya está pendiente', async () => {
+  it('Debe garantizar que no reabre una incidencia que ya está pendiente', async () => {
     // Arrange: preparar el escenario en estado PENDIENTE con acción REABRIR.
     prisma.incidencias_mes.findUnique.mockResolvedValue({
       estado: 'PENDIENTE',
@@ -79,11 +81,13 @@ describe('ResolverIncidenciaUseCase', () => {
       completo: true,
       pendientes: 0,
     });
-    // Act & Assert: verifica el rechazo de negocio.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     try {
       await caso.execute({ ...dto, accion: 'REABRIR' } as never, actor);
       throw new Error('Debió lanzar ConflictException');
     } catch (error) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toEqual({
         title: 'Acción no permitida',
@@ -92,7 +96,7 @@ describe('ResolverIncidenciaUseCase', () => {
     }
     expect(prisma.incidencias_mes.update).not.toHaveBeenCalled();
   });
-  it('informa una incidencia inexistente', async () => {
+  it('Debe informar una incidencia inexistente', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findUnique.mockResolvedValue(null);
     // Act: ejecutar una única operación del componente.

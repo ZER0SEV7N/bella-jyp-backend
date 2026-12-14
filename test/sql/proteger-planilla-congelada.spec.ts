@@ -10,12 +10,14 @@ import { resolve } from 'node:path';
 const RUTAS = [
   'scripts/basededatos.sql',
   'prisma/asistencia-payroll-instalar-objetos.sql',
-  'prisma/migrations/20261124221000_planilla_declarar_trigger/migration.sql',
+  'prisma/migrations/20261213150000_planilla_diagnostico_declaracion/migration.sql',
 ] as const;
 
 function leerFuncion(ruta: string): string {
   const sql = readFileSync(resolve(process.cwd(), ruta), 'utf8');
-  const inicio = sql.indexOf('CREATE OR REPLACE FUNCTION proteger_planilla_congelada()');
+  const inicio = sql.indexOf(
+    'CREATE OR REPLACE FUNCTION proteger_planilla_congelada()'
+  );
   const fin = sql.indexOf('END $$;', inicio);
   return sql.slice(inicio, fin);
 }
@@ -24,7 +26,9 @@ function buscarRaise(funcion: string, texto: string): string | undefined {
   return funcion
     .split('\n')
     .map((linea) => linea.trim())
-    .find((linea) => linea.includes(texto) && linea.startsWith('RAISE EXCEPTION'));
+    .find(
+      (linea) => linea.includes(texto) && linea.startsWith('RAISE EXCEPTION')
+    );
 }
 
 describe('proteger_planilla_congelada (PLA-F10)', () => {
@@ -35,7 +39,10 @@ describe('proteger_planilla_congelada (PLA-F10)', () => {
       const funcion = leerFuncion(ruta);
 
       // Act
-      const raise = buscarRaise(funcion, 'solo se admite declarar la planilla congelada.');
+      const raise = buscarRaise(
+        funcion,
+        'solo se admite declarar la planilla congelada.'
+      );
 
       // Assert
       expect(raise).toBeDefined();

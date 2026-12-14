@@ -33,9 +33,7 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     dato_financiero: { upsert: jest.fn() },
   };
 
-  /**
-   * Construye un contexto de catálogos completo, con claves en minúsculas tal como las consume el caso de uso.
-   */
+  // * Construye un contexto de catálogos completo, con claves en minúsculas tal como las consume el caso de uso.
   const crearContexto = (
     overrides: Partial<ContextoCatalogosCargaMasiva> = {}
   ): ContextoCatalogosCargaMasiva =>
@@ -239,7 +237,8 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         nro_documento: '99999999',
       };
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockFila, 'job-1', crearContexto())
       ).rejects.toThrow(
@@ -255,7 +254,8 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         apellido: '',
       };
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockFila, 'job-1', crearContexto())
       ).rejects.toThrow(
@@ -274,7 +274,8 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         afp_fecha_filiacion: '2020-01-01',
       };
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockFilaAfp, 'job-afp', crearContexto())
       ).rejects.toThrow('La AFP indicada no existe.');

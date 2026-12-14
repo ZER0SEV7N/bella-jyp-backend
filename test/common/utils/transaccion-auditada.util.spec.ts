@@ -15,8 +15,7 @@ describe('transaccionAuditada - Atomicidad y concurrencia', () => {
     const tx = { $executeRaw: jest.fn().mockResolvedValue(1) };
     const prisma = {
       $transaction: jest.fn(
-        async (trabajo: (cliente: unknown) => Promise<unknown>) =>
-          trabajo(tx)
+        async (trabajo: (cliente: unknown) => Promise<unknown>) => trabajo(tx)
       ),
     };
     const trabajo = jest.fn(async () => 'guardado');
@@ -36,17 +35,16 @@ describe('transaccionAuditada - Atomicidad y concurrencia', () => {
       expect.any(Function),
       expect.objectContaining({ isolationLevel: 'Serializable' })
     );
-    expect(tx.$executeRaw.mock.calls[0].slice(1)).toEqual([
-      actor.id,
-      actor.ip,
-    ]);
+    expect(tx.$executeRaw.mock.calls[0].slice(1)).toEqual([actor.id, actor.ip]);
   });
 
   it('Debe respetar el nivel de aislamiento solicitado por el caso de uso', async () => {
     // Arrange: el llamador pide ReadCommitted solo para la generación de planillas.
     const tx = { $executeRaw: jest.fn().mockResolvedValue(1) };
     const prisma = {
-      $transaction: jest.fn(async (trabajo: (cliente: unknown) => Promise<unknown>) => trabajo(tx)),
+      $transaction: jest.fn(
+        async (trabajo: (cliente: unknown) => Promise<unknown>) => trabajo(tx)
+      ),
     };
     // Act: ejecutar con la opción explícita.
     await transaccionAuditada(
@@ -147,9 +145,7 @@ describe('transaccionAuditada - Atomicidad y concurrencia', () => {
       'empleado-demo'
     );
     // Assert: la clave va como parámetro y distingue a cada empleado.
-    expect(tx.$executeRaw.mock.calls[0][1]).toBe(
-      'asistencia:empleado-demo'
-    );
+    expect(tx.$executeRaw.mock.calls[0][1]).toBe('asistencia:empleado-demo');
   });
 
   it('Debe tomar el período en modo compartido antes de leer fuentes', async () => {

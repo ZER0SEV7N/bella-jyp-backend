@@ -53,6 +53,7 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
 
   describe('GET /api/audit/logs - obtenerLogs', () => {
     it('Debe delegar la consulta de logs al UseCase pasando los queryParams y el usuario autenticado', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const queryParams: ObtenerAuditQueryDto = {
         page: 2,
         limit: 25,
@@ -73,6 +74,7 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
 
       const result = await controller.obtenerLogs(queryParams, mockRequest);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockObtenerLogsUseCase.execute).toHaveBeenCalledWith(
         queryParams,
         mockRequest.user
@@ -106,7 +108,8 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
   });
 
   describe('Vista asistida de actividad', () => {
-    it('GET /actividad debe delegar la consulta validada y el usuario autenticado', async () => {
+    it('Debe validar que GET /actividad debe delegar la consulta validada y el usuario autenticado', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const query = { page: 1, limit: 50, afectado_tipo: 'empleado' as const };
       const respuesta = {
         data: [],
@@ -116,6 +119,7 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
 
       const result = await controller.listarActividad(query, mockRequest);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockListarActividadUseCase.execute).toHaveBeenCalledWith(
         query,
         mockRequest.user
@@ -123,7 +127,8 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
       expect(result).toEqual(respuesta);
     });
 
-    it('GET /actividad/:id debe pasar solo el id validado al caso de uso', async () => {
+    it('Debe validar que GET /actividad/:id debe pasar solo el id validado al caso de uso', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const id = '018f4a3c-7b2a-7123-8901-0123456789ae';
       mockObtenerActividadPorIdUseCase.execute.mockResolvedValue({
         id,
@@ -135,6 +140,7 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
         mockRequest
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockObtenerActividadPorIdUseCase.execute).toHaveBeenCalledWith(
         id,
         mockRequest.user
@@ -142,7 +148,8 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
       expect(result).toEqual({ id, cambios: [] });
     });
 
-    it('GET /afectados/:tipo/:id debe delegar parámetros, consulta y usuario', async () => {
+    it('Debe validar que GET /afectados/:tipo/:id debe delegar parámetros, consulta y usuario', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const params = {
         tipo: 'empleado' as const,
         id: '018f4a3c-7b2a-7123-8901-0123456789ae',
@@ -154,6 +161,7 @@ describe('AuditController - Capa HTTP y Mapeo de Parámetros', () => {
 
       await controller.listarLineaTiempoAfectado(params, query, mockRequest);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(mockListarLineaTiempoAfectadoUseCase.execute).toHaveBeenCalledWith(
         params,
         query,

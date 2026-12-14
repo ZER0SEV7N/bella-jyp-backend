@@ -1,8 +1,20 @@
 //src/modules/core/audit/config/tablas-rrhh.config.ts
 import type { TablaAuditoriaConfig } from './auditoria-tipos.config';
 import {
-  CAMPOS_BAJA, OPCIONES_ESTADO_CIVIL, OPCIONES_SEXO, OPCIONES_TIPO_CUENTA,
-  booleano, fecha, fechaHora, hora, moneda, numero, oculto, opcion, referencia, texto,
+  CAMPOS_BAJA,
+  OPCIONES_ESTADO_CIVIL,
+  OPCIONES_SEXO,
+  OPCIONES_TIPO_CUENTA,
+  booleano,
+  fecha,
+  fechaHora,
+  hora,
+  moneda,
+  numero,
+  oculto,
+  opcion,
+  referencia,
+  texto,
 } from './auditoria-campos.config';
 
 export const TABLAS_AUDITORIA_RRHH: Record<string, TablaAuditoriaConfig> = {
@@ -174,11 +186,25 @@ export const TABLAS_AUDITORIA_RRHH: Record<string, TablaAuditoriaConfig> = {
         ESSALUD_REGULAR: 'EsSalud regular',
         EPS: 'EPS',
         ESSALUD_Y_EPS: 'EsSalud y EPS',
-        SCTR: 'SCTR',
       }),
       eps_nombre: texto('Nombre de la EPS'),
       eps_plan: texto('Plan de la EPS'),
       eps_costo_adicional: moneda('Costo adicional EPS'),
+      //Coberturas SCTR independientes que coexisten con cualquier régimen de salud (4.4, AUD-M3).
+      sctr_salud: booleano('SCTR Salud'),
+      sctr_salud_condicion: opcion('Condición SCTR Salud', {
+        PUBLICO: 'Público',
+        PRIVADO: 'Privado',
+      }),
+      sctr_salud_entidad: texto('Entidad SCTR Salud'),
+      sctr_salud_tasa: numero('Tasa SCTR Salud (%)'),
+      sctr_pension: booleano('SCTR Pensión'),
+      sctr_pension_condicion: opcion('Condición SCTR Pensión', {
+        PUBLICO: 'Público',
+        PRIVADO: 'Privado',
+      }),
+      sctr_pension_entidad: texto('Entidad SCTR Pensión'),
+      sctr_pension_tasa: numero('Tasa SCTR Pensión (%)'),
       deleted_at: fechaHora('Fecha de baja'),
     },
     resumen: {

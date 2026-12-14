@@ -26,6 +26,8 @@ BEGIN
         ('historial_planillas','credito_eps'), ('historial_planillas','aporte_sctr_salud'),
         ('historial_planillas','aporte_sctr_pension'), ('historial_planillas','sctr_salud_condicion'),
         ('historial_planillas','sctr_pension_condicion'),
+        ('historial_planillas','pago_descanso'), ('historial_planillas','bonos_fijos'),
+        ('historial_planillas','variables_regulares'),
         ('novedad_planilla','estado'), ('adelanto_desembolso','solicitud_id'),
         ('comisiones_afp','comision_flujo_mixta'), ('comisiones_afp','remuneracion_maxima_asegurable'),
         ('parametro_legal','vigente_desde'), ('audit_log','direccion_ip')) AS esperado(tabla,columna)
@@ -37,6 +39,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid
         WHERE t.typname='estado_planilla_enum' AND e.enumlabel='CONGELADO') THEN
         RAISE EXCEPTION 'Los estados deben corresponder al schema.prisma actual (CONGELADO en mayúsculas).';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid
+        WHERE t.typname='regimen_salud_enum' AND e.enumlabel='SCTR') THEN
+        RAISE EXCEPTION 'El enum regimen_salud_enum todavía contiene SCTR. Aplique la migración 20261213140000_regimen_salud_sin_sctr antes de instalar los objetos (FIN-F4).';
     END IF;
     IF EXISTS (SELECT 1 FROM asistencia_marcacion GROUP BY empleado_id,fecha_hora,tipo_marcacion HAVING count(*)>1) THEN
         RAISE EXCEPTION 'Hay marcaciones duplicadas; no se eliminarán automáticamente.';
@@ -208,18 +214,22 @@ BEGIN
     IF upper(NEW.estado::text) IN ('CONGELADO','DECLARADO') THEN
         SELECT * INTO incidencia FROM incidencias_mes WHERE empleado_id = NEW.empleado_id AND periodo = NEW.periodo;
         SELECT rol::text INTO rol_actor FROM usuarios WHERE id = NEW.validado_por AND activo AND deleted_at IS NULL;
-        IF rol_actor <> 'CONTADOR' OR rol_actor IS NULL OR NEW.snapshot_calculo IS NULL OR NEW.fuente_hash IS NULL OR NEW.validado_en IS NULL THEN
-            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: falta validación del contador o instantánea del cálculo.' USING ERRCODE = '23514';
+        --PLA-F11: cada causa de rechazo se informa por separado.
+        IF rol_actor IS DISTINCT FROM 'CONTADOR' THEN
+            RAISE EXCEPTION 'PLANILLA_SIN_VALIDADOR_ACTIVO: la validación ya no corresponde a un contador activo.' USING ERRCODE = '23514';
         END IF;
-        IF incidencia.estado::text <> 'APROBADO' OR NOT incidencia.vigente OR NOT incidencia.completo OR incidencia.pendientes <> 0 OR NEW.incidencia_version IS DISTINCT FROM incidencia.version OR incidencia.id IS NULL THEN
-            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: la asistencia aprobada cambió o está incompleta.' USING ERRCODE = '23514';
+        IF NEW.snapshot_calculo IS NULL OR NEW.fuente_hash IS NULL OR NEW.validado_en IS NULL THEN
+            RAISE EXCEPTION 'PLANILLA_SIN_SNAPSHOT: falta la instantánea del cálculo.' USING ERRCODE = '23514';
+        END IF;
+        IF incidencia.id IS NULL OR incidencia.estado::text <> 'APROBADO' OR NOT incidencia.vigente OR NOT incidencia.completo OR incidencia.pendientes <> 0 OR NEW.incidencia_version IS DISTINCT FROM incidencia.version THEN
+            RAISE EXCEPTION 'PLANILLA_ASISTENCIA_MODIFICADA: la asistencia aprobada cambió o está incompleta.' USING ERRCODE = '23514';
         END IF;
     END IF;
     --PLA-F3: la declaración exige un contador activo y su marca temporal.
     IF upper(NEW.estado::text) = 'DECLARADO' THEN
         SELECT rol::text INTO rol_declarante FROM usuarios WHERE id = NEW.declarado_por AND activo AND deleted_at IS NULL;
         IF rol_declarante IS DISTINCT FROM 'CONTADOR' OR NEW.declarado_en IS NULL THEN
-            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: la declaración requiere un contador activo.' USING ERRCODE = '23514';
+            RAISE EXCEPTION 'PLANILLA_SIN_DECLARANTE_ACTIVO: la declaración requiere un contador activo.' USING ERRCODE = '23514';
         END IF;
     END IF;
     RETURN NEW;

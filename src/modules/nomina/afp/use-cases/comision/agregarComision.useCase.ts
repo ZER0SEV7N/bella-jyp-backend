@@ -1,5 +1,9 @@
 //src/modules/nomina/afp/use-cases/comision/agregarComision.useCase.ts
-import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { ServerTime } from '@/common/utils/server-time';
@@ -13,7 +17,6 @@ import dayjs from 'dayjs';
  */
 @Injectable()
 export class AgregarComisionUseCase {
-  private readonly logger = new Logger(AgregarComisionUseCase.name);
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -24,84 +27,88 @@ export class AgregarComisionUseCase {
    */
   async execute(dto: CrearComisionDto) {
     // Validar la existencia de la AFP antes de proceder con la creación de la comisión
-    try {
-      const tipo_afp = await this.prisma.tipo_afp.findUnique({ where: { id: dto.tipo_afp_id } });
-      // Si la AFP no existe, lanzar una excepción NotFoundException con un mensaje detallado
-      if (!tipo_afp) throw new NotFoundException({
+    const tipo_afp = await this.prisma.tipo_afp.findUnique({
+      where: { id: dto.tipo_afp_id },
+    });
+    // Si la AFP no existe, lanzar una excepción NotFoundException con un mensaje detallado
+    if (!tipo_afp)
+      throw new NotFoundException({
         title: 'AFP no encontrada',
         detail: 'La AFP seleccionada no existe en el sistema.',
       });
 
-      // Convertir la fecha de inicio de la nueva comisión a un objeto Date en UTC para asegurar consistencia en la base de datos
-      const nuevaFechaInicio = ServerTime.desdeFechaSimple(dto.nueva_comision.periodo_inicio);
+    // Convertir la fecha de inicio de la nueva comisión a un objeto Date en UTC para asegurar consistencia en la base de datos
+    const nuevaFechaInicio = ServerTime.desdeFechaSimple(
+      dto.nueva_comision.periodo_inicio
+    );
 
-      // Iniciar una transacción para asegurar que las operaciones de actualización y creación sean atómicas
-      return await this.prisma.$transaction(async (tx) => {
-        let comisionAnteriorId = dto.anterior_comision?.id;
-        const fechaCierreAnterior = dto.anterior_comision?.periodo_final
-          ? ServerTime.desdeFechaSimple(dto.anterior_comision.periodo_final)
-          : new Date(Date.UTC(nuevaFechaInicio.getUTCFullYear(), nuevaFechaInicio.getUTCMonth(), nuevaFechaInicio.getUTCDate() - 1));
+    // Iniciar una transacción para asegurar que las operaciones de actualización y creación sean atómicas
+    return await this.prisma.$transaction(async (tx) => {
+      let comisionAnteriorId = dto.anterior_comision?.id;
+      const fechaCierreAnterior = dto.anterior_comision?.periodo_final
+        ? ServerTime.desdeFechaSimple(dto.anterior_comision.periodo_final)
+        : new Date(
+            Date.UTC(
+              nuevaFechaInicio.getUTCFullYear(),
+              nuevaFechaInicio.getUTCMonth(),
+              nuevaFechaInicio.getUTCDate() - 1
+            )
+          );
 
-        // Si no se proporciona un ID de comisión anterior, buscar la última comisión abierta para la AFP especificada
-        if (!comisionAnteriorId) {
-          const comisionAbierta = await tx.comisiones_afp.findFirst({
-            where: {
-              afp_id: dto.tipo_afp_id,
-              periodo_final: null,
-            },
-            orderBy: { periodo_inicio: 'desc' },
-          });
-
-          if (comisionAbierta) comisionAnteriorId = comisionAbierta.id;
-        }
-
-        // Si se encuentra una comisión anterior, validar que la nueva fecha de inicio no sea anterior a la vigencia de la comisión previa y actualizar su fecha final
-        if (comisionAnteriorId) {
-          const anterior = await tx.comisiones_afp.findUnique({ where: { id: comisionAnteriorId } });
-
-          if (anterior) {
-            if (nuevaFechaInicio < anterior.periodo_inicio)
-              throw new BadRequestException({
-                title: 'Inconsistencia de Fechas',
-                detail: `La fecha de inicio de la nueva comisión (${dto.nueva_comision.periodo_inicio}) no puede ser anterior a la vigencia previa (${dayjs(anterior.periodo_inicio).utc().format('YYYY-MM-DD')}).`,
-              });
-
-            await tx.comisiones_afp.update({
-              where: { id: comisionAnteriorId },
-              data: { periodo_final: fechaCierreAnterior },
-            });
-          }
-        }
-
-        // Crear la nueva comisión AFP con los datos proporcionados en el DTO y retornar el resultado, incluyendo la información de la AFP asociada
-        return await tx.comisiones_afp.create({
-          data: {
-            id: IdentityGenerator.generateId(),
+      // Si no se proporciona un ID de comisión anterior, buscar la última comisión abierta para la AFP especificada
+      if (!comisionAnteriorId) {
+        const comisionAbierta = await tx.comisiones_afp.findFirst({
+          where: {
             afp_id: dto.tipo_afp_id,
-            periodo_inicio: nuevaFechaInicio,
-            periodo_final: dto.nueva_comision.periodo_final
-              ? ServerTime.desdeFechaSimple(dto.nueva_comision.periodo_final)
-              : null,
-            aporte_obligatorio: dto.nueva_comision.aporte_obligatorio,
-            comision_sobre_ra: dto.nueva_comision.comision_sobre_ra,
-            prima_seguro: dto.nueva_comision.prima_seguro,
-            comision_mixta: dto.nueva_comision.comision_mixta,
-            comision_flujo_mixta: dto.nueva_comision.comision_flujo_mixta ?? 0,
-            remuneracion_maxima_asegurable: dto.nueva_comision.remuneracion_maxima_asegurable ?? 0,
+            periodo_final: null,
           },
-          include: {
-            tipo_afp: { select: { id: true, nombre: true } },
-          },
+          orderBy: { periodo_inicio: 'desc' },
         });
-      });
-    } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) throw error;
 
-      this.logger.error('Error al registrar comisión de AFP:', error);
-      throw new InternalServerErrorException(
-        'Ocurrió un error al intentar registrar la comisión de la AFP',
-        error instanceof Error ? error.message : String(error),
-      );
-    }
+        if (comisionAbierta) comisionAnteriorId = comisionAbierta.id;
+      }
+
+      // Si se encuentra una comisión anterior, validar que la nueva fecha de inicio no sea anterior a la vigencia de la comisión previa y actualizar su fecha final
+      if (comisionAnteriorId) {
+        const anterior = await tx.comisiones_afp.findUnique({
+          where: { id: comisionAnteriorId },
+        });
+
+        if (anterior) {
+          if (nuevaFechaInicio < anterior.periodo_inicio)
+            throw new BadRequestException({
+              title: 'Inconsistencia de Fechas',
+              detail: `La fecha de inicio de la nueva comisión (${dto.nueva_comision.periodo_inicio}) no puede ser anterior a la vigencia previa (${dayjs(anterior.periodo_inicio).utc().format('YYYY-MM-DD')}).`,
+            });
+
+          await tx.comisiones_afp.update({
+            where: { id: comisionAnteriorId },
+            data: { periodo_final: fechaCierreAnterior },
+          });
+        }
+      }
+
+      // Crear la nueva comisión AFP con los datos proporcionados en el DTO y retornar el resultado, incluyendo la información de la AFP asociada
+      return await tx.comisiones_afp.create({
+        data: {
+          id: IdentityGenerator.generateId(),
+          afp_id: dto.tipo_afp_id,
+          periodo_inicio: nuevaFechaInicio,
+          periodo_final: dto.nueva_comision.periodo_final
+            ? ServerTime.desdeFechaSimple(dto.nueva_comision.periodo_final)
+            : null,
+          aporte_obligatorio: dto.nueva_comision.aporte_obligatorio,
+          comision_sobre_ra: dto.nueva_comision.comision_sobre_ra,
+          prima_seguro: dto.nueva_comision.prima_seguro,
+          comision_mixta: dto.nueva_comision.comision_mixta,
+          comision_flujo_mixta: dto.nueva_comision.comision_flujo_mixta ?? 0,
+          remuneracion_maxima_asegurable:
+            dto.nueva_comision.remuneracion_maxima_asegurable ?? 0,
+        },
+        include: {
+          tipo_afp: { select: { id: true, nombre: true } },
+        },
+      });
+    });
   }
 }

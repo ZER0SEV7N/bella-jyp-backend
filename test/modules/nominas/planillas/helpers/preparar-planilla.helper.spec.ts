@@ -8,22 +8,34 @@ import { cargarNovedadesPlanilla } from '@/modules/nomina/planillas/helpers/nove
 jest.mock('@/modules/nomina/planillas/helpers/fuentes-planilla.helper', () => ({
   cargarFuentesPlanilla: jest.fn(),
 }));
-jest.mock('@/modules/nomina/planillas/helpers/parametros-planilla.helper', () => ({
-  cargarParametrosPlanilla: jest.fn(),
-}));
+jest.mock(
+  '@/modules/nomina/planillas/helpers/parametros-planilla.helper',
+  () => ({
+    cargarParametrosPlanilla: jest.fn(),
+  })
+);
 jest.mock('@/modules/nomina/planillas/helpers/pension-planilla.helper', () => ({
   cargarPensionPlanilla: jest.fn(),
 }));
-jest.mock('@/modules/nomina/planillas/helpers/historial-planilla.helper', () => ({
-  cargarHistorialPlanilla: jest.fn(),
-  sumarHistorial: jest.fn(() => '0'),
-}));
-jest.mock('@/modules/nomina/planillas/helpers/novedades-planilla.helper', () => ({
-  cargarNovedadesPlanilla: jest.fn(),
-}));
-jest.mock('@/modules/nomina/planillas/helpers/gratificacion-planilla.helper', () => ({
-  obtenerMesesGratificacion: jest.fn(() => []),
-}));
+jest.mock(
+  '@/modules/nomina/planillas/helpers/historial-planilla.helper',
+  () => ({
+    cargarHistorialPlanilla: jest.fn(),
+    sumarHistorial: jest.fn(() => '0'),
+  })
+);
+jest.mock(
+  '@/modules/nomina/planillas/helpers/novedades-planilla.helper',
+  () => ({
+    cargarNovedadesPlanilla: jest.fn(),
+  })
+);
+jest.mock(
+  '@/modules/nomina/planillas/helpers/gratificacion-planilla.helper',
+  () => ({
+    obtenerMesesGratificacion: jest.fn(() => []),
+  })
+);
 
 describe('prepararPlanilla - reutilización de comunes', () => {
   const tx = {} as never;
@@ -168,6 +180,7 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       const micro = await prepararPlanilla(tx, 'empleado', '2026-09');
 
       // Act y Assert: el régimen forma parte de la huella y del payload.
+      // Assert: comprobar el resultado y las interacciones.
       expect(general.entrada.regimen_laboral).toBe('GENERAL');
       expect(micro.entrada.regimen_laboral).toBe('MICROEMPRESA');
       expect(general.hash).not.toBe(micro.hash);
@@ -186,6 +199,7 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       const jornada40 = await prepararPlanilla(tx, 'empleado', '2026-09');
 
       // Act y Assert: los parámetros de jornada viajan en la entrada y en la huella.
+      // Assert: comprobar el resultado y las interacciones.
       expect(jornada48.entrada.horas_semanales_pactadas).toBe('8');
       expect(jornada48.entrada.dias_laborables_semana).toBe(1);
       expect(jornada48.entrada.horas_ordinarias_semanales_empresa).toBe('48');
@@ -209,6 +223,7 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       const conSctr = await prepararPlanilla(tx, 'empleado', '2026-09');
 
       // Act y Assert: la cobertura SCTR integra el payload y la huella.
+      // Assert: comprobar el resultado y las interacciones.
       expect(sinSctr.entrada.sctr_salud).toBe(false);
       expect(conSctr.entrada.sctr_salud).toBe(true);
       expect(conSctr.entrada.sctr_salud_tasa).toBe('0.63');
@@ -217,5 +232,42 @@ describe('prepararPlanilla - reutilización de comunes', () => {
       for (const clave of Object.keys(datos)) delete datos[clave];
       Object.assign(datos, original);
     }
+  });
+
+  it('Debe tomar la primera jornada asignada dentro del mes cuando el alta es a mitad de período', async () => {
+    // Arrange: el colaborador ingresó el 2026-09-15 y su primera jornada rige desde ese día.
+    const horario = ['LUN', 'MAR', 'MIE', 'JUE', 'VIE'].map((dia) => ({
+      dia,
+      laborable: true,
+      entrada: '08:00',
+      salida: '17:00',
+      inicio_descanso: '12:00',
+      fin_descanso: '13:00',
+    }));
+    jest.mocked(cargarFuentesPlanilla).mockResolvedValue({
+      incidencia,
+      empleado,
+      financiero,
+      contexto: {
+        periodo: '2026-09',
+        jornadas: [
+          {
+            desde: '2026-09-15',
+            horario,
+            tolerancia_minutos: 10,
+            politica_tolerancia: 'COMPLETA',
+            minutos_semana: 2400,
+          },
+        ],
+      },
+    } as never);
+
+    // Act: preparar la planilla del mes del ingreso.
+    const resultado = await prepararPlanilla(tx, 'empleado', '2026-09');
+
+    // Assert: no exige una jornada previa al día 1 y usa la primera del mes.
+    expect(resultado.entrada.horas_semanales_pactadas).toBe('40');
+    expect(resultado.entrada.dias_laborables_semana).toBe(5);
+    expect(resultado.entrada.horas_diarias).toBe('8');
   });
 });

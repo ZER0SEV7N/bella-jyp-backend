@@ -113,6 +113,8 @@ export const respuestaMarcacion: SchemaObject = {
     },
     metodo: { type: 'string' },
     motivo: { type: 'string', nullable: true },
+    evidencia_url: { type: 'string', nullable: true },
+    evidencia_nombre: { type: 'string', nullable: true },
     usuario_id: { type: 'string', format: 'uuid', nullable: true },
     importacion_id: { type: 'string', nullable: true },
     creado_en: { type: 'string', format: 'date-time' },
@@ -132,6 +134,9 @@ export const respuestaFilaMarcacion: SchemaObject = {
       enum: ['ENTRADA', 'SALIDA_ALMUERZO', 'ENTRADA_ALMUERZO', 'SALIDA'],
     },
     metodo: { type: 'string' },
+    motivo: { type: 'string', nullable: true },
+    tiene_evidencia: { type: 'boolean' },
+    evidencia_nombre: { type: 'string', nullable: true },
   },
 };
 

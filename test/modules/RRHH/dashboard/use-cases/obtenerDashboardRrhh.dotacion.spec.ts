@@ -4,9 +4,7 @@ import { CacheCatalogoService } from '@/common/config/redis/cache-catalogo.servi
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { ContarIncidenciasMesUseCase } from '@/modules/asistencia/use-cases/Incidencias/contarIncidenciasMes.useCase';
 
-/**
- * Pruebas de la dotación y rotación del dashboard calculadas sobre `vinculo_laboral` (EMP-M4).
- */
+// * Pruebas de la dotación y rotación del dashboard calculadas sobre `vinculo_laboral` (EMP-M4).
 describe('ObtenerDashboardRrhhUseCase - dotación sobre vinculo_laboral', () => {
   const cache = {
     getOrSet: jest.fn(
@@ -106,6 +104,7 @@ describe('ObtenerDashboardRrhhUseCase - dotación sobre vinculo_laboral', () => 
   });
 
   it('Debe construir la distribución por área agrupando los vínculos activos', async () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     const resultado = await useCase.execute({ periodo: '2026-11' });
 

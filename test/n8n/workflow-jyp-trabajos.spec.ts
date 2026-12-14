@@ -13,7 +13,8 @@ const RUTA_WORKFLOW = 'n8n/workflows/jyp-trabajos.json';
 const RUTA_COMPOSE = 'docker-compose.yml';
 const RUTA_ENTORNO = '.env.example';
 const URL_FIJA = 'http://backend:3000';
-const URL_ESPERADA = '={{$env.JYP_BACKEND_URL}}/api/v1/integraciones/n8n/validar';
+const URL_ESPERADA =
+  '={{$env.JYP_BACKEND_URL}}/api/v1/integraciones/n8n/validar';
 
 function leer(ruta: string): string {
   return readFileSync(resolve(process.cwd(), ruta), 'utf8');
@@ -25,7 +26,8 @@ function leerWorkflow(): Workflow {
 
 function textosDe(valor: unknown): string[] {
   if (typeof valor === 'string') return [valor];
-  if (Array.isArray(valor)) return valor.flatMap((elemento) => textosDe(elemento));
+  if (Array.isArray(valor))
+    return valor.flatMap((elemento) => textosDe(elemento));
   if (valor && typeof valor === 'object') {
     return Object.values(valor).flatMap((elemento) => textosDe(elemento));
   }
@@ -33,7 +35,7 @@ function textosDe(valor: unknown): string[] {
 }
 
 describe('Workflow jyp-trabajos.json (INF-F5)', () => {
-  it('No debe tener http://backend:3000 hardcodeado en ningún nodo', () => {
+  it('Debe garantizar que no debe tener http://backend:3000 hardcodeado en ningún nodo', () => {
     // Arrange
     const workflow = leerWorkflow();
 

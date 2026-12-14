@@ -386,6 +386,8 @@ model asistencia_marcacion {
   tipo_marcacion tipo_marcacion_enum
   metodo         String              @db.VarChar(50) // 'MANUAL', 'BIOMETRICO', 'WEB'
   motivo         String?             @db.VarChar(1000)
+  evidencia_url    String?           @db.VarChar(255)
+  evidencia_nombre String?           @db.VarChar(150)
   usuario_id     String?             @db.Uuid
   importacion_id String?             @db.VarChar(64)
   creado_en      DateTime            @default(now()) @db.Timestamptz(6)
@@ -552,6 +554,9 @@ model historial_planillas {
   horas_extras_25      Decimal @default(0.0000) @db.Decimal(12, 4)
   horas_extras_35      Decimal @default(0.0000) @db.Decimal(12, 4)
   recargo_nocturno     Decimal @default(0.0000) @db.Decimal(12, 4)
+  pago_descanso        Decimal @default(0.0000) @db.Decimal(12, 4) // D6: trabajo en descanso o feriado
+  bonos_fijos          Decimal @default(0.0000) @db.Decimal(12, 4) // 4.1: conceptos fijos remunerativos
+  variables_regulares  Decimal @default(0.0000) @db.Decimal(12, 4) // 4.1: conceptos variables regulares
   gratificacion        Decimal @default(0.0000) @db.Decimal(12, 4) // Ley 27735 (Julio / Diciembre)
   bonif_extraordinaria Decimal @default(0.0000) @db.Decimal(12, 4) // Ley 30334 (9% o 6.75% EPS)
 
@@ -1052,7 +1057,6 @@ enum regimen_salud_enum {
   ESSALUD_REGULAR
   EPS
   ESSALUD_Y_EPS
-  SCTR
 }
 
 enum vinculo_familiar_enum {

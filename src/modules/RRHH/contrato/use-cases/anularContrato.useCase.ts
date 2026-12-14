@@ -1,5 +1,9 @@
 //src/modules/RRHH/contrato/use-cases/anularContrato.useCase.ts
-import {Injectable,NotFoundException, InternalServerErrorException, BadRequestException} from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { estado_contrato_enum } from '@prisma/client';
 
@@ -18,25 +22,26 @@ export class AnularContratoUseCase {
    * @param idContrato El ID del contrato a anular
    * @returns Una promesa que resuelve con el contrato anulado
    * @throws NotFoundException si el contrato no existe o ya ha sido anulado
-   * @throws InternalServerErrorException si ocurre un error al intentar anular el contrato
    */
   async execute(idContrato: string) {
-    const contrato = await this.prisma.contratos.findUnique({where: { id: idContrato } });
-    
+    const contrato = await this.prisma.contratos.findUnique({
+      where: { id: idContrato },
+    });
+
     //Validaciones de negocio
-    if (contrato?.deleted_at !== null) throw new NotFoundException('Contrato no encontrado o ya anulado.');
-    if (contrato.estado === estado_contrato_enum.ANULADO) throw new BadRequestException('El contrato ya se encuentra en estado ANULADO.');
-    
-    try {
-      return await this.prisma.contratos.update({
-        where: { id: idContrato },
-        data: {
-          estado: estado_contrato_enum.ANULADO,
-          deleted_at: new Date(),
-        },
-      });
-    } catch {
-      throw new InternalServerErrorException('Error al intentar anular el contrato.');
-    }
+    if (contrato?.deleted_at !== null)
+      throw new NotFoundException('Contrato no encontrado o ya anulado.');
+    if (contrato.estado === estado_contrato_enum.ANULADO)
+      throw new BadRequestException(
+        'El contrato ya se encuentra en estado ANULADO.'
+      );
+
+    return await this.prisma.contratos.update({
+      where: { id: idContrato },
+      data: {
+        estado: estado_contrato_enum.ANULADO,
+        deleted_at: new Date(),
+      },
+    });
   }
 }

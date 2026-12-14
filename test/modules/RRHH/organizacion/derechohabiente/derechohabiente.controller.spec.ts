@@ -14,9 +14,7 @@ jest.mock('node:fs', () => ({
   createReadStream: jest.fn(),
 }));
 
-/**
- * Pruebas unitarias del endpoint de descarga de sustentos de derechohabientes.
- */
+// * Pruebas unitarias del endpoint de descarga de sustentos de derechohabientes.
 describe('DerechohabienteController - Descarga de sustentos', () => {
   let controller: DerechohabienteController;
 
@@ -28,10 +26,22 @@ describe('DerechohabienteController - Descarga de sustentos', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DerechohabienteController],
       providers: [
-        { provide: RegistrarDerechohabienteUseCase, useValue: { execute: jest.fn() } },
-        { provide: SubirSustentoDerechohabienteUseCase, useValue: { execute: jest.fn() } },
-        { provide: ListarDerechohabientesUseCase, useValue: { listarPorEmpleado: jest.fn(), obtenerPorId: jest.fn() } },
-        { provide: EstadoDerechohabienteUseCase, useValue: { desactivar: jest.fn(), reactivar: jest.fn() } },
+        {
+          provide: RegistrarDerechohabienteUseCase,
+          useValue: { execute: jest.fn() },
+        },
+        {
+          provide: SubirSustentoDerechohabienteUseCase,
+          useValue: { execute: jest.fn() },
+        },
+        {
+          provide: ListarDerechohabientesUseCase,
+          useValue: { listarPorEmpleado: jest.fn(), obtenerPorId: jest.fn() },
+        },
+        {
+          provide: EstadoDerechohabienteUseCase,
+          useValue: { desactivar: jest.fn(), reactivar: jest.fn() },
+        },
         {
           provide: DescargarSustentoDerechohabienteUseCase,
           useValue: mockDescargarSustentoUseCase,
@@ -39,7 +49,9 @@ describe('DerechohabienteController - Descarga de sustentos', () => {
       ],
     }).compile();
 
-    controller = module.get<DerechohabienteController>(DerechohabienteController);
+    controller = module.get<DerechohabienteController>(
+      DerechohabienteController
+    );
     jest.clearAllMocks();
   });
 
@@ -52,7 +64,10 @@ describe('DerechohabienteController - Descarga de sustentos', () => {
       send: jest.fn(),
     };
     const req = {
-      user: { rol: 'ADMIN', empleado_id: '018f4a7c-emp0-7000-f000-000000000202' },
+      user: {
+        rol: 'ADMIN',
+        empleado_id: '018f4a7c-emp0-7000-f000-000000000202',
+      },
     };
     mockDescargarSustentoUseCase.execute.mockResolvedValue({
       rutaArchivo,

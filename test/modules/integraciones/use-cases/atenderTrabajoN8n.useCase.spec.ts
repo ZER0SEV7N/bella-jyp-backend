@@ -1,6 +1,6 @@
 import { AtenderTrabajoN8nUseCase } from '@/modules/integraciones/use-cases/atenderTrabajoN8N.useCase';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('AtenderTrabajoN8nUseCase', () => {
   const prisma = {
     integracionTrabajo: {
@@ -10,7 +10,7 @@ describe('AtenderTrabajoN8nUseCase', () => {
     },
   };
   const caso = new AtenderTrabajoN8nUseCase(prisma as never);
-  it('un callback de otro ejecutor no finaliza el trabajo', async () => {
+  it('Debe validar que un callback de otro ejecutor no finaliza el trabajo', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.updateMany.mockResolvedValue({ count: 0 });
     // Act: ejecutar una única operación del componente.
@@ -30,7 +30,7 @@ describe('AtenderTrabajoN8nUseCase', () => {
       })
     );
   });
-  it('un correo indeterminado conserva el archivo y marca parcial', async () => {
+  it('Debe validar que un correo indeterminado conserva el archivo y marca parcial', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.updateMany.mockResolvedValue({ count: 1 });
     // Act: ejecutar una única operación del componente.
@@ -45,7 +45,7 @@ describe('AtenderTrabajoN8nUseCase', () => {
       })
     );
   });
-  it('un segundo reclamo no obtiene la concesión', async () => {
+  it('Debe validar que un segundo reclamo no obtiene la concesión', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.updateMany.mockResolvedValue({ count: 0 });
     // Act: ejecutar una única operación del componente.

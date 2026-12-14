@@ -1,6 +1,6 @@
 import { ListarIncidenciasMesUseCase } from '@/modules/asistencia/use-cases/Incidencias/listarIncidenciasMes.useCase';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ListarIncidenciasMesUseCase', () => {
   const prisma = {
     incidencias_mes: {
@@ -13,7 +13,7 @@ describe('ListarIncidenciasMesUseCase', () => {
     },
   };
   const caso = new ListarIncidenciasMesUseCase(prisma as never);
-  it('retorna listado vacío y metadatos del período', async () => {
+  it('Debe retornar listado vacío y metadatos del período', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.count.mockResolvedValue(0);
     prisma.incidencias_mes.findMany.mockResolvedValue([]);
@@ -30,7 +30,7 @@ describe('ListarIncidenciasMesUseCase', () => {
     });
     expect(prisma.historial_planillas.findMany).not.toHaveBeenCalled();
   });
-  it('no devuelve detalle inexistente', async () => {
+  it('Debe garantizar que no devuelve detalle inexistente', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findUnique.mockResolvedValue(null);
     // Act: ejecutar una única operación del componente.
@@ -81,7 +81,7 @@ describe('Listado de incidencias - combinaciones de filtros y resumen', () => {
     { area_id: 'area' },
     { busqueda: ' Ana ' },
     { area_id: 'area', busqueda: ' Ana ' },
-  ])('aplica filtros independientes %j', async (filtro) => {
+  ])('Debe aplicar filtros independientes %j', async (filtro) => {
     // Arrange: área y búsqueda deben ser opcionales entre sí.
     // Act: consultar incidencias aprobadas en un periodo con espacios exteriores.
     const resultado = await caso.execute({
@@ -142,7 +142,8 @@ describe('Listado de incidencias - combinaciones de filtros y resumen', () => {
       select: { empleado_id: true, estado: true },
     });
   });
-  it('bloquea acciones de la fila cuando la planilla del empleado ya no está abierta', async () => {
+  it('Debe bloquear acciones de la fila cuando la planilla del empleado ya no está abierta', async () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     prisma.historial_planillas.findMany.mockResolvedValue([
       { empleado_id: 'emp-1', estado: 'CONGELADO' },
     ]);
@@ -153,6 +154,7 @@ describe('Listado de incidencias - combinaciones de filtros y resumen', () => {
       periodo: '2026-09',
     });
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(resultado.data[0].acciones).toEqual({
       aprobar:
         'La planilla de este mes ya no está abierta: no se puede cambiar su asistencia.',
@@ -162,7 +164,7 @@ describe('Listado de incidencias - combinaciones de filtros y resumen', () => {
         'La planilla de este mes ya no está abierta: no se puede cambiar su asistencia.',
     });
   });
-  it('propaga errores de repositorio sin ocultarlos tras un 500 genérico', async () => {
+  it('Debe propagar errores de repositorio sin ocultarlos tras un 500 genérico', async () => {
     // Arrange: el repositorio falla al consultar la base de datos.
     const errorDb = new Error('fallo de consulta');
     prisma.incidencias_mes.count.mockRejectedValue(errorDb);

@@ -4,9 +4,7 @@ import {
   ObtenerCatalogosUseCase,
 } from '@/modules/core/catalogos/use-cases/obtenerCatalogos.useCase';
 
-/**
- * Pruebas unitarias del caso de uso de catálogos base (solo lectura).
- */
+// * Pruebas unitarias del caso de uso de catálogos base (solo lectura).
 describe('ObtenerCatalogosUseCase', () => {
   const prisma = {
     regimen_pension: { findMany: jest.fn() },
@@ -33,6 +31,7 @@ describe('ObtenerCatalogosUseCase', () => {
   });
 
   it('Debe devolver el catálogo estático de modalidades de contrato', async () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     const resultado = await useCase.listarModalidadesContrato();
 

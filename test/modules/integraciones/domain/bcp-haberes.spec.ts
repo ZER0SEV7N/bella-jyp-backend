@@ -7,7 +7,7 @@ import {
   configuracionExportacion,
 } from '../../../fixtures/exportacion.fixture';
 describe('Nuevo Telecrédito BCP', () => {
-  it('escribe el abono con longitud, moneda e importe exactos', () => {
+  it('Debe escribir el abono con longitud, moneda e importe exactos', () => {
     // Arrange: abono ficticio con cuenta de ahorros BCP de 14 dígitos.
     const fila = filaExportacion(),
       config = configuracionExportacion();
@@ -19,7 +19,7 @@ describe('Nuevo Telecrédito BCP', () => {
     expect(r.linea.slice(-18)).toBe('00000000001306.20S');
     expect(r.control).toBe(BigInt(fila.cuenta!.slice(3)));
   });
-  it('suma cargo y abonos en la cabecera oficial de 113 posiciones', () => {
+  it('Debe sumar cargo y abonos en la cabecera oficial de 113 posiciones', () => {
     // Arrange: valores de control independientes y total con centavos.
     const config = configuracionExportacion();
     // Act: generar la cabecera.
@@ -31,7 +31,7 @@ describe('Nuevo Telecrédito BCP', () => {
       1381139266n + BigInt(config.cuenta_cargo!.slice(3))
     );
   });
-  it('rechaza una cuenta mal formada en vez de truncarla', () => {
+  it('Debe rechazar una cuenta mal formada en vez de truncarla', () => {
     // Arrange: cuenta ficticia más larga que el campo de ahorros.
     const fila = { ...filaExportacion(), cuenta: '123456789012345' };
     // Act: intentar serializarla.
@@ -39,7 +39,7 @@ describe('Nuevo Telecrédito BCP', () => {
     // Assert: el archivo inválido no se presenta como exitoso.
     expect(operar).toThrow('14 dígitos');
   });
-  it('no infiere el tipo de cuenta a partir de SUELDO', () => {
+  it('Debe garantizar que no infiere el tipo de cuenta a partir de SUELDO', () => {
     // Arrange: configuración sin el tipo bancario por persona.
     const config = {
       ...configuracionExportacion(),
@@ -58,24 +58,27 @@ describe('BCP: cuentas, controles y límites de registros', () => {
     ['C', 13, '0000000000002'],
     ['M', 13, '0000000000002'],
     ['B', 20, '00000000000000000002'],
-  ])('usa el ancho específico de la cuenta %s', (tipo, longitud, cuenta) => {
-    // Arrange: el tipo B utiliza CCI; los demás utilizan la cuenta local.
-    const fila = {
-      ...filaExportacion(),
-      cuenta: String(cuenta),
-      cci: String(cuenta),
-    };
-    const config = {
-      ...configuracionExportacion(),
-      tipos_cuenta_abono: { [fila.empleado_id]: tipo },
-    } as never;
-    // Act: generar el detalle de abono del trabajador.
-    const resultado = detalleBcp(fila, config);
-    // Assert: la cuenta y el control no pierden ceros iniciales ni usan otro ancho.
-    expect(resultado.linea.slice(2, 2 + Number(longitud))).toBe(cuenta);
-    expect(resultado.control).toBe(2n);
-    expect(resultado.linea).toHaveLength(195);
-  });
+  ])(
+    'Debe usar el ancho específico de la cuenta %s',
+    (tipo, longitud, cuenta) => {
+      // Arrange: el tipo B utiliza CCI; los demás utilizan la cuenta local.
+      const fila = {
+        ...filaExportacion(),
+        cuenta: String(cuenta),
+        cci: String(cuenta),
+      };
+      const config = {
+        ...configuracionExportacion(),
+        tipos_cuenta_abono: { [fila.empleado_id]: tipo },
+      } as never;
+      // Act: generar el detalle de abono del trabajador.
+      const resultado = detalleBcp(fila, config);
+      // Assert: la cuenta y el control no pierden ceros iniciales ni usan otro ancho.
+      expect(resultado.linea.slice(2, 2 + Number(longitud))).toBe(cuenta);
+      expect(resultado.control).toBe(2n);
+      expect(resultado.linea).toHaveLength(195);
+    }
+  );
   it.each([
     ['sin cuenta', { cuenta: null }, 'dígitos'],
     [
@@ -101,7 +104,7 @@ describe('BCP: cuentas, controles y límites de registros', () => {
       },
       'texto no admitido',
     ],
-  ])('rechaza %s en un abono', (_nombre, cambio, mensaje) => {
+  ])('Debe rechazar %s en un abono', (_nombre, cambio, mensaje) => {
     // Arrange: un dato del colaborador no cabe en la estructura elegida.
     const fila = { ...filaExportacion(), ...cambio } as never;
     // Act: intentar construir el registro exacto del banco.
@@ -109,7 +112,7 @@ describe('BCP: cuentas, controles y límites de registros', () => {
     // Assert: no truncar importes ni introducir caracteres ajenos al canal.
     expect(actuar).toThrow(mensaje);
   });
-  it('rechaza que cuenta de cargo y cuenta de abono sean iguales', () => {
+  it('Debe rechazar que cuenta de cargo y cuenta de abono sean iguales', () => {
     // Arrange: ambas cuentas corrientes apuntan al mismo número.
     const fila = { ...filaExportacion(), cuenta: '1910000000001' };
     const config = {
@@ -122,7 +125,7 @@ describe('BCP: cuentas, controles y límites de registros', () => {
     expect(actuar).toThrow('coincidir');
   });
   it.each([0, -1, 1.5, NaN])(
-    'rechaza cantidad inválida de abonos %s',
+    'Debe rechazar cantidad inválida de abonos %s',
     (cantidad) => {
       // Arrange: una cabecera válida con cantidad no positiva o no entera.
       const config = configuracionExportacion();
@@ -132,11 +135,12 @@ describe('BCP: cuentas, controles y límites de registros', () => {
       expect(actuar).toThrow('al menos un abono');
     }
   );
-  it('rechaza un total que no cabe en el campo de cabecera', () => {
+  it('Debe rechazar un total que no cabe en el campo de cabecera', () => {
     // Arrange: total que supera el ancho del importe bancario.
     const actuar = () =>
       cabeceraBanco(configuracionExportacion(), 1, '99999999999999999', 0n);
     // Act / Assert: no cortar dígitos del total.
+    // Assert: comprobar el resultado y las interacciones.
     expect(actuar).toThrow('ancho');
   });
 });

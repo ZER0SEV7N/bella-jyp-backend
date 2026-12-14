@@ -26,7 +26,6 @@ export class GenerarIncidenciasMesUseCase {
    * @returns Un objeto con el resumen del procesamiento, incluyendo el número de empleados procesados y los detalles de cada uno.
    * @throws BadRequestException - Si el DTO es inválido.
    * @throws NotFoundException - Si no se encuentran empleados activos para procesar.
-   * @throws InternalServerErrorException - Si ocurre un error inesperado durante el procesamiento.
    */
   async execute(dto: GenerarIncidenciasPeriodoDto, actor: ActorOperacion) {
     const resultado = await this.generacionMasiva.generar(dto, actor);

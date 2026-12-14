@@ -56,18 +56,18 @@ describe('ObtenerDetalleSolicitudUseCase - Pruebas Unitarias', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  it('Happy Path: Debe obtener el detalle calculando antigüedad y sin alerta si el periodo es futuro', async () => {
-    //Arrange: Se simula que la solicitud existe y se espera que se devuelva correctamente con los detalles del colaborador y sin alerta de urgencia.
+  it('Debe obtener el detalle calculando antigüedad y sin alerta si el periodo es futuro', async () => {
+    // Arrange: Se simula que la solicitud existe y se espera que se devuelva correctamente con los detalles del colaborador y sin alerta de urgencia.
     mockPrisma.solicitud.findFirst.mockResolvedValue(solicitudBaseMock);
 
-    //Act: Se ejecuta el caso de uso con el código correlativo de la solicitud
+    // Act: Se ejecuta el caso de uso con el código correlativo de la solicitud
     const resultado = await useCase.execute(
       'SOL-2026-001',
       undefined,
       undefined
     );
 
-    //Assert: Se verifica que el resultado tenga los datos correctos, incluyendo el código, nombre completo del colaborador, antigüedad calculada y sin alerta de urgencia
+    // Assert: Se verifica que el resultado tenga los datos correctos, incluyendo el código, nombre completo del colaborador, antigüedad calculada y sin alerta de urgencia
     expect(resultado.codigo).toBe('SOL-2026-001');
     expect(resultado.colaborador_resumen.nombre_completo).toBe('Lucía Vargas');
     expect(resultado.colaborador_resumen.antiguedad).toBeDefined();
@@ -75,7 +75,7 @@ describe('ObtenerDetalleSolicitudUseCase - Pruebas Unitarias', () => {
   });
 
   it('Debe generar alerta_urgencia si el estado es PENDIENTE y la fecha de inicio es hoy o ya pasó', async () => {
-    //Arrange: Se usa fecha UTC de ayer respecto a la fecha simple actual para evitar desfase por zona horaria.
+    // Arrange: Se usa fecha UTC de ayer respecto a la fecha simple actual para evitar desfase por zona horaria.
     const ayer = new Date(ServerTime.obtenerFechaSimpleActual);
     ayer.setUTCDate(ayer.getUTCDate() - 1);
 
@@ -86,23 +86,24 @@ describe('ObtenerDetalleSolicitudUseCase - Pruebas Unitarias', () => {
       fecha_inicio: ayer,
     });
 
-    //Act: Se ejecuta el caso de uso con el ID de la solicitud
+    // Act: Se ejecuta el caso de uso con el ID de la solicitud
     const resultado = await useCase.execute(
       '018f4a7c-1111-7000-8000-000000000001',
       undefined,
       undefined
     );
 
-    //Assert: Se verifica que el resultado tenga la alerta de urgencia generada correctamente
+    // Assert: Se verifica que el resultado tenga la alerta de urgencia generada correctamente
     expect(resultado.alerta_urgencia).not.toBeNull();
     expect(resultado.alerta_urgencia?.mensaje).toContain('Atención inmediata');
   });
 
   it('Debe lanzar NotFoundException si no coincide ni por UUID ni por código correlativo', async () => {
-    //Arrange: Se simula que no existe ninguna solicitud con el ID o código proporcionado, lo que debería generar una NotFoundException.
+    // Arrange: Se simula que no existe ninguna solicitud con el ID o código proporcionado, lo que debería generar una NotFoundException.
     mockPrisma.solicitud.findFirst.mockResolvedValue(null);
 
-    //Act & Assert: Se espera que se lance una NotFoundException al intentar obtener el detalle de una solicitud inexistente
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute('SOL-9999-999', undefined, undefined)
     ).rejects.toThrow(NotFoundException);

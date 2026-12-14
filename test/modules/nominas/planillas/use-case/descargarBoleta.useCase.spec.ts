@@ -2,23 +2,25 @@
 import { ConflictException } from '@nestjs/common';
 import { DescargarBoletaUseCase } from '@/modules/nomina/planillas/use-case/descargarBoleta.useCase';
 
-/**
- * Pruebas unitarias para DescargarBoletaUseCase siguiendo el patrón AAA (Arrange, Act, Assert).
- */
+// * Pruebas unitarias para DescargarBoletaUseCase siguiendo el patrón AAA (Arrange, Act, Assert).
 describe('DescargarBoletaUseCase', () => {
   const obtener = { execute: jest.fn() };
   const caso = new DescargarBoletaUseCase(obtener as never);
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('genera y entrega el PDF de la boleta cuando la planilla está CONGELADO con su snapshot completo', async () => {
+  it('Debe generar y entrega el PDF de la boleta cuando la planilla está CONGELADO con su snapshot completo', async () => {
     // Arrange: planilla validada con instantánea completa de empresa, cabecera y resultado.
     obtener.execute.mockResolvedValue({
       id: 'planilla-1',
       periodo: '2026-09',
       estado: 'CONGELADO',
       snapshot_calculo: {
-        empresa: { nombreEmpresa: 'J&P PERIFERICOS SAC', ruc: '20545122520', direccion: 'Lima' },
+        empresa: {
+          nombreEmpresa: 'J&P PERIFERICOS SAC',
+          ruc: '20545122520',
+          direccion: 'Lima',
+        },
         cabecera: {
           nombre_completo: 'DEMO CONTADOR',
           nro_documento: '90000002',
@@ -60,11 +62,13 @@ describe('DescargarBoletaUseCase', () => {
 
     // Assert
     expect(r.nombre).toBe('boleta-2026-09-planilla-1.pdf');
-    expect(r.stream).toBeDefined();
+    expect(r.stream).toEqual(
+      expect.objectContaining({ destroy: expect.any(Function) })
+    );
     r.stream.destroy();
   });
 
-  it('no genera una boleta definitiva desde un borrador ABIERTO', async () => {
+  it('Debe garantizar que no genera una boleta definitiva desde un borrador ABIERTO', async () => {
     // Arrange
     obtener.execute.mockResolvedValue({
       id: 'planilla-1',
@@ -79,7 +83,7 @@ describe('DescargarBoletaUseCase', () => {
     await expect(r).rejects.toThrow('validada');
   });
 
-  it('lanza ConflictException si la instantánea está incompleta', async () => {
+  it('Debe lanzar ConflictException si la instantánea está incompleta', async () => {
     // Arrange
     obtener.execute.mockResolvedValue({
       id: 'planilla-1',
@@ -87,7 +91,8 @@ describe('DescargarBoletaUseCase', () => {
       snapshot_calculo: { empresa: null },
     });
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(caso.execute('planilla-1')).rejects.toThrow(ConflictException);
   });
 });

@@ -117,7 +117,6 @@ export class ListarIncidenciasMesUseCase {
    * @param id - ID de la incidencia de asistencia a obtener.
    * @returns - El registro de incidencia de asistencia correspondiente al ID proporcionado.
    * @throws - Lanza una excepción NotFoundException si no se encuentra el registro con el ID proporcionado.
-   * @throws - Lanza una excepción InternalServerErrorException si ocurre un error inesperado durante la consulta a la base de datos.
    */
   async obtenerPorId(id: string) {
     const elemento = await this.prisma.incidencias_mes.findUnique({

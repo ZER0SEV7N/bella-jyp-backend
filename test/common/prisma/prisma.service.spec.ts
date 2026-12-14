@@ -141,23 +141,26 @@ describe('PrismaService', () => {
   afterEach(() => {
     //Restaurar las variables de entorno originales después de cada prueba
     process.env = originalEnv;
-    jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   //==============================================================================
   //PRUEBAS DE CICLO DE VIDA (Arranque y Apagado)
   //==============================================================================
   //Prueba para verificar que el servicio se instancia correctamente
-  it('Debería instanciarse correctamente con dependencias simuladas', () => {
-    expect(service).toBeDefined();
+  it('Debe instanciarse correctamente con dependencias simuladas', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Assert: comprobar el resultado y las interacciones.
+    expect(service).toBeInstanceOf(PrismaService);
   });
 
   //Prueba para verificar que el servicio lanza una excepción crítica si no existe DATABASE_URL en el entorno
-  it('Deberia Lanzar una excepcion critica si no existe DATABASE_URL en el entorno', () => {
-    //Arrange: Simulamos que DATABASE_URL no está definida
+  it('Debe lanzar una excepcion critica si no existe DATABASE_URL en el entorno', () => {
+    // Arrange: Simulamos que DATABASE_URL no está definida
     delete process.env.DATABASE_URL;
 
-    //Act & Assert: Esperamos que la instanciación del servicio lance un error crítico
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       () => new PrismaService(mockClsService as unknown as ClsService)
     ).toThrow(
@@ -165,7 +168,8 @@ describe('PrismaService', () => {
     );
   });
 
-  it('Deberia inicializar el Pool de PG y conectarse a la DB en onModuleInit', async () => {
+  it('Debe inicializar el Pool de PG y conectarse a la DB en onModuleInit', async () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     await service.onModuleInit();
 
@@ -173,16 +177,18 @@ describe('PrismaService', () => {
     expect(service.$connect).toHaveBeenCalledTimes(1);
   });
 
-  it('Deberia lanzar un error si falla la conexion inicial onModuleInit', async () => {
+  it('Debe lanzar un error si falla la conexion inicial onModuleInit', async () => {
     // Arrange
     const mockError = new Error('Database connection failed');
     service.$connect = jest.fn().mockRejectedValue(mockError);
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(service.onModuleInit()).rejects.toThrow(mockError);
   });
 
-  it('Deberia desconectarse limpiamente en onModuleDestroy', async () => {
+  it('Debe desconectarse limpiamente en onModuleDestroy', async () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     await service.onModuleDestroy();
 
@@ -190,7 +196,7 @@ describe('PrismaService', () => {
     expect(service.$disconnect).toHaveBeenCalledTimes(1);
   });
 
-  it('Deberia configurar los logs en nivel detallado si NODE_ENV es development', () => {
+  it('Debe configurar los logs en nivel detallado si NODE_ENV es development', () => {
     // Arrange: Forzamos el entorno a development antes de instanciar
     process.env.NODE_ENV = 'development';
 
@@ -201,14 +207,15 @@ describe('PrismaService', () => {
 
     // Assert: Simplemente validamos que se pudo instanciar correctamente sin errores
     // al pasar por la rama de "development".
-    expect(devService).toBeDefined();
+    expect(devService).toBeInstanceOf(PrismaService);
   });
 
   //==============================================================================
   //PRUEBAS DEL MIDDLEWARE DE AUDITORÍA ($extends)
   //==============================================================================
   describe('Middleware de Auditoría (Audit Log)', () => {
-    it('Debería ignorar las operaciones de lectura (findMany, findUnique)', async () => {
+    it('Debe ignorar las operaciones de lectura (findMany, findUnique)', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest.fn().mockResolvedValue([{ id: 1 }]);
 
       const result = await mockAuditMiddleware({
@@ -218,12 +225,14 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(result).toEqual([{ id: 1 }]);
       expect(mockQuery).toHaveBeenCalled();
       expect(service.audit_log.create).not.toHaveBeenCalled();
     });
 
-    it('Debería ignorar cambios en las propias tablas de auditoría o tokens', async () => {
+    it('Debe ignorar cambios en las propias tablas de auditoría o tokens', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest.fn().mockResolvedValue({ id: 1 });
 
       await mockAuditMiddleware({
@@ -233,10 +242,12 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(service.audit_log.create).not.toHaveBeenCalled();
     });
 
-    it('Debería registrar un INSERT (create) correctamente obteniendo el usuario del CLS', async () => {
+    it('Debe registrar un INSERT (create) correctamente obteniendo el usuario del CLS', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest
         .fn()
         .mockResolvedValue({ id: 'nuevo-registro', nombre: 'Test' });
@@ -252,6 +263,7 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(service.audit_log.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -270,7 +282,8 @@ describe('PrismaService', () => {
       );
     });
 
-    it('Debería guardar el empleado afectado tomado de empleado_id de la fila', async () => {
+    it('Debe guardar el empleado afectado tomado de empleado_id de la fila', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest.fn().mockResolvedValue({
         id: 'contrato-1',
         empleado_id: 'emp-1',
@@ -284,6 +297,7 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(service.audit_log.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -294,7 +308,8 @@ describe('PrismaService', () => {
       );
     });
 
-    it('Debería resolver con una consulta extra el empleado de un documento de derechohabiente', async () => {
+    it('Debe resolver con una consulta extra el empleado de un documento de derechohabiente', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest
         .fn()
         .mockResolvedValue({ id: 'doc-1', derechohabiente_id: 'dh-1' });
@@ -309,6 +324,7 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(service.derechohabientes.findUnique).toHaveBeenCalledWith({
         where: { id: 'dh-1' },
         select: { empleado_id: true },
@@ -323,7 +339,8 @@ describe('PrismaService', () => {
       );
     });
 
-    it('No debería auditar las relaciones de un include, pero sí devolverlas al caso de uso', async () => {
+    it('Debe garantizar que no debería auditar las relaciones de un include, pero sí devolverlas al caso de uso', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const filaConRelaciones = {
         id: 'emp-1',
         estado_laboral: 'LICENCIA',
@@ -347,6 +364,7 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(resultado).toBe(filaConRelaciones);
       expect(filaConRelaciones.area).toBeDefined();
       const datos = obtenerPrimerPayloadAuditoria(service.audit_log.create);
@@ -356,7 +374,8 @@ describe('PrismaService', () => {
       });
     });
 
-    it('Debería dejar solo columnas propias en los datos de una operación masiva', async () => {
+    it('Debe dejar solo columnas propias en los datos de una operación masiva', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest.fn().mockResolvedValue({ count: 2 });
 
       await mockAuditMiddleware({
@@ -376,6 +395,7 @@ describe('PrismaService', () => {
       });
 
       const datos = obtenerPrimerPayloadAuditoria(service.audit_log.create);
+      // Assert: comprobar el resultado y las interacciones.
       expect(datos.valores_despues.datos).toEqual([
         { jornada_id: 'j1', area_id: 'a1' },
         { jornada_id: 'j1', area_id: 'a2' },
@@ -383,7 +403,8 @@ describe('PrismaService', () => {
       expect(datos.valores_despues.registros_afectados).toBe(2);
     });
 
-    it('Debería intentar capturar el estado previo antes de un UPDATE', async () => {
+    it('Debe intentar capturar el estado previo antes de un UPDATE', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest
         .fn()
         .mockResolvedValue({ id: 'reg-1', nombre: 'Nuevo Nombre' });
@@ -401,6 +422,7 @@ describe('PrismaService', () => {
         query: mockQuery,
       });
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(service.dummy_table.findUnique).toHaveBeenCalled();
 
       // Verificamos que se guardó el "Antes" y el "Después"
@@ -421,7 +443,8 @@ describe('PrismaService', () => {
       );
     });
 
-    it('No debe interrumpir la operación si la auditoría falla', async () => {
+    it('Debe garantizar que no debe interrumpir la operación si la auditoría falla', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const mockQuery = jest.fn().mockResolvedValue({ id: 'exito' });
       // Simulamos que la tabla de auditoría se cayó y da error
       service.audit_log.create.mockRejectedValue(

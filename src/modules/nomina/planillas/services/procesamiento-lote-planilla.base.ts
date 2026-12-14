@@ -8,10 +8,14 @@ import { Prisma } from '@prisma/client';
 import type { Job } from 'bullmq';
 import type { ComunesPlanilla } from '../helpers/comunes-planilla.helper';
 import { cargarComunesPlanilla } from '../helpers/comunes-planilla.helper';
+import {
+  codigoObservacionPlanilla,
+  detalleObservacion,
+  registrarObservacion,
+  type ObservacionPlanilla,
+  type ResumenObservacionesPlanilla,
+} from '../helpers/observaciones-planilla.helper';
 import { GenerarPlanillaUseCase } from '../use-case/planillas/generarPlanilla.useCase';
-
-/** Detalle acotado de un error de negocio ocurrido al calcular un colaborador. */
-export type ErrorEmpleado = { empleado_id: string; detalle: string };
 
 /**
  * Resultado de procesar un colaborador dentro del lote.
@@ -20,18 +24,23 @@ export type ErrorEmpleado = { empleado_id: string; detalle: string };
 export type ResultadoEmpleado =
   | { tipo: 'PROCESADA' }
   | { tipo: 'OMITIDA_POR_ESTADO' }
-  | { tipo: 'ERROR'; error: ErrorEmpleado };
+  | { tipo: 'ERROR'; error: ObservacionPlanilla };
 
-/** Acumulador mutable del progreso y resultado del cálculo masivo. */
+/**
+ * Acumulador mutable del progreso y resultado del cálculo masivo.
+ */
 export interface ResumenLotePlanilla {
   procesados: number;
   correctos: number;
   fallidos: number;
   omitidasPorEstado: number;
-  errores: ErrorEmpleado[];
+  errores: ObservacionPlanilla[];
+  observaciones: ResumenObservacionesPlanilla;
 }
 
-/** Fila precargada del historial de planillas para decidir si un colaborador se recalcula. */
+/**
+ * Fila precargada del historial de planillas para decidir si un colaborador se recalcula.
+ */
 type PlanillaPrevia = {
   empleado_id: string;
   estado: string;
@@ -159,7 +168,11 @@ export abstract class ProcesamientoLotePlanillaBase {
 
       return {
         tipo: 'ERROR',
-        error: { empleado_id: empleadoId, detalle: error.message },
+        error: {
+          empleado_id: empleadoId,
+          codigo: codigoObservacionPlanilla(error),
+          detalle: detalleObservacion(error),
+        },
       };
     }
   }
@@ -175,6 +188,8 @@ export function acumularResultadosLote(
   for (const resultado of resultados) {
     if (resultado.tipo === 'ERROR') {
       resumen.fallidos++;
+      //El resumen por código cuenta todas las observaciones, aunque el listado se corte en 100.
+      registrarObservacion(resumen.observaciones, resultado.error.codigo);
       if (resumen.errores.length < MAX_ERRORES_INFORME) {
         resumen.errores.push(resultado.error);
       }

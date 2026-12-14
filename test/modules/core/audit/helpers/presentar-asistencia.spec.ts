@@ -1,6 +1,10 @@
 //test/modules/core/audit/helpers/presentar-asistencia.spec.ts
 import { presentarDetalleActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, ID_EMPLEADO } from './fixtures/presentar-actividad.fixture';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  ID_EMPLEADO,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarDetalleActividad - resumen de asistencia', () => {
   describe('detalle diario del resumen de asistencia', () => {
@@ -136,7 +140,7 @@ describe('presentarDetalleActividad - resumen de asistencia', () => {
       ]);
     });
 
-    it('No debe mostrar el detalle si solo cambió el version_motor del resumen', async () => {
+    it('Debe garantizar que no debe mostrar el detalle si solo cambió el version_motor del resumen', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = filaIncidencias(
@@ -158,7 +162,7 @@ describe('presentarDetalleActividad - resumen de asistencia', () => {
       expect(detalle.campos_modificados).toEqual([]);
     });
 
-    it('No debe dejar JSON en ningún antes ni después de la respuesta', async () => {
+    it('Debe garantizar que no debe dejar JSON en ningún antes ni después de la respuesta', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = filaIncidencias(
@@ -204,5 +208,4 @@ describe('presentarDetalleActividad - resumen de asistencia', () => {
       }
     });
   });
-
 });

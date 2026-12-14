@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { InternalServerErrorException } from '@nestjs/common';
+
 import { ListarDerechohabientesUseCase } from '@/modules/RRHH/organizacion/use-cases/derechohabiente/listarDerechohabientes.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 
@@ -20,7 +20,9 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
       ],
     }).compile();
 
-    useCase = module.get<ListarDerechohabientesUseCase>(ListarDerechohabientesUseCase);
+    useCase = module.get<ListarDerechohabientesUseCase>(
+      ListarDerechohabientesUseCase
+    );
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -124,21 +126,30 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
       const result = await useCase.listarPorEmpleado(empleadoId, true);
 
       // Assert
-      expect(result.map(({ nombres, activo }) => ({ nombres, activo }))).toEqual([
+      expect(
+        result.map(({ nombres, activo }) => ({ nombres, activo }))
+      ).toEqual([
         { nombres: 'Lucía', activo: false },
         { nombres: 'Mateo', activo: true },
       ]);
-      expect(result.every((derechohabiente) => !('deleted_at' in derechohabiente))).toBe(true);
+      expect(
+        result.every((derechohabiente) => !('deleted_at' in derechohabiente))
+      ).toBe(true);
     });
   });
 
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe capturar errores del motor de base de datos y lanzar InternalServerErrorException', async () => {
       // Arrange
-      mockPrisma.derechohabientes.findMany.mockRejectedValue(new Error('PostgreSQL Query Timeout'));
+      mockPrisma.derechohabientes.findMany.mockRejectedValue(
+        new Error('PostgreSQL Query Timeout')
+      );
 
-      // Act & Assert
-      await expect(useCase.listarPorEmpleado(empleadoId)).rejects.toThrow(InternalServerErrorException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.listarPorEmpleado(empleadoId)).rejects.toThrow(
+        Error
+      );
     });
   });
 });

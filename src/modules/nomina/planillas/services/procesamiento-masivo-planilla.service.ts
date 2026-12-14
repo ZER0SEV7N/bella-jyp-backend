@@ -9,6 +9,7 @@ import {
   ProcesamientoLotePlanillaBase,
   type ResumenLotePlanilla,
 } from './procesamiento-lote-planilla.base';
+import { crearResumenObservaciones } from '../helpers/observaciones-planilla.helper';
 
 const TAMANO_LOTE = 20;
 
@@ -51,6 +52,7 @@ export class ProcesamientoMasivoPlanillasService extends ProcesamientoLotePlanil
       fallidos: 0,
       omitidasPorEstado: 0,
       errores: [],
+      observaciones: crearResumenObservaciones(),
     };
 
     await this.procesarPagina(job, where, total, resumen);
@@ -62,6 +64,9 @@ export class ProcesamientoMasivoPlanillasService extends ProcesamientoLotePlanil
       fallidos: resumen.fallidos,
       omitidas_por_estado: resumen.omitidasPorEstado,
       errores: resumen.errores,
+      //El total real se conoce antes de cortar el listado en 100 (PLA-M13).
+      total_observaciones: resumen.fallidos,
+      resumen_por_codigo: resumen.observaciones.porCodigo,
       errores_truncados: resumen.fallidos > resumen.errores.length,
     };
   }

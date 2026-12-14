@@ -3,7 +3,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
   ConflictException,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
@@ -82,6 +81,17 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  it('Debe rechazar el régimen de salud obsoleto SCTR antes de consultar la base (FIN-F4)', async () => {
+    // Arrange: el contrato publicado todavía puede ofrecer el valor retirado del enum.
+    const dto = { ...dtoCrear, regimen_salud: 'SCTR' as never };
+
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    await expect(useCase.execute(dto)).rejects.toThrow(BadRequestException);
+    expect(mockPrismaService.empleados.findUnique).not.toHaveBeenCalled();
+    expect(mockPrismaService.dato_financiero.create).not.toHaveBeenCalled();
+  });
 
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe registrar exitosamente los datos financieros guardando los campos sensibles cifrados con AES-256-GCM', async () => {
@@ -188,7 +198,8 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
       // Arrange
       mockPrismaService.empleados.findUnique.mockResolvedValue(null);
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(dtoCrear)).rejects.toThrow(
         NotFoundException
       );
@@ -213,7 +224,8 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
         id: 'existing-df-uuid',
       });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(dtoCrear)).rejects.toThrow(
         ConflictException
       );
@@ -246,7 +258,8 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
       });
       mockPrismaService.bancos.findUnique.mockResolvedValue(null); // Banco no encontrado
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(dtoCrear)).rejects.toThrow(
         NotFoundException
       );
@@ -280,10 +293,9 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
         new Error('PostgreSQL Connection Error')
       );
 
-      // Act & Assert
-      await expect(useCase.execute(dtoCrear)).rejects.toThrow(
-        InternalServerErrorException
-      );
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(dtoCrear)).rejects.toThrow(Error);
     });
 
     it('Debe propagar BadRequestException cuando el sueldo está fuera del rango permitido por el cargo', async () => {
@@ -311,7 +323,8 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
         id: mockBancoSueldoId,
       });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(dtoCrear)).rejects.toThrow(
         BadRequestException
       );

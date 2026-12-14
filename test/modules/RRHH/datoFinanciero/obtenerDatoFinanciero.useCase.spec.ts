@@ -8,12 +8,15 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
   let useCase: ObtenerDatoFinancieroUseCase;
   let prismaService: PrismaService;
 
-  const TEST_MASTER_KEY = 'jyp_financial_master_key_super_secret_32_bytes_2026!';
+  const TEST_MASTER_KEY =
+    'jyp_financial_master_key_super_secret_32_bytes_2026!';
   const mockEmpleadoId = '018f4a3c-7b2a-7123-8901-0123456789ab';
 
   const mockPrismaService = { dato_financiero: { findUnique: jest.fn() } };
 
-  beforeAll(() => process.env.FINANCIAL_DATA_ENCRYPTION_KEY = TEST_MASTER_KEY);
+  beforeAll(
+    () => (process.env.FINANCIAL_DATA_ENCRYPTION_KEY = TEST_MASTER_KEY)
+  );
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -23,7 +26,9 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
       ],
     }).compile();
 
-    useCase = module.get<ObtenerDatoFinancieroUseCase>(ObtenerDatoFinancieroUseCase);
+    useCase = module.get<ObtenerDatoFinancieroUseCase>(
+      ObtenerDatoFinancieroUseCase
+    );
     prismaService = module.get<PrismaService>(PrismaService);
   });
 
@@ -98,7 +103,9 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
       expect(result.sueldo_basico).toBe(2800.5);
       expect(result.regimen_nombre).toBe('SPP (AFP)');
       expect(result.afp_nombre).toBe('AFP INTEGRA');
-      expect(result.banco_sueldo_nombre).toBe('Banco de Crédito del Perú (BCP)');
+      expect(result.banco_sueldo_nombre).toBe(
+        'Banco de Crédito del Perú (BCP)'
+      );
       expect(result.banco_cts_nombre).toBe('BBVA Perú');
     });
 
@@ -144,8 +151,11 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
       // Arrange: Simular que el empleado no posee ficha financiera
       mockPrismaService.dato_financiero.findUnique.mockResolvedValue(null);
 
-      // Act & Assert: Ejecutar el caso de uso y verificar NotFoundException
-      await expect(useCase.execute(mockEmpleadoId)).rejects.toThrow(NotFoundException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(mockEmpleadoId)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('Debe lanzar NotFoundException si el dato financiero fue eliminado lógicamente (deleted_at !== null)', async () => {
@@ -155,8 +165,11 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
         deleted_at: new Date('2026-01-01'),
       });
 
-      // Act & Assert: Ejecutar el caso de uso y verificar que se rechace
-      await expect(useCase.execute(mockEmpleadoId)).rejects.toThrow(NotFoundException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(mockEmpleadoId)).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 });

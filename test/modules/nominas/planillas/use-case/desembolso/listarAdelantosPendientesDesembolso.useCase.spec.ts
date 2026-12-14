@@ -1,12 +1,12 @@
 //test/modules/nominas/planillas/use-case/desembolso/listarAdelantosPendientesDesembolso.useCase.spec.ts
 import { ListarAdelantosPendientesDesembolsoUseCase } from '@/modules/nomina/planillas/use-case/desembolso/listarAdelantosPendientesDesembolso.useCase';
 
-/**
- * Pruebas unitarias de la consulta de adelantos aprobados pendientes de desembolso (PLA-F9).
- */
+// * Pruebas unitarias de la consulta de adelantos aprobados pendientes de desembolso (PLA-F9).
 describe('ListarAdelantosPendientesDesembolsoUseCase', () => {
   const prisma = { solicitud: { findMany: jest.fn() } };
-  const useCase = new ListarAdelantosPendientesDesembolsoUseCase(prisma as never);
+  const useCase = new ListarAdelantosPendientesDesembolsoUseCase(
+    prisma as never
+  );
 
   beforeEach(() => jest.clearAllMocks());
 

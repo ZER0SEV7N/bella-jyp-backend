@@ -5,17 +5,25 @@
  * del período; el TTL corto actúa como red de seguridad ante cualquier mutación no cubierta.
  */
 
-/** Prefijo común de las claves de caché del dashboard. */
+/**
+ * Prefijo común de las claves de caché del dashboard.
+ */
 export const DASHBOARD_CACHE_PREFIJO = 'dashboard:rrhh:';
 
-/** TTL en segundos de la caché del dashboard. */
+/**
+ * TTL en segundos de la caché del dashboard.
+ */
 export const DASHBOARD_CACHE_TTL_SEGUNDOS = 60;
 
 /**
- * Construye la clave de caché del dashboard para un período `YYYY-MM`.
+ * Construye la clave de caché del dashboard para un período `YYYY-MM` y la semana consultada.
+ * Incluir el lunes de la semana evita mezclar respuestas de semanas distintas (EMP-M6).
  */
-export function claveDashboardCache(periodo: string): string {
-  return `${DASHBOARD_CACHE_PREFIJO}${periodo}`;
+export function claveDashboardCache(
+  periodo: string,
+  semanaInicio: string
+): string {
+  return `${DASHBOARD_CACHE_PREFIJO}${periodo}:${semanaInicio}`;
 }
 
 /**

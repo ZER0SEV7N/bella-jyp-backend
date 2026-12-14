@@ -1,6 +1,10 @@
 import { Test } from '@nestjs/testing';
-import { BadGatewayException, BadRequestException, NotFoundException } from '@nestjs/common';
-import { ObtenerDatosReniecUseCase } from '@/modules/RRHH/organizacion/use-cases/empleado/obtenerDatosReniec.useCase'; 
+import {
+  BadGatewayException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import { ObtenerDatosReniecUseCase } from '@/modules/RRHH/organizacion/use-cases/empleado/obtenerDatosReniec.useCase';
 import { ReniecAdapter } from '@/modules/RRHH/organizacion/services/reniec.adapter';
 
 describe('ObtenerDatosReniecUseCase', () => {
@@ -13,7 +17,10 @@ describe('ObtenerDatosReniecUseCase', () => {
     reniecAdapter = { consultarDni: jest.fn() };
 
     const moduleRef = await Test.createTestingModule({
-      providers: [ObtenerDatosReniecUseCase, { provide: ReniecAdapter, useValue: reniecAdapter }],
+      providers: [
+        ObtenerDatosReniecUseCase,
+        { provide: ReniecAdapter, useValue: reniecAdapter },
+      ],
     }).compile();
 
     useCase = moduleRef.get(ObtenerDatosReniecUseCase);
@@ -22,15 +29,18 @@ describe('ObtenerDatosReniecUseCase', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('cuando el DNI es válido', () => {
-    it('retorna nombre y apellidos obtenidos de RENIEC', async () => {
+    it('Debe retornar nombre y apellidos obtenidos de RENIEC', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       reniecAdapter.consultarDni.mockResolvedValue({
         nombre: 'Carlos Alberto',
         apellido_paterno: 'Mendoza',
         apellido_materno: 'Pérez',
       });
 
+      // Act: ejecutar la operación del componente.
       const result = await useCase.execute(dniValido);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(result).toEqual({
         nombre: 'Carlos Alberto',
         apellido_paterno: 'Mendoza',
@@ -38,20 +48,24 @@ describe('ObtenerDatosReniecUseCase', () => {
       });
     });
 
-    it('consulta al adaptador exactamente una vez y con el DNI recibido', async () => {
+    it('Debe consultar al adaptador exactamente una vez y con el DNI recibido', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       reniecAdapter.consultarDni.mockResolvedValue({
         nombre: 'Ana',
         apellido_paterno: 'Quispe',
         apellido_materno: 'Rojas',
       });
 
+      // Act: ejecutar la operación del componente.
       await useCase.execute(dniValido);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(reniecAdapter.consultarDni).toHaveBeenCalledTimes(1);
       expect(reniecAdapter.consultarDni).toHaveBeenCalledWith(dniValido);
     });
 
-    it('expone únicamente los tres campos esperados', async () => {
+    it('Debe exponer únicamente los tres campos esperados', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       reniecAdapter.consultarDni.mockResolvedValue({
         nombre: 'Ana',
         apellido_paterno: 'Quispe',
@@ -59,9 +73,15 @@ describe('ObtenerDatosReniecUseCase', () => {
         campo_extra: 'no debe salir',
       });
 
+      // Act: ejecutar la operación del componente.
       const result = await useCase.execute(dniValido);
 
-      expect(Object.keys(result).sort()).toEqual(['apellido_materno', 'apellido_paterno', 'nombre']);
+      // Assert: comprobar el resultado y las interacciones.
+      expect(Object.keys(result).sort()).toEqual([
+        'apellido_materno',
+        'apellido_paterno',
+        'nombre',
+      ]);
     });
   });
 
@@ -73,28 +93,50 @@ describe('ObtenerDatosReniecUseCase', () => {
       ['mezcla de letras y números', '1234567a'],
       ['con espacios', ' 7011223'],
       ['vacío', ''],
-    ])('lanza BadRequestException si es %s', async (_descripcion, dni) => {
-      await expect(useCase.execute(dni)).rejects.toThrow(BadRequestException);
-    });
+    ])(
+      'Debe lanzar BadRequestException si es %s',
+      async (_descripcion, dni) => {
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(useCase.execute(dni)).rejects.toThrow(BadRequestException);
+      }
+    );
 
-    it('no consulta a RENIEC', async () => {
+    it('Debe garantizar que no consulta a RENIEC', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('123')).rejects.toThrow(BadRequestException);
 
       expect(reniecAdapter.consultarDni).not.toHaveBeenCalled();
+      // Act: ejecutar la operación del componente.
     });
   });
 
   describe('cuando RENIEC falla', () => {
-    it('propaga NotFoundException si el DNI no existe', async () => {
-      reniecAdapter.consultarDni.mockRejectedValue(new NotFoundException('No se encontró el DNI en RENIEC.'));
+    it('Debe propagar NotFoundException si el DNI no existe', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      reniecAdapter.consultarDni.mockRejectedValue(
+        new NotFoundException('No se encontró el DNI en RENIEC.')
+      );
 
-      await expect(useCase.execute(dniValido)).rejects.toThrow(NotFoundException);
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(dniValido)).rejects.toThrow(
+        NotFoundException
+      );
+      // Act: ejecutar la operación del componente.
     });
 
-    it('propaga BadGatewayException si el servicio no está disponible', async () => {
-      reniecAdapter.consultarDni.mockRejectedValue(new BadGatewayException('Servicio de RENIEC no disponible.'));
+    it('Debe propagar BadGatewayException si el servicio no está disponible', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      reniecAdapter.consultarDni.mockRejectedValue(
+        new BadGatewayException('Servicio de RENIEC no disponible.')
+      );
 
-      await expect(useCase.execute(dniValido)).rejects.toThrow(BadGatewayException);
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(dniValido)).rejects.toThrow(
+        BadGatewayException
+      );
+      // Act: ejecutar la operación del componente.
     });
   });
 });

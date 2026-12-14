@@ -2,7 +2,7 @@ import { GestionAsistenciaController } from '@/modules/asistencia/controller/ges
 import { actorSolicitud } from '@/common/utils/actor-operacion.util';
 import 'reflect-metadata';
 
-/** Unitarias del controlador. Los pipes y las guardias HTTP se comprueban en integración. */
+// Unitarias del controlador. Los pipes y las guardias HTTP se comprueban en integración.
 describe('GestionAsistenciaController', () => {
   const obtenerDetalleAsistencia = { execute: jest.fn() };
   const resolverDiaAsistencia = { execute: jest.fn() };
@@ -19,7 +19,7 @@ describe('GestionAsistenciaController', () => {
     listarCalendarioAsistencia as never
   );
   beforeEach(() => jest.clearAllMocks());
-  it('detalle: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar detalle: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const query = {
       empleado_id: 'empleado',
@@ -42,7 +42,7 @@ describe('GestionAsistenciaController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('detalle: propaga el error sin informar éxito', async () => {
+  it('Debe validar detalle: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const query = {
       empleado_id: 'empleado',
@@ -58,7 +58,7 @@ describe('GestionAsistenciaController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('resolver: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar resolver: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -84,7 +84,7 @@ describe('GestionAsistenciaController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('resolver: propaga el error sin informar éxito', async () => {
+  it('Debe validar resolver: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -103,7 +103,7 @@ describe('GestionAsistenciaController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('asignar: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar asignar: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -129,7 +129,7 @@ describe('GestionAsistenciaController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('asignar: propaga el error sin informar éxito', async () => {
+  it('Debe validar asignar: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -148,7 +148,7 @@ describe('GestionAsistenciaController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('calendario: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar calendario: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -174,7 +174,7 @@ describe('GestionAsistenciaController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('calendario: propaga el error sin informar éxito', async () => {
+  it('Debe validar calendario: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -193,7 +193,7 @@ describe('GestionAsistenciaController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('revisar: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar revisar: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -219,7 +219,7 @@ describe('GestionAsistenciaController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('revisar: propaga el error sin informar éxito', async () => {
+  it('Debe validar revisar: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -238,7 +238,7 @@ describe('GestionAsistenciaController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('listarCalendario: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar listarCalendario: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const query = { anio: 2026 };
     const esperado = { anio: 2026, meses_cerrados: [], dias: [] };
@@ -249,7 +249,7 @@ describe('GestionAsistenciaController', () => {
     expect(listarCalendarioAsistencia.execute).toHaveBeenCalledWith(2026);
     expect(resultado).toEqual(esperado);
   });
-  it('listarCalendario: propaga el error sin informar éxito', async () => {
+  it('Debe validar listarCalendario: propaga el error sin informar éxito', async () => {
     // Arrange: simular una falla del caso de uso.
     const error = new Error('Operación rechazada');
     listarCalendarioAsistencia.execute.mockRejectedValue(error);

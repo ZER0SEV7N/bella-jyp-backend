@@ -43,7 +43,9 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
   describe('verificarAreaActiva()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe retornar inmediatamente sin consultar la base de datos si no se proporciona areaId', async () => {
-        //Act & Assert: Llamar a la función verificarAreaActiva sin areaId y verificar que no se lance ninguna excepción
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarAreaActiva(mockPrisma as PrismaService, undefined)
         ).resolves.toBeUndefined();
@@ -51,10 +53,11 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe retornar inmediatamente si areaId es igual al areaActualId (sin cambios)', async () => {
-        //Arrange: Definir areaId y areaActualId idénticos
+        // Arrange: Definir areaId y areaActualId idénticos
         const idArea = 'area-uuid-1';
 
-        //Act & Assert: Llamar a la función verificarAreaActiva con areaId igual a areaActualId y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarAreaActiva(mockPrisma as PrismaService, idArea, idArea)
         ).resolves.toBeUndefined();
@@ -62,13 +65,14 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe validar exitosamente si el área existe y se encuentra activa', async () => {
-        //Arrange: Simular que el área existe y está activa
+        // Arrange: Simular que el área existe y está activa
         mockPrisma.area.findUnique.mockResolvedValue({
           id: 'area-uuid-1',
           activo: true,
         });
 
-        //Act & Assert: Llamar a la función verificarAreaActiva y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarAreaActiva(mockPrisma as PrismaService, 'area-uuid-1')
         ).resolves.toBeUndefined();
@@ -81,23 +85,25 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
 
     describe('Validaciones de Negocio y Excepciones', () => {
       it('Debe lanzar NotFoundException si el área no existe en la base de datos', async () => {
-        //Arrange: Simular que el área no existe (findUnique retorna null)
+        // Arrange: Simular que el área no existe (findUnique retorna null)
         mockPrisma.area.findUnique.mockResolvedValue(null);
 
-        //Act & Assert: Verificar que la función verificarAreaActiva lance NotFoundException al no encontrar el área
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarAreaActiva(mockPrisma as PrismaService, 'area-inexistente')
         ).rejects.toThrow(NotFoundException);
       });
 
       it('Debe lanzar NotFoundException si el área existe pero su estado es activo=false', async () => {
-        //Arrange: Simular que el área existe pero está inactiva
+        // Arrange: Simular que el área existe pero está inactiva
         mockPrisma.area.findUnique.mockResolvedValue({
           id: 'area-uuid-1',
           activo: false,
         });
 
-        //Act & Assert: Verificar que la función verificarAreaActiva lance NotFoundException al encontrar el área inactiva
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarAreaActiva(mockPrisma as PrismaService, 'area-uuid-1')
         ).rejects.toThrow(NotFoundException);
@@ -111,7 +117,9 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
   describe('verificarCargoActivo()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe retornar inmediatamente si no se envía cargoId', async () => {
-        //Act & Assert: Llamar a la función verificarCargoActivo sin cargoId y verificar que no se lance ninguna excepción
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarCargoActivo(mockPrisma as PrismaService, undefined)
         ).resolves.toBeUndefined();
@@ -119,9 +127,10 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe retornar inmediatamente si cargoId es idéntico al cargoActualId', async () => {
-        //Arrange: Definir cargoId y cargoActualId idénticos
+        // Arrange: Definir cargoId y cargoActualId idénticos
         const idCargo = 'cargo-uuid-1';
-        //Act & Assert: Llamar a la función verificarCargoActivo con cargoId igual a cargoActualId y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarCargoActivo(mockPrisma as PrismaService, idCargo, idCargo)
         ).resolves.toBeUndefined();
@@ -129,13 +138,14 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe validar exitosamente si el cargo existe y se encuentra activo', async () => {
-        //Arrange: Simular que el cargo existe y está activo
+        // Arrange: Simular que el cargo existe y está activo
         mockPrisma.cargo.findUnique.mockResolvedValue({
           id: 'cargo-uuid-1',
           activo: true,
         });
 
-        //Act & Assert: Llamar a la función verificarCargoActivo y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarCargoActivo(mockPrisma as PrismaService, 'cargo-uuid-1')
         ).resolves.toBeUndefined();
@@ -148,19 +158,25 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
 
     describe('Validaciones de Negocio y Excepciones', () => {
       it('Debe lanzar NotFoundException si el cargo no existe', async () => {
-        //Act & Assert: Simular que el cargo no existe (findUnique retorna null) y verificar que se lance NotFoundException
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         mockPrisma.cargo.findUnique.mockResolvedValue(null);
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarCargoActivo(mockPrisma as PrismaService, 'cargo-inexistente')
         ).rejects.toThrow(NotFoundException);
       });
 
       it('Debe lanzar NotFoundException si el cargo está inactivo', async () => {
-        //Act & Assert: Simular que el cargo existe pero está inactivo y verificar que se lance NotFoundException
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         mockPrisma.cargo.findUnique.mockResolvedValue({
           id: 'cargo-uuid-1',
           activo: false,
         });
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarCargoActivo(mockPrisma as PrismaService, 'cargo-uuid-1')
         ).rejects.toThrow(NotFoundException);
@@ -174,7 +190,9 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
   describe('verificarJornadaActiva()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe retornar inmediatamente si no se envía jornadaId o es null', async () => {
-        //Act & Assert: Llamar a la función verificarJornadaActiva sin jornadaId y verificar que no se lance ninguna excepción
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarJornadaActiva(mockPrisma as PrismaService, null)
         ).resolves.toBeUndefined();
@@ -182,10 +200,11 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe retornar inmediatamente si jornadaId no varió respecto a la actual', async () => {
-        //Arrange: Definir jornadaId y jornadaActualId idénticos
+        // Arrange: Definir jornadaId y jornadaActualId idénticos
         const idJornada = 'jornada-uuid-1';
 
-        //Act & Assert: Llamar a la función verificarJornadaActiva con jornadaId igual a jornadaActualId y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarJornadaActiva(
             mockPrisma as PrismaService,
@@ -197,13 +216,14 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe validar exitosamente si la jornada existe y está activa', async () => {
-        //Arrange: Simular que la jornada existe y está activa
+        // Arrange: Simular que la jornada existe y está activa
         mockPrisma.jornada.findUnique.mockResolvedValue({
           id: 'jornada-uuid-1',
           activo: true,
         });
 
-        //Act & Assert: Llamar a la función verificarJornadaActiva y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarJornadaActiva(mockPrisma as PrismaService, 'jornada-uuid-1')
         ).resolves.toBeUndefined();
@@ -216,19 +236,23 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
 
     describe('Validaciones de Negocio y Excepciones', () => {
       it('Debe lanzar BadRequestException si la jornada no existe', async () => {
+        // Arrange: preparar el escenario y los datos de la prueba.
         mockPrisma.jornada.findUnique.mockResolvedValue(null);
 
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarJornadaActiva(mockPrisma as PrismaService, 'jornada-404')
         ).rejects.toThrow(BadRequestException);
       });
 
       it('Debe lanzar BadRequestException si la jornada se encuentra inactiva', async () => {
+        // Arrange: preparar el escenario y los datos de la prueba.
         mockPrisma.jornada.findUnique.mockResolvedValue({
           id: 'jornada-uuid-1',
           activo: false,
         });
 
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarJornadaActiva(mockPrisma as PrismaService, 'jornada-uuid-1')
         ).rejects.toThrow(BadRequestException);
@@ -242,7 +266,9 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
   describe('verificarDocumentoUnico()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe retornar inmediatamente si nroDocumento es undefined', async () => {
-        //Act & Assert: Llamar a la función verificarDocumentoUnico sin nroDocumento y verificar que no se lance ninguna excepción
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarDocumentoUnico(mockPrisma as PrismaService, undefined)
         ).resolves.toBeUndefined();
@@ -250,10 +276,11 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe pasar la validación si el documento no está registrado en el sistema', async () => {
-        //Arrange: Simular que no existe ningún empleado con el mismo número de documento
+        // Arrange: Simular que no existe ningún empleado con el mismo número de documento
         mockPrisma.empleados.findFirst.mockResolvedValue(null);
 
-        //Act & Assert: Llamar a la función verificarDocumentoUnico y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarDocumentoUnico(mockPrisma as PrismaService, ' 70112233 ')
         ).resolves.toBeUndefined();
@@ -264,10 +291,11 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe excluir el ID del propio empleado cuando se proporciona empleadoIdExcluir', async () => {
-        //Arrange: Simular que no existe ningún otro empleado con el mismo número de documento, excluyendo al propio empleado
+        // Arrange: Simular que no existe ningún otro empleado con el mismo número de documento, excluyendo al propio empleado
         mockPrisma.empleados.findFirst.mockResolvedValue(null);
 
-        //Act & Assert: Llamar a la función verificarDocumentoUnico con empleadoIdExcluir y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarDocumentoUnico(
             mockPrisma as PrismaService,
@@ -287,12 +315,15 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
 
     describe('Validaciones de Negocio y Excepciones', () => {
       it('Debe lanzar ConflictException si el documento ya pertenece a otro colaborador', async () => {
-        //Act & Assert: Simular que existe otro empleado con el mismo número de documento y verificar que se lance ConflictException
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         mockPrisma.empleados.findFirst.mockResolvedValue({
           id: 'otro-empleado-uuid',
           deleted_at: null,
           activo: true,
         });
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarDocumentoUnico(mockPrisma as PrismaService, '70112233')
         ).rejects.toThrow(ConflictException);
@@ -306,7 +337,9 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
   describe('verificarNombreAreaUnico()', () => {
     describe('Casos de Éxito (Happy Path)', () => {
       it('Debe retornar inmediatamente si el nombre no se envía o es null', async () => {
-        //Act & Assert: Llamar a la función verificarNombreAreaUnico con un nombre null y verificar que no se lance ninguna excepción
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarNombreAreaUnico(mockPrisma as PrismaService, null)
         ).resolves.toBeUndefined();
@@ -314,10 +347,11 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe validar exitosamente si el nombre no colisiona', async () => {
-        //Arrange: Simular que no existe ninguna área con el mismo nombre (findFirst retorna null)
+        // Arrange: Simular que no existe ninguna área con el mismo nombre (findFirst retorna null)
         mockPrisma.area.findFirst.mockResolvedValue(null);
 
-        //Act & Assert: Llamar a la función verificarNombreAreaUnico y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarNombreAreaUnico(
             mockPrisma as PrismaService,
@@ -334,10 +368,11 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
       });
 
       it('Debe excluir el ID del área en edición al evaluar colisiones', async () => {
-        //Arrange: Simular que no existe ninguna área con el mismo nombre (findFirst retorna null)
+        // Arrange: Simular que no existe ninguna área con el mismo nombre (findFirst retorna null)
         mockPrisma.area.findFirst.mockResolvedValue(null);
 
-        //Act & Assert: Llamar a la función verificarNombreAreaUnico con areaIdExcluir y verificar que no se lance ninguna excepción
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarNombreAreaUnico(
             mockPrisma as PrismaService,
@@ -358,10 +393,13 @@ describe('VerificacionesRrhhHelper - Pruebas Unitarias Exhaustivas', () => {
 
     describe('Validaciones de Negocio y Excepciones', () => {
       it('Debe lanzar ConflictException si el nombre ya está registrado en otra área', async () => {
-        //Act & Assert: Simular que existe otra área con el mismo nombre y verificar que se lance ConflictException
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
         mockPrisma.area.findFirst.mockResolvedValue({
           id: 'area-duplicada-uuid',
         });
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           verificarNombreAreaUnico(mockPrisma as PrismaService, 'Sistemas')
         ).rejects.toThrow(ConflictException);

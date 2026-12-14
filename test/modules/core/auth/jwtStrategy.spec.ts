@@ -33,8 +33,8 @@ describe('JwtStrategy', () => {
   //Limpieza de mocks después de cada prueba
   afterEach(() => jest.clearAllMocks());
 
-  it('Deberia validar el payload, verificar la BD e inyectar el CLS context', async () => {
-    //Arrange: Configurar el payload de prueba y el mock de la base de datos
+  it('Debe validar el payload, verificar la BD e inyectar el CLS context', async () => {
+    // Arrange: Configurar el payload de prueba y el mock de la base de datos
     const mockPayload = { sub: 'user-123' };
     const mockReq = { ip: '192.168.1.1' };
     const mockUser = {
@@ -47,10 +47,10 @@ describe('JwtStrategy', () => {
 
     mockPrisma.usuarios.findUnique.mockResolvedValue(mockUser);
 
-    //Act: Ejecutar la función validate de la estrategia JWT
+    // Act: Ejecutar la función validate de la estrategia JWT
     const result = await strategy.validate(mockReq, mockPayload);
 
-    //Assert: Verificar que el resultado sea el esperado y que los mocks hayan sido llamados correctamente
+    // Assert: Verificar que el resultado sea el esperado y que los mocks hayan sido llamados correctamente
     expect(result).toEqual({
       id: 'user-123',
       rol: 'ADMIN',
@@ -60,30 +60,33 @@ describe('JwtStrategy', () => {
     expect(mockCls.set).toHaveBeenCalledWith('CLS_IP_ADDRESS', '192.168.1.1');
   });
 
-  it('Deberia lanzar UnauthorizedException si el payload es inválido o no tiene "sub"', async () => {
-    //Arrange: Configurar un payload inválido (sin 'sub') y un mock de la base de datos
+  it('Debe lanzar UnauthorizedException si el payload es inválido o no tiene "sub"', async () => {
+    // Arrange: Configurar un payload inválido (sin 'sub') y un mock de la base de datos
     const mockPayload = { email: 'hacker@malicioso.com' }; //Falta el 'sub' (ID)
 
-    //Act & Assert: Ejecutar la función validate de la estrategia JWT y verificar que lance la excepción esperada
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     //El validador debe rechazarlo incluso antes de tocar la base de datos
+    // Assert: comprobar el resultado y las interacciones.
     await expect(strategy.validate({}, mockPayload)).rejects.toThrow(
-      UnauthorizedException,
+      UnauthorizedException
     );
   });
 
-  it('Deberia lanzar UnauthorizedException si el usuario no existe o esta inactivo', async () => {
-    //Arrange: Configurar el payload de prueba y el mock de la base de datos
+  it('Debe lanzar UnauthorizedException si el usuario no existe o esta inactivo', async () => {
+    // Arrange: Configurar el payload de prueba y el mock de la base de datos
     const mockPayload = { sub: 'user-404' };
     mockPrisma.usuarios.findUnique.mockResolvedValue(null);
 
-    //Act: Ejecutar la función validate de la estrategia JWT
+    // Act: Ejecutar la función validate de la estrategia JWT
+    // Assert: comprobar el resultado y las interacciones.
     await expect(strategy.validate({}, mockPayload)).rejects.toThrow(
-      UnauthorizedException,
+      UnauthorizedException
     );
   });
 
-  it('Deberia lanzar UnauthorizedException si el usuario existe pero está inactivo (activo: false)', async () => {
-    //Arrange: Configurar el payload de prueba y el mock de la base de datos
+  it('Debe lanzar UnauthorizedException si el usuario existe pero está inactivo (activo: false)', async () => {
+    // Arrange: Configurar el payload de prueba y el mock de la base de datos
     const mockPayload = { sub: 'user-123' };
     mockPrisma.usuarios.findUnique.mockResolvedValue({
       id: 'user-123',
@@ -91,9 +94,10 @@ describe('JwtStrategy', () => {
       deleted_at: new Date(),
     });
 
-    //Act & Assert: Ejecutar la función validate de la estrategia JWT y verificar que lance la excepción esperada
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(strategy.validate({}, mockPayload)).rejects.toThrow(
-      UnauthorizedException,
+      UnauthorizedException
     );
   });
 });

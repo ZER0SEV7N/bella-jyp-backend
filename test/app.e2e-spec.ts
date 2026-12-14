@@ -216,9 +216,9 @@ describe('Sistema JYP - Pruebas de Integración y Endpoints E2E', () => {
 
       if (response.statusCode === 200) {
         const body = JSON.parse(response.body);
-        expect(body.data.cuenta_bancaria_mascara).toMatch(/^\*+.*$/);
-        expect(body.data.cci_mascara).toMatch(/^\*+.*$/);
-        expect(body.data.cuspp_mascara).toMatch(/^\*+.*$/);
+        expect(body.data.cuenta_bancaria_mascara).toMatch(/^\*+[^*\s]*$/);
+        expect(body.data.cci_mascara).toMatch(/^\*+[^*\s]*$/);
+        expect(body.data.cuspp_mascara).toMatch(/^\*+[^*\s]*$/);
         expect(body.data.sueldo_basico).toBe(3500);
       }
     });

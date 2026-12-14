@@ -1,10 +1,6 @@
 //src/modules/RRHH/organizacion/use-cases/area/crearArea.useCase.ts
 import { PrismaService } from '@/common/prisma/prisma.service';
-import {
-  HttpException,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { CrearAreaDto } from '@jyp/shared-contracts';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { sanitizarTexto } from '@/common/utils/transformacion.util';
@@ -25,32 +21,19 @@ export class CrearAreaUseCase {
    * @param dto - Los datos necesarios para crear un área, incluyendo nombre y descripción.
    * @returns El área recién creada si la operación es exitosa.
    * @throws {ConflictException} Si ya existe un área con el mismo nombre.
-   * @throws {InternalServerErrorException} Si ocurre un error inesperado durante la creación.
    */
   async execute(dto: CrearAreaDto) {
-    try {
-      //Verificar que no exista un área con el mismo nombre antes de crearla
-      await verificarNombreAreaUnico(this.prisma, dto.nombre);
+    //Verificar que no exista un área con el mismo nombre antes de crearla
+    await verificarNombreAreaUnico(this.prisma, dto.nombre);
 
-      //Crear el área en la base de datos utilizando Prisma
-      return await this.prisma.area.create({
-        data: {
-          id: IdentityGenerator.generateId(),
-          nombre: sanitizarTexto(dto.nombre),
-          descripcion: sanitizarTexto(dto.descripcion),
-          activo: true,
-        },
-      });
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
-
-      throw new InternalServerErrorException({
-        title: 'Error al Registrar Área',
-        detail:
-          error instanceof Error
-            ? error.message
-            : 'Fallo interno al registrar la nueva área.',
-      });
-    }
+    //Crear el área en la base de datos utilizando Prisma
+    return await this.prisma.area.create({
+      data: {
+        id: IdentityGenerator.generateId(),
+        nombre: sanitizarTexto(dto.nombre),
+        descripcion: sanitizarTexto(dto.descripcion),
+        activo: true,
+      },
+    });
   }
 }
