@@ -1,6 +1,7 @@
 //test/modules/core/audit/helpers/resolver-afectado-configuracion.spec.ts
 import {
   TABLAS_AUDITORIA,
+  TABLAS_PERMITIDAS_CONTADOR,
   TABLAS_PERMITIDAS_RRHH,
 } from '@/modules/core/audit/config/auditoria-tablas.config';
 import { resolverAfectadoAuditoria } from '@/modules/core/audit/helpers/resolver-afectado-auditoria.helper';
@@ -46,7 +47,7 @@ describe('resolverAfectadoAuditoria', () => {
     expect(afectado).toBeNull();
   });
 
-  it('No debe hacer la consulta extra en las tablas que traen el afectado en la fila', async () => {
+  it('Debe garantizar que no debe hacer la consulta extra en las tablas que traen el afectado en la fila', async () => {
     // Arrange
     const buscarEmpleado = jest.fn();
 
@@ -85,14 +86,20 @@ describe('configuración de tablas auditadas', () => {
   ];
 
   it('Debe mantener la lista fija de las 15 tablas visibles para RRHH', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    // Assert: comprobar el resultado y las interacciones.
     expect([...TABLAS_PERMITIDAS_RRHH]).toEqual(LISTA_FIJA_RRHH);
   });
 
   it('Debe tener configuración, con afectado, módulo y resumen, para toda tabla de la lista de RRHH', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     for (const tabla of TABLAS_PERMITIDAS_RRHH) {
       const config = TABLAS_AUDITORIA[tabla];
+      // Assert: comprobar el resultado y las interacciones.
       expect(config).toBeDefined();
       expect(config.moduloEtiqueta).toBeTruthy();
       expect(config.resumen.CREACION).toBeTruthy();
@@ -105,7 +112,23 @@ describe('configuración de tablas auditadas', () => {
     }
   });
 
-  it('No debe abrir a RRHH una tabla solo por tener configuración (la lista no se deriva de la config)', () => {
+  it('Debe tener configuración, módulo, etiquetas y resumen para toda tabla visible al contador', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    for (const tabla of TABLAS_PERMITIDAS_CONTADOR) {
+      const config = TABLAS_AUDITORIA[tabla];
+      // Assert: comprobar el resultado y las interacciones.
+      expect(config).toBeDefined();
+      expect(config.moduloEtiqueta).toBeTruthy();
+      expect(config.resumen.CREACION).toBeTruthy();
+      expect(Object.keys(config.campos).length).toBeGreaterThan(0);
+      if (config.afectado.origen === 'campo')
+        expect(config.campos[config.afectado.campo ?? '']).toBeDefined();
+    }
+  });
+
+  it('Debe garantizar que no debe abrir a RRHH una tabla solo por tener configuración (la lista no se deriva de la config)', () => {
     // Arrange: una tabla configurada que no está en la lista fija de RRHH.
     TABLAS_AUDITORIA.tabla_solo_admin = {
       moduloEtiqueta: 'Prueba',
@@ -115,6 +138,7 @@ describe('configuración de tablas auditadas', () => {
     };
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(TABLAS_PERMITIDAS_RRHH as readonly string[]).not.toContain(
       'tabla_solo_admin'
     );

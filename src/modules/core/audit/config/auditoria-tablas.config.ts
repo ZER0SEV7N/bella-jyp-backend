@@ -5,6 +5,7 @@ import type {
   TablaAuditoriaConfig,
 } from './auditoria-tipos.config';
 import { TABLAS_AUDITORIA_ASISTENCIA } from './tablas-asistencia.config';
+import { TABLAS_AUDITORIA_NOMINA } from './tablas-nomina.config';
 import { TABLAS_AUDITORIA_ORGANIZACION } from './tablas-organizacion.config';
 import { TABLAS_AUDITORIA_RRHH } from './tablas-rrhh.config';
 
@@ -19,6 +20,7 @@ export type {
   TipoCampoAuditoria,
 } from './auditoria-tipos.config';
 export { ETIQUETAS_ACCION_AUDITORIA } from './auditoria-tipos.config';
+export { TABLAS_PERMITIDAS_CONTADOR } from './tablas-nomina.config';
 
 /**
  * Registro único de las tablas que RRHH puede ver en la auditoría (AUD-F4, AUD-M2).
@@ -29,6 +31,7 @@ export const TABLAS_AUDITORIA: Record<string, TablaAuditoriaConfig> = {
   ...TABLAS_AUDITORIA_ORGANIZACION,
   ...TABLAS_AUDITORIA_RRHH,
   ...TABLAS_AUDITORIA_ASISTENCIA,
+  ...TABLAS_AUDITORIA_NOMINA,
 };
 
 /**
@@ -54,7 +57,9 @@ export const TABLAS_PERMITIDAS_RRHH = [
   'incidencias_mes',
 ] as const;
 
-/** Plantillas de resumen para tablas sin configuración propia (por ejemplo `usuarios`). */
+/**
+ * Plantillas de resumen para tablas sin configuración propia (por ejemplo `usuarios`).
+ */
 export const RESUMEN_GENERICO_AUDITORIA: Required<PlantillasResumenAuditoria> =
   {
     CREACION: 'Creó un registro en {modulo}',
@@ -64,7 +69,9 @@ export const RESUMEN_GENERICO_AUDITORIA: Required<PlantillasResumenAuditoria> =
     ELIMINACION: 'Eliminó un registro en {modulo}',
   };
 
-/** Etiquetas de campos de tablas que RRHH no ve pero ADMIN y CONTADOR sí (por ejemplo `usuarios`). */
+/**
+ * Etiquetas de campos de tablas que RRHH no ve pero ADMIN y CONTADOR sí (por ejemplo `usuarios`).
+ */
 const ETIQUETAS_TABLAS_NO_RRHH: Record<string, string> = {
   rol: 'Rol del sistema',
 };

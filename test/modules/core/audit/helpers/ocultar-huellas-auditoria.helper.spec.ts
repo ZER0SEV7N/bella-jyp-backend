@@ -44,7 +44,10 @@ describe('ocultarHuellasAuditoria', () => {
   });
 
   it('Debe aceptar null y valores simples', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    // Assert: comprobar el resultado y las interacciones.
     expect(ocultarHuellasAuditoria(null)).toBeNull();
     expect(ocultarHuellasAuditoria('[OCULTO:abcdef0123]')).toBe('[OCULTO]');
   });

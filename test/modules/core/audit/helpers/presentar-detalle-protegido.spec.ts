@@ -1,6 +1,13 @@
 //test/modules/core/audit/helpers/presentar-detalle-protegido.spec.ts
 import { presentarDetalleActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, empleadoBase, ID_AREA, ID_CARGO_ANTES, ID_EMPLEADO } from './fixtures/presentar-actividad.fixture';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  empleadoBase,
+  ID_AREA,
+  ID_CARGO_ANTES,
+  ID_EMPLEADO,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarDetalleActividad - relaciones y campos protegidos', () => {
   describe('filas guardadas con relaciones de include', () => {
@@ -9,7 +16,7 @@ describe('presentarDetalleActividad - relaciones y campos protegidos', () => {
       cargo: { id: ID_CARGO_ANTES, nombre: 'Asistente contable' },
     };
 
-    it('No debe mostrar area ni cargo como cambios ni nombrarlos en el resumen cuando solo cambia el estado laboral', async () => {
+    it('Debe garantizar que no debe mostrar area ni cargo como cambios ni nombrarlos en el resumen cuando solo cambia el estado laboral', async () => {
       // Arrange: el UPDATE se hizo con include, así que solo valores_despues trae las relaciones.
       const { cliente } = crearPrismaSimulado();
       const fila = crearFila({
@@ -106,7 +113,7 @@ describe('presentarDetalleActividad - relaciones y campos protegidos', () => {
       );
     });
 
-    it('No debe mostrar cambio si las huellas son iguales', async () => {
+    it('Debe garantizar que no debe mostrar cambio si las huellas son iguales', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = crearFila({
@@ -138,7 +145,7 @@ describe('presentarDetalleActividad - relaciones y campos protegidos', () => {
       expect(detalle.cambios).toEqual([]);
     });
 
-    it('No debe inventar un cambio al comparar un [OCULTO] sin huella con uno que sí la tiene', async () => {
+    it('Debe garantizar que no debe inventar un cambio al comparar un [OCULTO] sin huella con uno que sí la tiene', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = crearFila({

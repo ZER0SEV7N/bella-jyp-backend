@@ -11,7 +11,10 @@ import type {
   DetalleActividadAuditoria,
   FilaActividadAuditoria,
 } from '@jyp/shared-contracts';
-import { clasificarAccionAuditoria, comoValores } from './clasificar-accion-auditoria.helper';
+import {
+  clasificarAccionAuditoria,
+  comoValores,
+} from './clasificar-accion-auditoria.helper';
 import {
   formatearValorAuditoria,
   humanizarAuditoria,
@@ -24,7 +27,10 @@ import {
 } from './resolver-nombres-auditoria.helper';
 import { obtenerAfectadoFila } from './obtener-afectado-fila.helper';
 import { rellenarPlantilla } from './rellenar-plantilla.helper';
-import { construirCambios, recolectarIds } from './construir-cambios-actividad.helper';
+import {
+  construirCambios,
+  recolectarIds,
+} from './construir-cambios-actividad.helper';
 import {
   ACCION_MASIVA,
   ENTIDAD_POR_AFECTADO,
@@ -37,7 +43,9 @@ export type { FilaAuditoriaActividad } from './fila-auditoria-actividad.helper';
 export { clasificarAccionAuditoria } from './clasificar-accion-auditoria.helper';
 export { rellenarPlantilla } from './rellenar-plantilla.helper';
 
-/** Quita `{campos}` de una plantilla junto con el espacio y los dos puntos que lo anteceden. */
+/**
+ * Quita `{campos}` de una plantilla junto con el espacio y los dos puntos que lo anteceden.
+ */
 function quitarMarcadorCampos(plantilla: string): string {
   const marcador = '{campos}';
   const posicion = plantilla.indexOf(marcador);
@@ -48,58 +56,117 @@ function quitarMarcadorCampos(plantilla: string): string {
   return sinDosPuntos + plantilla.slice(posicion + marcador.length);
 }
 
-function construirResumen(
+/**
+ * Contexto de presentación de una fila de actividad.
+ */
+interface ContextoResumen {
+  afectado: FilaActividadAuditoria['afectado'];
+  moduloEtiqueta: string;
+  campos: string[];
+  nombres: NombresResueltosAuditoria;
+}
+
+/**
+ * Arma el resumen de una operación masiva; devuelve `null` si la acción no es masiva.
+ */
+function resumenMasivo(
   fila: FilaAuditoriaActividad,
   accion: AccionVistaAuditoria,
-  contexto: {
-    afectado: FilaActividadAuditoria['afectado'];
-    moduloEtiqueta: string;
-    campos: string[];
-    nombres: NombresResueltosAuditoria;
-  }
+  afectado: FilaActividadAuditoria['afectado'],
+  moduloEtiqueta: string
+): string | null {
+  if (!ACCION_MASIVA[fila.accion.toUpperCase()]) return null;
+
+  const cantidad = comoValores(fila.valores_despues)?.registros_afectados;
+  const registros =
+    typeof cantidad === 'number'
+      ? `${cantidad} registro(s)`
+      : 'varios registros';
+  const sufijo = afectado ? ` (${afectado.nombre})` : '';
+  return `${VERBO_MASIVO[accion]} ${registros} de ${moduloEtiqueta}${sufijo}`;
+}
+
+/**
+ * Elige la plantilla por estado (PLA-F11) y, si no existe, por acción o genérica.
+ */
+function plantillaResumen(
+  fila: FilaAuditoriaActividad,
+  accion: AccionVistaAuditoria,
+  campos: string[]
 ): string {
-  const { afectado, moduloEtiqueta, campos, nombres } = contexto;
-  const despues = comoValores(fila.valores_despues);
-
-  if (ACCION_MASIVA[fila.accion.toUpperCase()]) {
-    const cantidad = despues?.registros_afectados;
-    const registros =
-      typeof cantidad === 'number'
-        ? `${cantidad} registro(s)`
-        : 'varios registros';
-    const sufijo = afectado ? ` (${afectado.nombre})` : '';
-    return `${VERBO_MASIVO[accion]} ${registros} de ${moduloEtiqueta}${sufijo}`;
-  }
-
   const tabla = TABLAS_AUDITORIA[fila.tabla_afectada];
-  let plantilla = tabla?.resumen[accion] ?? RESUMEN_GENERICO_AUDITORIA[accion];
-  if (campos.length === 0) plantilla = quitarMarcadorCampos(plantilla);
+  const estado = comoValores(fila.valores_despues)?.estado;
+  const porEstado =
+    typeof estado === 'string' ? tabla?.resumenPorEstado?.[estado] : undefined;
+  const plantilla =
+    porEstado ?? tabla?.resumen[accion] ?? RESUMEN_GENERICO_AUDITORIA[accion];
+  return campos.length === 0 ? quitarMarcadorCampos(plantilla) : plantilla;
+}
 
+/**
+ * Agrega un campo y su detalle de referencia al diccionario de la plantilla.
+ */
+function agregarValor(
+  valores: Record<string, string>,
+  fila: FilaAuditoriaActividad,
+  campo: string,
+  valor: unknown,
+  nombres: NombresResueltosAuditoria
+): void {
+  const config = obtenerConfigCampoAuditoria(fila.tabla_afectada, campo);
+  const texto = formatearValorAuditoria(config, valor, nombres);
+  valores[campo] = texto === null ? '' : String(texto);
+
+  if (
+    config?.tipo === 'referencia' &&
+    config.entidad &&
+    typeof valor === 'string'
+  )
+    valores[`${campo}.detalle`] =
+      nombres[config.entidad].get(valor)?.detalle ?? '';
+}
+
+/**
+ * Construye los valores disponibles para rellenar la plantilla del resumen.
+ */
+function valoresResumen(
+  fila: FilaAuditoriaActividad,
+  contexto: ContextoResumen
+): Record<string, string> {
+  const { afectado, moduloEtiqueta, campos, nombres } = contexto;
   const valores: Record<string, string> = {
     afectado: afectado?.nombre ?? 'un registro',
     campos: campos.join(', '),
     modulo: moduloEtiqueta,
   };
-  const fuente = despues ?? comoValores(fila.valores_antes);
+  const fuente =
+    comoValores(fila.valores_despues) ?? comoValores(fila.valores_antes);
+
   for (const [campo, valor] of Object.entries(fuente ?? {})) {
     if (campo in valores) continue;
-    const texto = formatearValorAuditoria(
-      obtenerConfigCampoAuditoria(fila.tabla_afectada, campo),
-      valor,
-      nombres
-    );
-    valores[campo] = texto === null ? '' : String(texto);
-    const config = obtenerConfigCampoAuditoria(fila.tabla_afectada, campo);
-    if (
-      config?.tipo === 'referencia' &&
-      config.entidad &&
-      typeof valor === 'string'
-    ) {
-      valores[`${campo}.detalle`] =
-        nombres[config.entidad].get(valor)?.detalle ?? '';
-    }
+    agregarValor(valores, fila, campo, valor, nombres);
   }
-  return rellenarPlantilla(plantilla, valores);
+  return valores;
+}
+
+/**
+ * Construye el resumen legible de una fila de actividad.
+ */
+function construirResumen(
+  fila: FilaAuditoriaActividad,
+  accion: AccionVistaAuditoria,
+  contexto: ContextoResumen
+): string {
+  const masivo = resumenMasivo(
+    fila,
+    accion,
+    contexto.afectado,
+    contexto.moduloEtiqueta
+  );
+  if (masivo) return masivo;
+
+  const plantilla = plantillaResumen(fila, accion, contexto.campos);
+  return rellenarPlantilla(plantilla, valoresResumen(fila, contexto));
 }
 
 function presentarAfectado(

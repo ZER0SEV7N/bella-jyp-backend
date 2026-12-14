@@ -1,6 +1,19 @@
 //test/modules/core/audit/helpers/presentar-actividad-nombres.spec.ts
-import { presentarActividad, presentarDetalleActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, empleadoBase, ID_BANCO, ID_CARGO_DESPUES, ID_DERECHOHABIENTE, ID_EMPLEADO, ID_EMPLEADO_2, ID_REGIMEN } from './fixtures/presentar-actividad.fixture';
+import {
+  presentarActividad,
+  presentarDetalleActividad,
+} from '@/modules/core/audit/helpers/presentar-actividad.helper';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  empleadoBase,
+  ID_BANCO,
+  ID_CARGO_DESPUES,
+  ID_DERECHOHABIENTE,
+  ID_EMPLEADO,
+  ID_EMPLEADO_2,
+  ID_REGIMEN,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarActividad - resolución de nombres', () => {
   describe('resolución de nombres en lote', () => {
@@ -59,7 +72,7 @@ describe('presentarActividad - resolución de nombres', () => {
       expect(mock.tipo_documento.findMany).not.toHaveBeenCalled();
     });
 
-    it('No debe consultar nada si la página no tiene referencias', async () => {
+    it('Debe garantizar que no debe consultar nada si la página no tiene referencias', async () => {
       // Arrange
       const { cliente, mock } = crearPrismaSimulado();
 
@@ -119,5 +132,4 @@ describe('presentarActividad - resolución de nombres', () => {
       );
     });
   });
-
 });

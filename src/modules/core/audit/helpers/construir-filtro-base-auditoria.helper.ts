@@ -1,7 +1,10 @@
 // src/modules/core/audit/helpers/construir-filtro-base-auditoria.helper.ts
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { TABLAS_PERMITIDAS_RRHH } from '../config/auditoria-tablas.config';
+import {
+  TABLAS_PERMITIDAS_CONTADOR,
+  TABLAS_PERMITIDAS_RRHH,
+} from '../config/auditoria-tablas.config';
 
 /**
  * Helper que construye un filtro base para consultar los registros de auditoría (`audit_log`) según los parámetros proporcionados y el rol del usuario solicitante.
@@ -27,7 +30,9 @@ export interface FiltrosAuditoria {
   hasta?: string;
 }
 
-/** Opciones de interpretación de los filtros. */
+/**
+ * Opciones de interpretación de los filtros.
+ */
 export interface OpcionesFiltroAuditoria {
   /**
    * Interpreta `desde` y `hasta` como días de Lima (UTC-5 fijo): de las 05:00Z del día `desde`
@@ -41,7 +46,7 @@ const DESFASE_LIMA_HORAS = 5;
 
 /**
  * Construye un rango de fechas para filtrar los registros de auditoría según los filtros proporcionados.
- * 
+ *
  * @param filtros - Filtros de auditoría que pueden incluir `desde` y `hasta` para definir el rango de fechas.
  * @param opciones - Opciones de interpretación de los filtros, como si se deben considerar los días en hora de Lima.
  * @returns - Un objeto de filtro de Prisma que representa el rango de fechas para la consulta de auditoría.
@@ -53,7 +58,7 @@ function construirRangoFechas(
   // Si no se especifican los filtros de fecha `desde` y `hasta`, se devuelve un objeto vacío, lo que significa que no se aplicará ningún filtro de rango de fechas.
   if (!filtros.desde && !filtros.hasta) return {};
 
-  // Si se especifica la opción `diasEnHoraLima`, se ajusta el rango de fechas para que considere los días en la zona horaria de Lima (UTC-5). 
+  // Si se especifica la opción `diasEnHoraLima`, se ajusta el rango de fechas para que considere los días en la zona horaria de Lima (UTC-5).
   // Se calcula el inicio del día y el final del día siguiente para establecer el rango.
   if (opciones.diasEnHoraLima) {
     const inicioDia = (fecha: string, sumarDias: number) => {
@@ -133,7 +138,7 @@ function aplicarRestriccionRrhh(
 
 /**
  * Construye el filtro de `audit_log` según los parámetros y el rol de quien consulta.
- * 
+ *
  * @param where - Filtro base de `audit_log`.
  * @param usuario - Usuario autenticado; su rol limita las tablas visibles.
  * @param tablaAfectada - Tabla afectada, si se especifica.
@@ -144,7 +149,6 @@ function aplicarRestriccionRol(
   usuario: UsuarioSolicitanteAuditoria,
   tablaAfectada?: string
 ): Prisma.audit_logWhereInput {
-
   // Se aplican restricciones según el rol del usuario. Los administradores pueden ver todo, RRHH tiene acceso limitado a ciertas tablas, y los contadores solo pueden ver sus propias acciones y las de asistentes.
   if (usuario.rol === 'ADMIN') return where;
 
@@ -153,11 +157,18 @@ function aplicarRestriccionRol(
     return aplicarRestriccionRrhh(where, tablaAfectada);
 
   // Se aplican restricciones según el rol del usuario. Los administradores pueden ver todo, RRHH tiene acceso limitado a ciertas tablas, y los contadores solo pueden ver sus propias acciones y las de asistentes.
+  //Los contadores ven una lista fija de tablas de nómina, aunque la acción la haya hecho RRHH
+  //o el cálculo masivo (AUD-M3). Reemplaza la regla anterior "sus logs y los de ASISTENTE".
   if (usuario.rol === 'CONTADOR') {
-    return {
-      ...where,
-      usuarios: { OR: [{ id: usuario.id }, { rol: 'ASISTENTE' }] },
-    };
+    const permitidas = TABLAS_PERMITIDAS_CONTADOR as readonly string[];
+    if (tablaAfectada && !permitidas.includes(tablaAfectada))
+      throw new ForbiddenException(
+        'Su rol no tiene permiso para auditar la tabla solicitada.'
+      );
+
+    return tablaAfectada
+      ? where
+      : { ...where, tabla_afectada: { in: [...permitidas] } };
   }
 
   throw new ForbiddenException(

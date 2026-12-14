@@ -70,7 +70,10 @@ describe('ActividadAuditoriaQuerySchema', () => {
   });
 
   it('Debe rechazar un tipo de afectado desconocido, un afectado_id que no es UUID y un limit mayor a 100', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       ActividadAuditoriaQuerySchema.safeParse({ afectado_tipo: 'planeta' })
         .success
@@ -86,7 +89,10 @@ describe('ActividadAuditoriaQuerySchema', () => {
 
 describe('Parámetros de ruta de la línea de tiempo', () => {
   it('Debe aceptar un tipo con ID y rechazar la empresa o un ID inválido', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       AfectadoParamsSchema.safeParse({ tipo: 'cargo', id: UUID }).success
     ).toBe(true);
@@ -106,13 +112,14 @@ describe('Parámetros de ruta de la línea de tiempo', () => {
     expect(resultado).toMatchObject({ page: 1, limit: 20 });
   });
 
-  it('ZodValidationPipe debe validar @Param() solo si se activa la validación de ruta', () => {
+  it('Debe validar @Param() solo si se activa la validación de ruta', () => {
     // Arrange
     const pipeNormal = new ZodValidationPipe(AfectadoParamsSchema);
     const pipeRuta = new ZodValidationPipe(AfectadoParamsSchema, false, true);
     const invalido = { tipo: 'planeta', id: 'abc' };
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(pipeNormal.transform(invalido, { type: 'param' })).toBe(invalido);
     expect(() => {
       pipeRuta.transform(invalido, { type: 'param' });

@@ -1,7 +1,17 @@
 //test/modules/core/audit/helpers/presentar-actividad-resumen.spec.ts
 import { FilaActividadAuditoriaSchema } from '@jyp/shared-contracts';
-import { clasificarAccionAuditoria, presentarActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, empleadoBase, ID_CARGO_DESPUES, ID_EMPLEADO, ID_USUARIO } from './fixtures/presentar-actividad.fixture';
+import {
+  clasificarAccionAuditoria,
+  presentarActividad,
+} from '@/modules/core/audit/helpers/presentar-actividad.helper';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  empleadoBase,
+  ID_CARGO_DESPUES,
+  ID_EMPLEADO,
+  ID_USUARIO,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarActividad - resumen y estados', () => {
   describe('resumen y campos modificados', () => {

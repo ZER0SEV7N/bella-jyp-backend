@@ -1,6 +1,16 @@
 //test/modules/core/audit/helpers/presentar-detalle-actividad.spec.ts
 import { presentarDetalleActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, empleadoBase, ID_BANCO, ID_CARGO_DESPUES, ID_DERECHOHABIENTE, ID_EMPLEADO, ID_REGIMEN, ID_USUARIO } from './fixtures/presentar-actividad.fixture';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  empleadoBase,
+  ID_BANCO,
+  ID_CARGO_DESPUES,
+  ID_DERECHOHABIENTE,
+  ID_EMPLEADO,
+  ID_REGIMEN,
+  ID_USUARIO,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarDetalleActividad - cambios y montos', () => {
   describe('detalle de cambios', () => {
@@ -75,7 +85,7 @@ describe('presentarDetalleActividad - cambios y montos', () => {
       expect(porCampo.regimen_salud.despues).toBe('EsSalud regular');
     });
 
-    it('En una creación debe omitir el ID de contexto que ya está en el afectado', async () => {
+    it('Debe validar que en una creación debe omitir el ID de contexto que ya está en el afectado', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = crearFila({
@@ -109,7 +119,7 @@ describe('presentarDetalleActividad - cambios y montos', () => {
       });
     });
 
-    it('No debe tratar como cambio un decimal que solo cambia de formato', async () => {
+    it('Debe garantizar que no debe tratar como cambio un decimal que solo cambia de formato', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = crearFila({
@@ -253,5 +263,4 @@ describe('presentarDetalleActividad - cambios y montos', () => {
       });
     });
   });
-
 });

@@ -1,6 +1,12 @@
 //test/modules/core/audit/helpers/rellenar-plantilla.helper.spec.ts
-import { presentarActividad, rellenarPlantilla } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado } from './fixtures/presentar-actividad.fixture';
+import {
+  presentarActividad,
+  rellenarPlantilla,
+} from '@/modules/core/audit/helpers/presentar-actividad.helper';
+import {
+  crearFila,
+  crearPrismaSimulado,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('rellenarPlantilla - Pruebas Unitarias', () => {
   describe('plantillas de resumen', () => {
@@ -73,5 +79,4 @@ describe('rellenarPlantilla - Pruebas Unitarias', () => {
       expect(resultado.resumen).toBe('Editó el cargo Cargo no disponible');
     });
   });
-
 });

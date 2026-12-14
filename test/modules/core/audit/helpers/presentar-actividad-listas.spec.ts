@@ -1,6 +1,11 @@
 //test/modules/core/audit/helpers/presentar-actividad-listas.spec.ts
 import { presentarDetalleActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, ID_EMPLEADO, ID_JORNADA } from './fixtures/presentar-actividad.fixture';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  ID_EMPLEADO,
+  ID_JORNADA,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarActividad - listas anidadas', () => {
   describe('listas anidadas (horario)', () => {
@@ -187,7 +192,7 @@ describe('presentarActividad - listas anidadas', () => {
       ]);
     });
 
-    it('No debe mostrar el horario si el JSON solo cambió de orden de claves', async () => {
+    it('Debe garantizar que no debe mostrar el horario si el JSON solo cambió de orden de claves', async () => {
       // Arrange
       const { cliente } = crearPrismaSimulado();
       const fila = crearFila({
@@ -230,5 +235,4 @@ describe('presentarActividad - listas anidadas', () => {
       expect(elementos[0].cambios[0]).toMatchObject({ antes: null });
     });
   });
-
 });

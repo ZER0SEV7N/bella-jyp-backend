@@ -1,6 +1,16 @@
 //test/modules/core/audit/helpers/presentar-operaciones-masivas.spec.ts
-import { presentarActividad, presentarDetalleActividad } from '@/modules/core/audit/helpers/presentar-actividad.helper';
-import { crearFila, crearPrismaSimulado, ID_AREA, ID_CARGO_ANTES, ID_EMPLEADO, ID_JORNADA } from './fixtures/presentar-actividad.fixture';
+import {
+  presentarActividad,
+  presentarDetalleActividad,
+} from '@/modules/core/audit/helpers/presentar-actividad.helper';
+import {
+  crearFila,
+  crearPrismaSimulado,
+  ID_AREA,
+  ID_CARGO_ANTES,
+  ID_EMPLEADO,
+  ID_JORNADA,
+} from './fixtures/presentar-actividad.fixture';
 
 describe('presentarActividad - operaciones masivas', () => {
   describe('operaciones masivas', () => {
@@ -61,5 +71,4 @@ describe('presentarActividad - operaciones masivas', () => {
       expect(mock.empleados.findMany).not.toHaveBeenCalled();
     });
   });
-
 });

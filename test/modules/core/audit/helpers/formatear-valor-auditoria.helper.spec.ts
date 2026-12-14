@@ -1,5 +1,8 @@
 //test/modules/core/audit/helpers/formatear-valor-auditoria.helper.spec.ts
-import { crearNombresResueltosVacios, formatearValorAuditoria } from '@/modules/core/audit/helpers/formatear-valor-auditoria.helper';
+import {
+  crearNombresResueltosVacios,
+  formatearValorAuditoria,
+} from '@/modules/core/audit/helpers/formatear-valor-auditoria.helper';
 
 describe('formatearValorAuditoria - valores compuestos', () => {
   describe('formato de respaldo de valores compuestos', () => {

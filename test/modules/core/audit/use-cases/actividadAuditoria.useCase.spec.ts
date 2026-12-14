@@ -125,6 +125,7 @@ describe('ListarActividadUseCase', () => {
     const useCase = new ListarActividadUseCase(prisma);
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute(
         { page: 1, limit: 50, tabla_afectada: 'usuarios' },
@@ -139,6 +140,7 @@ describe('ListarActividadUseCase', () => {
     const useCase = new ListarActividadUseCase(prisma);
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute({ page: 1, limit: 50 }, { id: 'u1', rol: 'EMPLEADO' })
     ).rejects.toThrow(ForbiddenException);
@@ -184,6 +186,7 @@ describe('ObtenerActividadPorIdUseCase', () => {
     const useCase = new ObtenerActividadPorIdUseCase(prisma);
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute(filaContrato.id, { id: 'u1', rol: 'RRHH' })
     ).rejects.toThrow(NotFoundException);
