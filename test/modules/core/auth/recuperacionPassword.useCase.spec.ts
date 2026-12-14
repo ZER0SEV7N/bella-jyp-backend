@@ -99,31 +99,31 @@ describe('RecuperacionPasswordUseCases', () => {
   //MÉTODO: SOLICITAR
   //=========================================================================
   describe('solicitar()', () => {
-    it('Debería retornar un mensaje genérico si el usuario no existe (Prevención de Enumeración)', async () => {
-      //Arrange: Simular que no existe un usuario con el documento proporcionado
+    it('Debe retornar un mensaje genérico si el usuario no existe (Prevención de Enumeración)', async () => {
+      // Arrange: Simular que no existe un usuario con el documento proporcionado
       mockPrisma.usuarios.findFirst.mockResolvedValue(null);
 
-      //Act: Ejecutar el método solicitar con un documento que no existe
+      // Act: Ejecutar el método solicitar con un documento que no existe
       const result = await useCase.solicitar({ nro_documento: '0000' });
 
-      //Assert: Verificar que se retorne el mensaje genérico y que no se haya intentado crear un token
+      // Assert: Verificar que se retorne el mensaje genérico y que no se haya intentado crear un token
       expect(result.message).toBe(
         'Si el documento es válido, se enviarán las instrucciones.'
       );
       expect(mockPrisma.tokens_seguridad.create).not.toHaveBeenCalled(); // Verifica que no se guarde nada
     });
 
-    it('Debería retornar el mensaje genérico sin crear token ni enviar correo si el usuario existe pero no tiene email', async () => {
-      //Arrange: Simular que existe un usuario con el documento proporcionado pero sin email
+    it('Debe retornar el mensaje genérico sin crear token ni enviar correo si el usuario existe pero no tiene email', async () => {
+      // Arrange: Simular que existe un usuario con el documento proporcionado pero sin email
       mockPrisma.usuarios.findFirst.mockResolvedValue({
         id: 'user-1',
         email: null,
       });
 
-      //Act: Ejecutar el método solicitar para un usuario sin correo registrado
+      // Act: Ejecutar el método solicitar para un usuario sin correo registrado
       const result = await useCase.solicitar({ nro_documento: '7011' });
 
-      //Assert: Respuesta uniforme anti-enumeración y sin generación de token ni despacho
+      // Assert: Respuesta uniforme anti-enumeración y sin generación de token ni despacho
       expect(result.message).toBe(
         'Si el documento es válido, se enviarán las instrucciones.'
       );
@@ -131,8 +131,8 @@ describe('RecuperacionPasswordUseCases', () => {
       expect(integraciones.crearEnTransaccion).not.toHaveBeenCalled();
     });
 
-    it('Debería crear el token, disparar el webhook y retornar el mensaje de éxito (Happy Path)', async () => {
-      //Arrange: Simular que existe un usuario con el documento proporcionado y con email
+    it('Debe crear el token, disparar el webhook y retornar el mensaje de éxito (Happy Path)', async () => {
+      // Arrange: Simular que existe un usuario con el documento proporcionado y con email
       mockPrisma.usuarios.findFirst.mockResolvedValue({
         id: 'user-1',
         email: 'test@jyp.com',
@@ -143,10 +143,10 @@ describe('RecuperacionPasswordUseCases', () => {
       });
       (axios.post as jest.Mock).mockResolvedValue({}); //Simular que el webhook de n8n responde correctamente
 
-      //Act: Ejecutar el método solicitar con un documento válido
+      // Act: Ejecutar el método solicitar con un documento válido
       const result = await useCase.solicitar({ nro_documento: '7011' });
 
-      //Assert: Verificar que se retorne el mensaje genérico, que se haya creado el token y que se haya disparado el webhook
+      // Assert: Verificar que se retorne el mensaje genérico, que se haya creado el token y que se haya disparado el webhook
       expect(result.message).toBe(
         'Si el documento es válido, se enviarán las instrucciones.'
       );
@@ -176,8 +176,8 @@ describe('RecuperacionPasswordUseCases', () => {
       nueva_password: 'newPass123!',
     };
 
-    it('Debería actualizar la contraseña si el token es válido y no está expirado', async () => {
-      //Arrange: Simular que el token existe, no ha sido usado, es del propósito correcto y no está expirado
+    it('Debe actualizar la contraseña si el token es válido y no está expirado', async () => {
+      // Arrange: Simular que el token existe, no ha sido usado, es del propósito correcto y no está expirado
       const mockTokenRecord = {
         id: 'tokenId',
         usuario_id: 'user-1',
@@ -189,42 +189,44 @@ describe('RecuperacionPasswordUseCases', () => {
       };
       mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(mockTokenRecord);
 
-      //Act: Ejecutar el método restablecer con el payload válido
+      // Act: Ejecutar el método restablecer con el payload válido
       const result = await useCase.restablecer(payload);
 
-      //Assert: Verificar que se retorne el mensaje de éxito y que se hayan ejecutado las actualizaciones en la transacción
+      // Assert: Verificar que se retorne el mensaje de éxito y que se hayan ejecutado las actualizaciones en la transacción
       expect(result.message).toBe('Contraseña actualizada correctamente.');
       expect(mockPrisma.$transaction).toHaveBeenCalled(); // Verifica que se ejecutaron los Updates
     });
 
-    it('Debería lanzar error si el token no existe, ya fue usado, o el propósito es incorrecto', async () => {
+    it('Debe lanzar error si el token no existe, ya fue usado, o el propósito es incorrecto', async () => {
       //Caso: Token no existe
-      //Arrange: Simular que no existe un token con el ID proporcionado
+      // Arrange: Simular que no existe un token con el ID proporcionado
       mockPrisma.tokens_seguridad.findUnique.mockResolvedValue({
         usado: true,
         proposito: 'RESET_PASSWORD',
       });
 
-      //Act & Assert: Ejecutar el método restablecer y esperar que lance BadRequestException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.restablecer(payload)).rejects.toThrow(
         BadRequestException
       );
 
       //Caso: Propósito incorrecto (Ej. intentan usar un Refresh Token para cambiar la clave)
-      //Arrange: Simular que el token existe pero es de propósito incorrecto
+      // Arrange: Simular que el token existe pero es de propósito incorrecto
       mockPrisma.tokens_seguridad.findUnique.mockResolvedValue({
         usado: false,
         proposito: 'REFRESH_TOKEN',
       });
 
-      //Act & Assert: Ejecutar el método restablecer y esperar que lance BadRequestException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.restablecer(payload)).rejects.toThrow(
         BadRequestException
       );
     });
 
-    it('Debería lanzar error si el token está expirado', async () => {
-      //Arrange: Simular que el token existe pero está expirado
+    it('Debe lanzar error si el token está expirado', async () => {
+      // Arrange: Simular que el token existe pero está expirado
       const mockTokenRecord = {
         usado: false,
         proposito: 'RESET_PASSWORD',
@@ -233,14 +235,15 @@ describe('RecuperacionPasswordUseCases', () => {
       };
       mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(mockTokenRecord);
 
-      //Act & Assert: Ejecutar el método restablecer y esperar que lance BadRequestException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.restablecer(payload)).rejects.toThrow(
         BadRequestException
       );
     });
 
-    it('Debería lanzar error si la firma (hash) del token no coincide', async () => {
-      //Arrange: Simular que el token existe pero la firma no coincide
+    it('Debe lanzar error si la firma (hash) del token no coincide', async () => {
+      // Arrange: Simular que el token existe pero la firma no coincide
       const mockTokenRecord = {
         usado: false,
         proposito: 'RESET_PASSWORD',
@@ -249,12 +252,14 @@ describe('RecuperacionPasswordUseCases', () => {
       };
       mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(mockTokenRecord);
 
-      //Act & Assert: Ejecutar el método restablecer y esperar que lance BadRequestException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       const invalidPayload = {
         token_compuesto:
           '0198f123-4567-7000-8000-000000000001.' + 'b'.repeat(64),
         nueva_password: 'hack',
       };
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.restablecer(invalidPayload)).rejects.toThrow(
         BadRequestException
       );
@@ -262,9 +267,9 @@ describe('RecuperacionPasswordUseCases', () => {
   });
 });
 
-/** Regresiones de seguridad añadidas sin sustituir los escenarios existentes. */
+// Regresiones de seguridad añadidas sin sustituir los escenarios existentes.
 describe('RecuperacionPasswordUseCases - consumo único', () => {
-  it('No cambia la contraseña si otra solicitud consumió el token antes del commit', async () => {
+  it('Debe garantizar que no cambia la contraseña si otra solicitud consumió el token antes del commit', async () => {
     // Arrange: token válido al leerlo; la actualización condicional ya no obtiene la concesión.
     const prisma: {
       tokens_seguridad: { findUnique: jest.Mock; updateMany: jest.Mock };
@@ -296,7 +301,7 @@ describe('RecuperacionPasswordUseCases - consumo único', () => {
     expect(prisma.usuarios.update).not.toHaveBeenCalled();
   });
 
-  it('Rechaza un UUID malformado antes de consultar PostgreSQL', async () => {
+  it('Debe rechazar un UUID malformado antes de consultar PostgreSQL', async () => {
     // Arrange: un identificador con longitud correcta pero sin la estructura de un UUID.
     const prisma = { tokens_seguridad: { findUnique: jest.fn() } };
     const caso = new RecuperacionPasswordUseCases(prisma as never, {} as never);

@@ -53,8 +53,8 @@ describe('LoginUseCase', () => {
   //Despues de cada prueba, limpiar los mocks
   afterEach(() => jest.clearAllMocks());
 
-  it('Deberia retornar un Access Token y Refresh Token cuando las credenciales son correctas', async () => {
-    //Arrange: Configurar los datos de prueba y los mocks
+  it('Debe retornar un Access Token y Refresh Token cuando las credenciales son correctas', async () => {
+    // Arrange: Configurar los datos de prueba y los mocks
     const mockUser = {
       id: 'uuid-123',
       password_hash: 'hashed_correctPassword', // Simula clave correcta
@@ -77,9 +77,9 @@ describe('LoginUseCase', () => {
       password: 'correctPassword',
     });
 
-    //Assert: Verificamos resultados
-    expect(result.accessToken).toBeDefined();
-    expect(result.refreshToken).toBeDefined();
+    // Assert: Verificamos resultados
+    expect(result.accessToken).toBe('access_token_mock');
+    expect(result.refreshToken).toBe('refresh_token_mock');
     expect(result.usuario.rol).toBe('ADMIN');
 
     //Verificar que los mocks fueron llamados correctamente
@@ -94,11 +94,12 @@ describe('LoginUseCase', () => {
     });
   });
 
-  it('Debería lanzar UnauthorizedException si el usuario no existe', async () => {
-    //Arrange: Prisma no encuentra el registro
+  it('Debe lanzar UnauthorizedException si el usuario no existe', async () => {
+    // Arrange: Prisma no encuentra el registro
     mockPrisma.usuarios.findFirst.mockResolvedValue(null);
 
-    //Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute({
         tipo_documento: 'DNI',
@@ -115,8 +116,8 @@ describe('LoginUseCase', () => {
     ).rejects.toThrow('Unauthorized Exception');
   });
 
-  it('Debería lanzar UnauthorizedException si la contraseña es incorrecta (validado por el Smart Mock)', async () => {
-    //Arrange: Prisma SÍ encuentra al usuario
+  it('Debe lanzar UnauthorizedException si la contraseña es incorrecta (validado por el Smart Mock)', async () => {
+    // Arrange: Prisma SÍ encuentra al usuario
     const mockUser = {
       id: 'uuid-123',
       activo: true,
@@ -126,7 +127,8 @@ describe('LoginUseCase', () => {
     };
     mockPrisma.usuarios.findFirst.mockResolvedValue(mockUser);
 
-    //Act & Assert: Enviamos una clave incorrecta. El Smart Mock de Argon2 devolverá false.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute({
         tipo_documento: 'DNI',
@@ -136,11 +138,12 @@ describe('LoginUseCase', () => {
     ).rejects.toThrow(UnauthorizedException);
   });
 
-  it('Debería lanzar UnauthorizedException si el usuario está inactivo (Soft Delete o Suspensión)', async () => {
-    //Arrange: Prisma encuentra al usuario, pero está despedido (activo: false)
+  it('Debe lanzar UnauthorizedException si el usuario está inactivo (Soft Delete o Suspensión)', async () => {
+    // Arrange: Prisma encuentra al usuario, pero está despedido (activo: false)
     mockPrisma.usuarios.findFirst.mockResolvedValue(null);
 
-    //Act & Assert: Incluso si la clave es correcta, debe rebotar
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute({
         tipo_documento: 'DNI',

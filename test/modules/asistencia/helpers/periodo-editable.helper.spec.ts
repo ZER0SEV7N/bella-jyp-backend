@@ -5,7 +5,7 @@ import {
   validarJornadaSinPeriodosCerrados,
 } from '@/modules/asistencia/helpers/periodo-editable.helper';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('periodo-editable.helper', () => {
   const crearTx = () => ({
     incidencias_mes: {
@@ -19,7 +19,7 @@ describe('periodo-editable.helper', () => {
     },
   });
 
-  it('listarPeriodosCerrados combina incidencias aprobadas y planillas no abiertas sin duplicados y ordenados', async () => {
+  it('Debe validar que listarPeriodosCerrados combina incidencias aprobadas y planillas no abiertas sin duplicados y ordenados', async () => {
     // Arrange: dos meses cerrados por incidencias aprobadas y otro por planilla cerrada, con uno repetido.
     const tx = crearTx();
     tx.incidencias_mes.findMany.mockResolvedValue([
@@ -59,13 +59,14 @@ describe('periodo-editable.helper', () => {
     await expect(listarPeriodosCerrados(tx as never, [])).resolves.toEqual([]);
   });
 
-  it('validarFechaSinPeriodoCerrado lanza ConflictException con detalle cuando hay aprobados o planilla cerrada', async () => {
+  it('Debe validar que validarFechaSinPeriodoCerrado lanza ConflictException con detalle cuando hay aprobados o planilla cerrada', async () => {
     // Arrange: período con 3 colaboradores aprobados.
     const tx = crearTx();
     tx.incidencias_mes.count.mockResolvedValue(3);
     tx.historial_planillas.findFirst.mockResolvedValue(null);
 
-    // Act & Assert: rechaza con título y detalle esperados.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       validarFechaSinPeriodoCerrado(tx as never, '2026-07-23')
     ).rejects.toThrow(ConflictException);
@@ -81,13 +82,14 @@ describe('periodo-editable.helper', () => {
     }
   });
 
-  it('validarJornadaSinPeriodosCerrados rechaza si existe período cerrado igual o posterior a desde', async () => {
+  it('Debe validar que validarJornadaSinPeriodosCerrados rechaza si existe período cerrado igual o posterior a desde', async () => {
     // Arrange: sin incidencias aprobadas, pero con planilla cerrada en un mes posterior.
     const tx = crearTx();
     tx.incidencias_mes.findFirst.mockResolvedValue(null);
     tx.historial_planillas.findFirst.mockResolvedValue({ periodo: '2026-11' });
 
-    // Act & Assert: rechaza el cambio de jornada.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       validarJornadaSinPeriodosCerrados(tx as never, 'emp-1', '2026-09-15')
     ).rejects.toThrow(ConflictException);

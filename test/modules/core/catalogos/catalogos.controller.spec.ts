@@ -5,9 +5,7 @@ import { CatalogosController } from '@/modules/core/catalogos/controller/catalog
 import { ListarTiposDocumentoUseCase } from '@/modules/core/catalogos/use-cases/listarTiposDocumento.useCase';
 import { ObtenerCatalogosUseCase } from '@/modules/core/catalogos/use-cases/obtenerCatalogos.useCase';
 
-/**
- * Pruebas del endpoint de tipos de documento (CAT-M3).
- */
+// * Pruebas del endpoint de tipos de documento (CAT-M3).
 describe('CatalogosController - tipos de documento', () => {
   let controller: CatalogosController;
   const listarTiposDocumento = { execute: jest.fn() };

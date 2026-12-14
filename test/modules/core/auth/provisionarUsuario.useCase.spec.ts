@@ -44,8 +44,8 @@ describe('ProvisionarUsuarioUseCase', () => {
   //Limpiar los mocks después de cada prueba
   afterEach(() => jest.clearAllMocks()); //Limpiar todos los mocks después de cada prueba
 
-  it('Deberia crear un usuario exitosamente', async () => {
-    //Arrange: Configurar los mocks para simular la existencia del empleado y la creación del usuario
+  it('Debe crear un usuario exitosamente', async () => {
+    // Arrange: Configurar los mocks para simular la existencia del empleado y la creación del usuario
     const dto: Parameters<ProvisionarUsuarioUseCase['execute']>[0] = {
       tipo_documento: 'DNI',
       nro_documento: '12345678',
@@ -66,10 +66,10 @@ describe('ProvisionarUsuarioUseCase', () => {
       empleados: { nro_documento: '12345678', tipo_documento: 'DNI' },
     });
 
-    //Act: Ejecutar el caso de uso
+    // Act: Ejecutar el caso de uso
     const result = await useCase.execute(dto);
 
-    //Assert: Verificar que el resultado sea el esperado y que los métodos de Prisma se llamaron correctamente
+    // Assert: Verificar que el resultado sea el esperado y que los métodos de Prisma se llamaron correctamente
     expect(result.id).toBe('user-123');
     expect(result.rol).toBe('ASISTENTE');
     expect(result.nro_documento).toBe('12345678');
@@ -79,8 +79,8 @@ describe('ProvisionarUsuarioUseCase', () => {
     expect(mockPrisma.usuarios.create).toHaveBeenCalled();
   });
 
-  it('Deberia lanzar NotFoundException si el empleado no existe en RRHH', async () => {
-    //Arrange: Configurar el mock para simular que el empleado no existe
+  it('Debe lanzar NotFoundException si el empleado no existe en RRHH', async () => {
+    // Arrange: Configurar el mock para simular que el empleado no existe
     const dto: Parameters<ProvisionarUsuarioUseCase['execute']>[0] = {
       tipo_documento: 'DNI',
       nro_documento: '99999999',
@@ -90,12 +90,13 @@ describe('ProvisionarUsuarioUseCase', () => {
     };
     mockPrisma.empleados.findUnique.mockResolvedValue(null); //Simular que el empleado no existe
 
-    //Act & Assert: Ejecutar el caso de uso y verificar que se lance la excepción esperada
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(useCase.execute(dto)).rejects.toThrow(NotFoundException);
   });
 
-  it('Deberia lanzar ConflictException si ya existe un usuario con el mismo email', async () => {
-    //Arrange: Configurar los mocks para simular la existencia del empleado y un usuario con el mismo email
+  it('Debe lanzar ConflictException si ya existe un usuario con el mismo email', async () => {
+    // Arrange: Configurar los mocks para simular la existencia del empleado y un usuario con el mismo email
     const dto: Parameters<ProvisionarUsuarioUseCase['execute']>[0] = {
       tipo_documento: 'DNI',
       nro_documento: '12345678',
@@ -116,12 +117,13 @@ describe('ProvisionarUsuarioUseCase', () => {
       empleados: { nro_documento: '12345678', tipo_documento: 'DNI' },
     });
 
-    //Act & Assert: Ejecutar el caso de uso y verificar que se lance la excepción esperada
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(useCase.execute(dto)).rejects.toThrow(ConflictException);
   });
 
-  it('Deberia lanzar ForbiddenException si RRHH intenta crear un ADMIN (AUTH-F1)', async () => {
-    //Arrange: RRHH solo puede crear ASISTENTE y EMPLEADO
+  it('Debe lanzar ForbiddenException si RRHH intenta crear un ADMIN (AUTH-F1)', async () => {
+    // Arrange: RRHH solo puede crear ASISTENTE y EMPLEADO
     const dto: Parameters<ProvisionarUsuarioUseCase['execute']>[0] = {
       tipo_documento: 'DNI',
       nro_documento: '12345678',
@@ -130,7 +132,8 @@ describe('ProvisionarUsuarioUseCase', () => {
       rol: 'ADMIN',
     };
 
-    //Act & Assert: la jerarquía se valida antes de consultar la base de datos
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(useCase.execute(dto, 'RRHH')).rejects.toThrow(
       ForbiddenException
     );

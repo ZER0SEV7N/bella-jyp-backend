@@ -1,10 +1,10 @@
 import { EsquemaAsistenciaService } from '@/modules/asistencia/services/esquema-asistencia.service';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('EsquemaAsistenciaService', () => {
   const prisma = { $queryRaw: jest.fn() };
   const caso = new EsquemaAsistenciaService(prisma as never);
-  it('no arranca si faltan las protecciones críticas', async () => {
+  it('Debe garantizar que no arranca si faltan las protecciones críticas', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.$queryRaw
       .mockResolvedValueOnce([{ instalada: true }])

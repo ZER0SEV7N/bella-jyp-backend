@@ -2,7 +2,7 @@ import { IncidenciasController } from '@/modules/asistencia/controller/incidenci
 import { actorSolicitud } from '@/common/utils/actor-operacion.util';
 import 'reflect-metadata';
 
-/** Unitarias del controlador. Los pipes y las guardias HTTP se comprueban en integración. */
+// Unitarias del controlador. Los pipes y las guardias HTTP se comprueban en integración.
 describe('IncidenciasController', () => {
   const generarIncidenciasMesUseCase = { execute: jest.fn() };
   const aprobarIncidenciasUseCase = { execute: jest.fn() };
@@ -18,7 +18,7 @@ describe('IncidenciasController', () => {
     contarIncidenciasMesUseCase as never
   );
   beforeEach(() => jest.clearAllMocks());
-  it('generarCierre: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar generarCierre: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -47,7 +47,7 @@ describe('IncidenciasController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('generarCierre: propaga el error sin informar éxito', async () => {
+  it('Debe validar generarCierre: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -66,7 +66,7 @@ describe('IncidenciasController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('aprobarIncidencias: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar aprobarIncidencias: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -92,7 +92,7 @@ describe('IncidenciasController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
-  it('aprobarIncidencias: propaga el error sin informar éxito', async () => {
+  it('Debe validar aprobarIncidencias: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };
     const req = {
@@ -111,7 +111,7 @@ describe('IncidenciasController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('listarIncidencias: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar listarIncidencias: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const query = {
       empleado_id: 'empleado',
@@ -131,7 +131,7 @@ describe('IncidenciasController', () => {
     expect(listarIncidenciasMesUseCase.execute).toHaveBeenCalledWith(query);
     expect(resultado).toEqual(esperado);
   });
-  it('listarIncidencias: propaga el error sin informar éxito', async () => {
+  it('Debe validar listarIncidencias: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const query = {
       empleado_id: 'empleado',
@@ -147,7 +147,7 @@ describe('IncidenciasController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
-  it('totales: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar totales: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar la consulta de totales por período y área.
     const query = { periodo: '2026-09', area_id: 'area-1' };
     const esperado = { PENDIENTE: 3, APROBADO: 5, RECHAZADO: 1 };
@@ -158,7 +158,7 @@ describe('IncidenciasController', () => {
     expect(contarIncidenciasMesUseCase.execute).toHaveBeenCalledWith(query);
     expect(resultado).toEqual(esperado);
   });
-  it('totales: propaga el error sin informar éxito', async () => {
+  it('Debe validar totales: propaga el error sin informar éxito', async () => {
     // Arrange: simular un fallo al contar totales.
     const query = { periodo: '2026-09' };
     const error = new Error('Operación rechazada');
@@ -170,7 +170,7 @@ describe('IncidenciasController', () => {
     // Assert: conservar el error original.
     await expect(operacion).rejects.toBe(error);
   });
-  it('obtenerPorId: conserva los parámetros y el resultado del caso de uso', async () => {
+  it('Debe validar obtenerPorId: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const id = '019a0000-0001-7000-8000-000000000001';
     const esperado = {
@@ -186,7 +186,7 @@ describe('IncidenciasController', () => {
     expect(listarIncidenciasMesUseCase.obtenerPorId).toHaveBeenCalledWith(id);
     expect(resultado).toEqual(esperado);
   });
-  it('obtenerPorId: propaga el error sin informar éxito', async () => {
+  it('Debe validar obtenerPorId: propaga el error sin informar éxito', async () => {
     // Arrange: simular una regla de negocio rechazada por el caso de uso.
     const id = '019a0000-0001-7000-8000-000000000001';
     const error = new Error('Operación rechazada');

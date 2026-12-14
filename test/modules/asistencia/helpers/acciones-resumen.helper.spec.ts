@@ -5,7 +5,7 @@ import {
   type ResumenEvaluable,
 } from '@/modules/asistencia/helpers/acciones-resumen.helper';
 
-/** Prueba aislada: Arrange prepara datos; Act evalúa acciones; Assert verifica motivos y prioridades. */
+// Prueba aislada: Arrange prepara datos; Act evalúa acciones; Assert verifica motivos y prioridades.
 describe('acciones-resumen.helper', () => {
   const basePendienteValido: ResumenEvaluable = {
     estado: 'PENDIENTE',
@@ -17,7 +17,9 @@ describe('acciones-resumen.helper', () => {
     },
   };
 
-  it('permite aprobar y rechazar cuando el resumen está pendiente y válido (sin planilla o con planilla abierta)', () => {
+  it('Debe permitir aprobar y rechazar cuando el resumen está pendiente y válido (sin planilla o con planilla abierta)', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Assert: comprobar el resultado y las interacciones.
     expect(calcularAccionesResumen(basePendienteValido)).toEqual({
       aprobar: null,
       rechazar: null,
@@ -40,9 +42,12 @@ describe('acciones-resumen.helper', () => {
     expect(() =>
       validarAccionResumen(basePendienteValido, 'rechazar')
     ).not.toThrow();
+    // Act: ejecutar la operación del componente.
   });
 
-  it('permite reabrir cuando el resumen está aprobado o rechazado', () => {
+  it('Debe permitir reabrir cuando el resumen está aprobado o rechazado', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       calcularAccionesResumen({ ...basePendienteValido, estado: 'APROBADO' })
     ).toEqual({
@@ -64,10 +69,13 @@ describe('acciones-resumen.helper', () => {
         'reabrir'
       )
     ).not.toThrow();
+    // Act: ejecutar la operación del componente.
   });
 
-  it('bloquea todas las acciones cuando la planilla ya no está abierta', () => {
+  it('Debe bloquear todas las acciones cuando la planilla ya no está abierta', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     for (const estadoPlanilla of ['EN_REVISION', 'CONGELADO', 'DECLARADO']) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(
         calcularAccionesResumen(basePendienteValido, estadoPlanilla)
       ).toEqual({
@@ -79,9 +87,11 @@ describe('acciones-resumen.helper', () => {
           'La planilla de este mes ya no está abierta: no se puede cambiar su asistencia.',
       });
     }
+    // Act: ejecutar la operación del componente.
   });
 
-  it('prioriza resumen desactualizado antes que días sin jornada, pendientes o incompleto', () => {
+  it('Debe priorizar resumen desactualizado antes que días sin jornada, pendientes o incompleto', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const resumen: ResumenEvaluable = {
       estado: 'PENDIENTE',
       vigente: false,
@@ -92,12 +102,16 @@ describe('acciones-resumen.helper', () => {
       },
     };
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(calcularAccionesResumen(resumen).aprobar).toBe(
       'El resumen está desactualizado: actualízalo para poder aprobarlo.'
     );
+    // Act: ejecutar la operación del componente.
   });
 
-  it('detecta días sin jornada asignada en singular y plural antes que pendientes', () => {
+  it('Debe detectar días sin jornada asignada en singular y plural antes que pendientes', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
     const conUnDia = calcularAccionesResumen({
       ...basePendienteValido,
       pendientes: 3,
@@ -109,6 +123,7 @@ describe('acciones-resumen.helper', () => {
         ],
       },
     });
+    // Assert: comprobar el resultado y las interacciones.
     expect(conUnDia.aprobar).toBe(
       'Hay 1 día sin jornada asignada: asigna una jornada y actualiza el resumen para poder aprobarlo.'
     );
@@ -128,7 +143,8 @@ describe('acciones-resumen.helper', () => {
     );
   });
 
-  it('tolera formas inválidas de detalle JSON sin fallar', () => {
+  it('Debe tolerar formas inválidas de detalle JSON sin fallar', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     for (const detalle of [
       undefined,
       null,
@@ -137,13 +153,17 @@ describe('acciones-resumen.helper', () => {
       { dias: 'no-array' },
       { dias: [null, 123, { alertas: 'no-array' }] },
     ]) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(
         calcularAccionesResumen({ ...basePendienteValido, detalle }).aprobar
       ).toBeNull();
     }
+    // Act: ejecutar la operación del componente.
   });
 
-  it('reporta días pendientes en singular y plural antes que mes incompleto', () => {
+  it('Debe reportar días pendientes en singular y plural antes que mes incompleto', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       calcularAccionesResumen({
         ...basePendienteValido,
@@ -159,9 +179,12 @@ describe('acciones-resumen.helper', () => {
         completo: false,
       }).aprobar
     ).toBe('Hay 4 días por resolver antes de aprobar.');
+    // Act: ejecutar la operación del componente.
   });
 
-  it('bloquea aprobar cuando todavía hay días sin evaluar', () => {
+  it('Debe bloquear aprobar cuando todavía hay días sin evaluar', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Assert: comprobar el resultado y las interacciones.
     expect(
       calcularAccionesResumen({
         ...basePendienteValido,
@@ -170,13 +193,16 @@ describe('acciones-resumen.helper', () => {
     ).toBe(
       'Todavía hay días sin evaluar: se podrá aprobar cuando el mes esté completo.'
     );
+    // Act: ejecutar la operación del componente.
   });
 
-  it('validarAccionResumen lanza ConflictException con título y detalle, con o sin prefijo', () => {
+  it('Debe validar que validarAccionResumen lanza ConflictException con título y detalle, con o sin prefijo', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     try {
       validarAccionResumen(basePendienteValido, 'reabrir');
       throw new Error('Debió lanzar ConflictException');
     } catch (error) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toEqual({
         title: 'Acción no permitida',
@@ -198,5 +224,6 @@ describe('acciones-resumen.helper', () => {
         detail: 'El colaborador emp-1: El resumen ya está pendiente.',
       });
     }
+    // Act: ejecutar la operación del componente.
   });
 });

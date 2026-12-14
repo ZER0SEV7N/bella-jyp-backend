@@ -7,9 +7,7 @@ jest.mock('@/common/utils/uuid.util', () => ({
   IdentityGenerator: { generateId: jest.fn(() => 'vinculo-generado') },
 }));
 
-/**
- * Pruebas unitarias del helper que abre el vínculo laboral inicial (EMP-M4).
- */
+// * Pruebas unitarias del helper que abre el vínculo laboral inicial (EMP-M4).
 describe('registrarVinculoLaboralInicial - Pruebas Unitarias', () => {
   const tx = {
     vinculo_laboral: {

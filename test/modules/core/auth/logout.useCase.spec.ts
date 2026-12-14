@@ -7,7 +7,7 @@ import { REDIS_CLIENT } from '@/common/cls/redis.constants';
 
 /**
  * Pruebas unitarias para el caso de uso de cierre de sesión (LogoutUseCase).
- * Se simula el comportamiento de las dependencias externas (PrismaService, JwtService y Redis) 
+ * Se simula el comportamiento de las dependencias externas (PrismaService, JwtService y Redis)
  * para verificar que el caso de uso maneja correctamente la lógica de invalidación de tokens.
  * Se incluyen pruebas para los escenarios de éxito, así como validaciones de negocio y tolerancia a fallos.
  */
@@ -28,8 +28,8 @@ describe('LogoutUseCase - Pruebas Unitarias de Cierre de Sesión', () => {
         LogoutUseCase,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwt },
-        { provide: REDIS_CLIENT, useValue: mockRedis }
-      ]
+        { provide: REDIS_CLIENT, useValue: mockRedis },
+      ],
     }).compile();
 
     useCase = module.get<LogoutUseCase>(LogoutUseCase);
@@ -39,15 +39,14 @@ describe('LogoutUseCase - Pruebas Unitarias de Cierre de Sesión', () => {
 
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe invalidar tokens_seguridad en PostgreSQL y añadir el Access Token a la lista negra de Redis', async () => {
-      //Arrange: Mockear la decodificación de los tokens y la respuesta de Prisma y Redis
+      // Arrange: Mockear la decodificación de los tokens y la respuesta de Prisma y Redis
       const refreshToken = 'sample-refresh-token';
       const accessToken = 'sample-access-token';
 
       //Simular la decodificación de los tokens para obtener el ID del usuario y el tiempo de expiración
       mockJwt.verify.mockImplementation((token: string) => {
-        if (token === refreshToken) 
-          return { sub: 'user-uuid-1' };
-        
+        if (token === refreshToken) return { sub: 'user-uuid-1' };
+
         //Simular la decodificación del Access Token para obtener el tiempo de expiración
         if (token === accessToken) {
           const ahoraSegundos = Math.floor(Date.now() / 1000);
@@ -60,17 +59,17 @@ describe('LogoutUseCase - Pruebas Unitarias de Cierre de Sesión', () => {
       mockPrisma.tokens_seguridad.updateMany.mockResolvedValue({ count: 1 });
       mockRedis.set.mockResolvedValue('OK');
 
-      //Act: Ejecutar el caso de uso de cierre de sesión
+      // Act: Ejecutar el caso de uso de cierre de sesión
       await useCase.execute(refreshToken, accessToken);
 
-      //Assert: Verificar que se haya llamado a Prisma y Redis con los parámetros correctos
+      // Assert: Verificar que se haya llamado a Prisma y Redis con los parámetros correctos
       expect(mockPrisma.tokens_seguridad.updateMany).toHaveBeenCalledWith({
         where: {
           usuario_id: 'user-uuid-1',
           proposito: 'REFRESH_TOKEN',
-          usado: false
+          usado: false,
         },
-        data: { usado: true }
+        data: { usado: true },
       });
 
       //Verificar que se haya llamado a Redis para añadir el Access Token a la lista negra con el tiempo de expiración correcto
@@ -83,38 +82,41 @@ describe('LogoutUseCase - Pruebas Unitarias de Cierre de Sesión', () => {
     });
 
     it('Debe procesar la invalidación únicamente en PostgreSQL si no se proporciona Access Token', async () => {
-      //Arrange: Mockear la decodificación del Refresh Token y la respuesta de Prisma
+      // Arrange: Mockear la decodificación del Refresh Token y la respuesta de Prisma
       const refreshToken = 'sample-refresh-token';
       mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1' });
       mockPrisma.tokens_seguridad.updateMany.mockResolvedValue({ count: 1 });
 
-      //Act: Ejecutar el caso de uso de cierre de sesión solo con Refresh Token
+      // Act: Ejecutar el caso de uso de cierre de sesión solo con Refresh Token
       await useCase.execute(refreshToken, undefined);
 
-      //Assert: Verificar que se haya llamado a Prisma para invalidar el Refresh Token y que Redis no haya sido llamado
+      // Assert: Verificar que se haya llamado a Prisma para invalidar el Refresh Token y que Redis no haya sido llamado
       expect(mockPrisma.tokens_seguridad.updateMany).toHaveBeenCalledWith({
         where: {
           usuario_id: 'user-uuid-1',
           proposito: 'REFRESH_TOKEN',
-          usado: false
+          usado: false,
         },
-        data: { usado: true }
+        data: { usado: true },
       });
       expect(mockRedis.set).not.toHaveBeenCalled();
     });
 
     it('Debe agregar el Access Token a Redis sin alterar BD si no se envía Refresh Token', async () => {
-      //Arrange: Mockear la decodificación del Access Token y la respuesta de Redis
+      // Arrange: Mockear la decodificación del Access Token y la respuesta de Redis
       const accessToken = 'sample-access-token';
       const ahoraSegundos = Math.floor(Date.now() / 1000);
 
-      mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1', exp: ahoraSegundos + 300 });
+      mockJwt.verify.mockReturnValue({
+        sub: 'user-uuid-1',
+        exp: ahoraSegundos + 300,
+      });
       mockRedis.set.mockResolvedValue('OK');
 
-      //Act: Ejecutar el caso de uso de cierre de sesión solo con Access Token
+      // Act: Ejecutar el caso de uso de cierre de sesión solo con Access Token
       await useCase.execute(undefined, accessToken);
 
-      //Assert: Verificar que Redis haya sido llamado para añadir el Access Token a la lista negra y que Prisma no haya sido llamado
+      // Assert: Verificar que Redis haya sido llamado para añadir el Access Token a la lista negra y que Prisma no haya sido llamado
       expect(mockPrisma.tokens_seguridad.updateMany).not.toHaveBeenCalled();
       expect(mockRedis.set).toHaveBeenCalledWith(
         `blacklist:jwt:${accessToken}`,
@@ -124,28 +126,31 @@ describe('LogoutUseCase - Pruebas Unitarias de Cierre de Sesión', () => {
       );
     });
 
-    it('No debe llamar a Redis si el Access Token ya había expirado (ttl <= 0)', async () => {
-      //Arrange: Mockear la decodificación del Access Token para simular que ya expiró
+    it('Debe garantizar que no debe llamar a Redis si el Access Token ya había expirado (ttl <= 0)', async () => {
+      // Arrange: Mockear la decodificación del Access Token para simular que ya expiró
       const accessToken = 'expired-access-token';
       const ahoraSegundos = Math.floor(Date.now() / 1000);
 
       mockJwt.verify.mockReturnValue({ exp: ahoraSegundos - 100 });
 
-      //Act: Ejecutar el caso de uso de cierre de sesión con un Access Token expirado
+      // Act: Ejecutar el caso de uso de cierre de sesión con un Access Token expirado
       await useCase.execute(undefined, accessToken);
 
-      //Assert: Verificar que Redis no haya sido llamado ya que el token expiró
+      // Assert: Verificar que Redis no haya sido llamado ya que el token expiró
       expect(mockRedis.set).not.toHaveBeenCalled();
     });
   });
 
   describe('Validaciones de Negocio y Tolerancia a Fallos', () => {
     it('Debe ejecutarse sin lanzar excepciones si los tokens son strings malformados', async () => {
-      //Arrange: Mockear la decodificación de tokens para que devuelva null (malformados)
+      // Arrange: Mockear la decodificación de tokens para que devuelva null (malformados)
       mockJwt.verify.mockReturnValue(null);
 
-      //Act & Assert: Ejecutar el caso de uso con tokens malformados y verificar que no lance excepciones
-      await expect(useCase.execute('token-invalido', 'token-invalido')).resolves.toBeUndefined();
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        useCase.execute('token-invalido', 'token-invalido')
+      ).resolves.toBeUndefined();
       expect(mockPrisma.tokens_seguridad.updateMany).not.toHaveBeenCalled();
       expect(mockRedis.set).not.toHaveBeenCalled();
     });

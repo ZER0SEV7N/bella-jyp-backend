@@ -27,9 +27,7 @@ describe('Lectura de filas del Excel biométrico', () => {
   const dato = (n = 2, fecha = '2026-09-15') =>
     fila(n, ['01234567', fecha, '08:00', 'ENTRADA']);
 
-  /**
-   * Construye el mock de Workbook a partir de las hojas (cada hoja es un arreglo de filas).
-   */
+  // * Construye el mock de Workbook a partir de las hojas (cada hoja es un arreglo de filas).
   const cargarLibro = (hojas: unknown[][][]) => {
     (ExcelJS.Workbook as unknown as jest.Mock).mockImplementation(() => ({
       xlsx: { readFile: jest.fn().mockResolvedValue(undefined) },

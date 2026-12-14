@@ -14,7 +14,7 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => ({
   },
 }));
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('GuardarDescansoAsistenciaUseCase', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -40,7 +40,7 @@ describe('GuardarDescansoAsistenciaUseCase', () => {
     prisma.historial_planillas.findFirst.mockResolvedValue(null);
   });
 
-  it('permite guardar cuando el período está abierto y guarda la fecha civil y el responsable', async () => {
+  it('Debe permitir guardar cuando el período está abierto y guarda la fecha civil y el responsable', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.asistencia_calendario.upsert.mockResolvedValue({ id: 'dia' });
 
@@ -71,7 +71,7 @@ describe('GuardarDescansoAsistenciaUseCase', () => {
     });
   });
 
-  it('rechaza el cambio cuando el mes tiene resúmenes aprobados', async () => {
+  it('Debe rechazar el cambio cuando el mes tiene resúmenes aprobados', async () => {
     // Arrange: existen incidencias aprobadas en el período.
     prisma.incidencias_mes.count.mockResolvedValue(2);
 
@@ -85,7 +85,7 @@ describe('GuardarDescansoAsistenciaUseCase', () => {
     expect(prisma.incidencias_mes.updateMany).not.toHaveBeenCalled();
   });
 
-  it('rechaza el cambio cuando el mes tiene una planilla en estado CONGELADO', async () => {
+  it('Debe rechazar el cambio cuando el mes tiene una planilla en estado CONGELADO', async () => {
     // Arrange: existe una planilla cerrada en el período.
     prisma.historial_planillas.findFirst.mockResolvedValue({
       id: 'planilla-1',

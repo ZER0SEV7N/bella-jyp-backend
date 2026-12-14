@@ -3,7 +3,7 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => ({
   transaccionAuditada: jest.fn((p, _a, fn) => fn(p)),
   bloquearEmpleado: jest.fn(),
 }));
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('CrearNovedadPlanillaUseCase', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -25,7 +25,7 @@ describe('CrearNovedadPlanillaUseCase', () => {
     referencia_evidencia: 'DEMO',
   };
   beforeEach(() => jest.clearAllMocks());
-  it('impide exceder cien novedades por colaborador', async () => {
+  it('Debe impedir exceder cien novedades por colaborador', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.empleados.findUnique.mockResolvedValue({ id: 'e' });
     prisma.novedad_planilla.count.mockResolvedValue(100);
@@ -35,7 +35,7 @@ describe('CrearNovedadPlanillaUseCase', () => {
     await expect(r).rejects.toThrow('cien');
     expect(prisma.novedad_planilla.create).not.toHaveBeenCalled();
   });
-  it('conserva el autor de una novedad pendiente', async () => {
+  it('Debe conservar el autor de una novedad pendiente', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.empleados.findUnique.mockResolvedValue({ id: 'e' });
     prisma.novedad_planilla.count.mockResolvedValue(0);

@@ -4,7 +4,7 @@ import {
   GeneracionMasivaAsistenciaService,
 } from '@/modules/asistencia/services/generacion-masiva-asistencia.service';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('GeneracionMasivaAsistenciaService', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',

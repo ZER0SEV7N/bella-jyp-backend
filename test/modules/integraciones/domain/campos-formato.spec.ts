@@ -10,7 +10,7 @@ describe('Campos de longitud y precisión de las exportaciones', () => {
     ['0', '0.00'],
     ['1.005', '1.01'],
     [12.3, '12.30'],
-  ])('redondea %s a dos decimales', (valor, esperado) => {
+  ])('Debe validar que redondea %s a dos decimales', (valor, esperado) => {
     // Arrange: importe de prueba, incluido el límite de medio centavo.
     const entrada = valor;
     // Act: formatear sin aritmética binaria de punto flotante.
@@ -19,7 +19,7 @@ describe('Campos de longitud y precisión de las exportaciones', () => {
     expect(resultado).toBe(esperado);
   });
   it.each([null, undefined, {}, -1, 'NaN', 'Infinity', 'texto'])(
-    'rechaza importe no representable %s',
+    'Debe rechazar importe no representable %s',
     (valor) => {
       // Arrange: entrada ausente, no finita o negativa.
       const actuar = () => importeDos(valor);
@@ -27,7 +27,7 @@ describe('Campos de longitud y precisión de las exportaciones', () => {
       expect(actuar).toThrow();
     }
   );
-  it('rellena texto y números sin recortar contenido', () => {
+  it('Debe rellenar texto y números sin recortar contenido', () => {
     // Arrange: campos más cortos que su ancho declarado.
     const texto = 'ABC',
       numero = '123';
@@ -37,7 +37,7 @@ describe('Campos de longitud y precisión de las exportaciones', () => {
     expect(resultado).toEqual(['ABC  ', '00123']);
   });
   it.each(['123456', '1.5', '-1', 'ABC', ''])(
-    'rechaza el entero de ancho fijo %s',
+    'Debe rechazar el entero de ancho fijo %s',
     (valor) => {
       // Arrange: caracteres o longitud que el destino no admite.
       const actuar = () => numeroFijo(valor, 5);
@@ -45,10 +45,11 @@ describe('Campos de longitud y precisión de las exportaciones', () => {
       expect(actuar).toThrow();
     }
   );
-  it('rechaza texto más largo que el campo del destino', () => {
+  it('Debe rechazar texto más largo que el campo del destino', () => {
     // Arrange: seis caracteres en un campo de cinco.
     const actuar = () => textoFijo('ABCDEF', 5);
     // Act / Assert: pedir la corrección del dato sin recortarlo silenciosamente.
+    // Assert: comprobar el resultado y las interacciones.
     expect(actuar).toThrow();
   });
   it.each([
@@ -59,18 +60,22 @@ describe('Campos de longitud y precisión de las exportaciones', () => {
     ['DNI', 'BCP', '1'],
     ['CE', 'BCP', '3'],
     ['PASAPORTE', 'BCP', '4'],
-  ])('mapea %s al código propio de %s', (nombre, destino, esperado) => {
-    // Arrange: cada entidad utiliza su propia tabla documental.
-    const entrada = nombre;
-    // Act: resolver la equivalencia del canal solicitado.
-    const resultado = tipoDocumento(entrada, destino as never);
-    // Assert: no reutilizar el código de otro formato.
-    expect(resultado).toBe(esperado);
-  });
-  it('rechaza un documento sin equivalencia explícita', () => {
+  ])(
+    'Debe validar que mapea %s al código propio de %s',
+    (nombre, destino, esperado) => {
+      // Arrange: cada entidad utiliza su propia tabla documental.
+      const entrada = nombre;
+      // Act: resolver la equivalencia del canal solicitado.
+      const resultado = tipoDocumento(entrada, destino as never);
+      // Assert: no reutilizar el código de otro formato.
+      expect(resultado).toBe(esperado);
+    }
+  );
+  it('Debe rechazar un documento sin equivalencia explícita', () => {
     // Arrange: catálogo de origen contiene un tipo aún no homologado.
     const actuar = () => tipoDocumento('OTRO', 'PLAME');
     // Act / Assert: impedir un código genérico inventado.
+    // Assert: comprobar el resultado y las interacciones.
     expect(actuar).toThrow('equivalencia explícita');
   });
 });

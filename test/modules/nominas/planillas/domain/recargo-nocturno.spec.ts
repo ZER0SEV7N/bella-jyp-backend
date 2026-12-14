@@ -50,7 +50,7 @@ describe('recargo nocturno y base de horas extras (4.1/D10)', () => {
     expect(recargo.toFixed(4)).toBe('5.3500');
   });
 
-  it('No debe pagar recargo si la base ya supera el piso nocturno', () => {
+  it('Debe garantizar que no debe pagar recargo si la base ya supera el piso nocturno', () => {
     // Arrange
     const baseDia = decimal('3000').div(30);
 
@@ -90,6 +90,7 @@ describe('recargo nocturno y base de horas extras (4.1/D10)', () => {
     const baseDia = decimal('50');
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(() =>
       calcularRecargoNocturno(baseDia, decimal('8'), decimal('1230'), -1)
     ).toThrow(RangeError);

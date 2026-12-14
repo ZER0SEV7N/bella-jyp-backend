@@ -4,7 +4,7 @@ import {
   configuracionExportacion,
 } from '../../../fixtures/exportacion.fixture';
 describe('AFPnet de 141 posiciones', () => {
-  it('conserva los centavos implícitos y los apellidos separados', () => {
+  it('Debe conservar los centavos implícitos y los apellidos separados', () => {
     // Arrange: base 600.20 y nombres confirmados por el contador.
     const fila = filaExportacion();
     fila.resultado.base_previsional = '600.20';
@@ -16,7 +16,7 @@ describe('AFPnet de 141 posiciones', () => {
     expect(r.slice(102, 111)).toBe('000060020');
     expect(r.slice(38, 58).trim()).toBe('RAMOS');
   });
-  it('no intenta adivinar el apellido materno', () => {
+  it('Debe garantizar que no intenta adivinar el apellido materno', () => {
     // Arrange: apellido conjunto sin confirmación de sus dos componentes.
     const config = {
       ...configuracionExportacion(),
@@ -27,7 +27,7 @@ describe('AFPnet de 141 posiciones', () => {
     // Assert: dato faltante explícito.
     expect(operar).toThrow('separados');
   });
-  it('rechaza al afiliado ONP', () => {
+  it('Debe rechazar al afiliado ONP', () => {
     // Arrange: trabajador del sistema nacional de pensiones.
     const fila = { ...filaExportacion(), regimen: 'ONP' as const };
     // Act: intentar incluirlo en AFPnet.
@@ -42,7 +42,7 @@ describe('AFPnet: validaciones de datos y movimientos del período', () => {
     ['régimen ONP', { regimen: 'ONP' }, 'SPP'],
     ['CUSPP inválido', { cuspp: 'CORTO' }, 'doce'],
     ['base cero', { resultado: { base_previsional: '0' } }, 'excepción'],
-  ])('rechaza %s', (_nombre, cambio, mensaje) => {
+  ])('Debe rechazar %s', (_nombre, cambio, mensaje) => {
     // Arrange: una condición incompatible con el formato AFPnet.
     const fila = { ...filaExportacion(), ...cambio } as never;
     // Act: preparar la línea con configuración explícita.
@@ -51,7 +51,7 @@ describe('AFPnet: validaciones de datos y movimientos del período', () => {
     expect(actuar).toThrow(mensaje);
   });
   it.each(['apellidos_afpnet', 'aportes_voluntarios'])(
-    'requiere confirmar %s',
+    'Debe requerir confirmar %s',
     (campo) => {
       // Arrange: falta una decisión de origen que no puede inferirse.
       const config = { ...configuracionExportacion(), [campo]: undefined };
@@ -61,7 +61,7 @@ describe('AFPnet: validaciones de datos y movimientos del período', () => {
       expect(actuar).toThrow();
     }
   );
-  it('distingue ingreso anterior y cese en el mes, admitiendo CUSPP vacío', () => {
+  it('Debe distinguir ingreso anterior y cese en el mes, admitiendo CUSPP vacío', () => {
     // Arrange: trabajador cesado en septiembre cuyo ingreso fue meses antes.
     const fila = {
       ...filaExportacion(),

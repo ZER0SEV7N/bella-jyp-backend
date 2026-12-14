@@ -17,7 +17,7 @@ describe('campos-relacion.util (usa el modelo de datos real de Prisma)', () => {
     expect(empleados.has('estado_laboral')).toBe(false);
   });
 
-  it('No debe tratar como relación una columna Json escalar como horario', () => {
+  it('Debe garantizar que no debe tratar como relación una columna Json escalar como horario', () => {
     // Arrange y Act
     const jornada = obtenerCamposRelacion('asistencia_jornada');
 
@@ -27,7 +27,10 @@ describe('campos-relacion.util (usa el modelo de datos real de Prisma)', () => {
   });
 
   it('Debe devolver un conjunto vacío para un modelo desconocido', () => {
-    // Arrange y Act y Assert
+    // Arrange: preparar el escenario y los datos de la prueba.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    // Assert: comprobar el resultado y las interacciones.
     expect(obtenerCamposRelacion('tabla_que_no_existe').size).toBe(0);
   });
 
@@ -57,6 +60,7 @@ describe('campos-relacion.util (usa el modelo de datos real de Prisma)', () => {
     };
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(quitarCamposRelacion('asistencia_jornada', fila)).toEqual({
       id: 'j1',
       horario: [{ dia: 'LUNES' }],

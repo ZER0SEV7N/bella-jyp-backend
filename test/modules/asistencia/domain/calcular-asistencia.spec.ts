@@ -11,7 +11,7 @@ import {
 } from '../../../fixtures/motores.fixture';
 
 describe('asistencia - Reglas aisladas del motor', () => {
-  it('El mes completo tiene treinta días remunerables y ningún pendiente', () => {
+  it('Debe validar que el mes completo tiene treinta días remunerables y ningún pendiente', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: calcular con las entradas preparadas.
     const r = calcularAsistencia(contexto());
@@ -33,7 +33,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado4).toBe(true);
   });
 
-  it('El día 31 de ingreso representa un día, no cero', () => {
+  it('Debe validar que el día 31 de ingreso representa un día, no cero', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla.
     const resultado1 = diasDeVinculo('2026-10-31', null, '2026-10');
@@ -41,7 +41,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(1);
   });
 
-  it('Febrero completo conserva treinta y un vínculo parcial conserva sus días efectivos', () => {
+  it('Debe validar que febrero completo conserva treinta y un vínculo parcial conserva sus días efectivos', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla.
     const resultado1 = diasDeVinculo('2026-01-01', null, '2026-02');
@@ -66,7 +66,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(r.minutos_nocturnos).toBe(60);
   });
 
-  it('Una entrada sin salida es una incidencia pendiente', () => {
+  it('Debe validar que una entrada sin salida es una incidencia pendiente', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [['ENTRADA', '09:00']]);
@@ -80,7 +80,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(0);
   });
 
-  it('Una salida sin entrada tampoco se descuenta automáticamente como falta', () => {
+  it('Debe validar que una salida sin entrada tampoco se descuenta automáticamente como falta', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [['SALIDA', '18:00']]);
@@ -94,7 +94,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(0);
   });
 
-  it('La ausencia sin evidencia requiere verificación', () => {
+  it('Debe validar que la ausencia sin evidencia requiere verificación', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, []);
@@ -108,7 +108,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(0);
   });
 
-  it('RRHH puede confirmar la falta conservando las marcas originales', () => {
+  it('Debe validar que RRHH puede confirmar la falta conservando las marcas originales', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, []);
@@ -128,7 +128,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(29);
   });
 
-  it('La tolerancia completa produce seis minutos a las 09:06', () => {
+  it('Debe validar que la tolerancia completa produce seis minutos a las 09:06', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -141,7 +141,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(6);
   });
 
-  it('La política por exceso produce un minuto a las 09:06', () => {
+  it('Debe validar que la política por exceso produce un minuto a las 09:06', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     c.jornadas[0].politica_tolerancia = 'EXCESO';
@@ -155,7 +155,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(1);
   });
 
-  it('Un permiso por horas no borra el sobretiempo del resto del día', () => {
+  it('Debe validar que un permiso por horas no borra el sobretiempo del resto del día', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -173,7 +173,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(60);
   });
 
-  it('Un permiso parcial sin goce solo descuenta el intervalo autorizado', () => {
+  it('Debe validar que un permiso parcial sin goce solo descuenta el intervalo autorizado', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -191,19 +191,17 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(60);
   });
 
-  it('Un permiso sin goce que coincide con trabajo exige revisión', () => {
+  it('Debe validar que un permiso sin goce que coincide con trabajo exige revisión', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     c.solicitudes.push(solicitud('SIN_GOCE'));
     // Act: ejecutar la regla.
-    const resultado1 = dia(c).alertas.includes(
-      'PERMISO_SIN_GOCE_COINCIDE_CON_TRABAJO'
-    );
+    const alertas = dia(c).alertas;
     // Assert: comprobar el resultado esperado del escenario.
-    expect(resultado1).toBeTruthy();
+    expect(alertas).toContain('PERMISO_SIN_GOCE_COINCIDE_CON_TRABAJO');
   });
 
-  it('El día entero sin goce no vuelve a descontarse como minutos', () => {
+  it('Debe validar que el día entero sin goce no vuelve a descontarse como minutos', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, []);
@@ -218,19 +216,17 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(0);
   });
 
-  it('Las solicitudes pendientes bloquean la aprobación', () => {
+  it('Debe validar que las solicitudes pendientes bloquean la aprobación', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     c.solicitudes.push({ ...solicitud('CON_GOCE'), estado: 'EN_REVISION' });
     // Act: ejecutar la regla.
-    const resultado1 = dia(c).alertas.includes(
-      'SOLICITUD_PENDIENTE_DE_RESOLUCION'
-    );
+    const alertas = dia(c).alertas;
     // Assert: comprobar el resultado esperado del escenario.
-    expect(resultado1).toBeTruthy();
+    expect(alertas).toContain('SOLICITUD_PENDIENTE_DE_RESOLUCION');
   });
 
-  it('Una licencia subsidiada requiere su liquidación específica', () => {
+  it('Debe validar que una licencia subsidiada requiere su liquidación específica', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     c.solicitudes.push({
@@ -238,14 +234,12 @@ describe('asistencia - Reglas aisladas del motor', () => {
       tipo: 'LICENCIA_MEDICA',
     });
     // Act: ejecutar la regla.
-    const resultado1 = dia(c).alertas.includes(
-      'SUBSIDIO_REQUIERE_LIQUIDACION_ESPECIFICA'
-    );
+    const alertas = dia(c).alertas;
     // Assert: comprobar el resultado esperado del escenario.
-    expect(resultado1).toBeTruthy();
+    expect(alertas).toContain('SUBSIDIO_REQUIERE_LIQUIDACION_ESPECIFICA');
   });
 
-  it('Las cuatro marcas permiten identificar retorno tardío del refrigerio', () => {
+  it('Debe validar que las cuatro marcas permiten identificar retorno tardío del refrigerio', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -264,7 +258,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(0);
   });
 
-  it('La salida anticipada conserva sus minutos exactos', () => {
+  it('Debe validar que la salida anticipada conserva sus minutos exactos', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -277,7 +271,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(10);
   });
 
-  it('Catorce minutos de sobretiempo observado no desaparecen', () => {
+  it('Debe validar que catorce minutos de sobretiempo observado no desaparecen', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -296,7 +290,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(14);
   });
 
-  it('El sobretiempo anterior al ingreso también se observa', () => {
+  it('Debe validar que el sobretiempo anterior al ingreso también se observa', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -309,7 +303,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(20);
   });
 
-  it('Las dos primeras horas adicionales se separan por día', () => {
+  it('Debe validar que las dos primeras horas adicionales se separan por día', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, [
@@ -332,7 +326,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(10);
   });
 
-  it('Una jornada no terminada no genera falta', () => {
+  it('Debe validar que una jornada no terminada no genera falta', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     c.ahora = '2026-09-01T15:00:00Z';
@@ -347,7 +341,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado2).toBe(false);
   });
 
-  it('Una modalidad remota se conserva en el detalle', () => {
+  it('Debe validar que una modalidad remota se conserva en el detalle', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla.
     const resultado1 = dia(contexto()).modalidad;
@@ -355,7 +349,7 @@ describe('asistencia - Reglas aisladas del motor', () => {
     expect(resultado1).toBe('REMOTO');
   });
 
-  it('El día médico veintiuno no se paga automáticamente como licencia ordinaria', () => {
+  it('Debe validar que el día médico veintiuno no se paga automáticamente como licencia ordinaria', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     cambiarMarcas(c, []);
@@ -371,14 +365,12 @@ describe('asistencia - Reglas aisladas del motor', () => {
       fecha_fin: '2026-08-30',
     });
     // Act: ejecutar la regla.
-    const resultado1 = dia(c).alertas.includes(
-      'LIMITE_ANUAL_DE_VEINTE_DIAS_MEDICOS_SUPERADO'
-    );
+    const alertas = dia(c).alertas;
     // Assert: comprobar el resultado esperado del escenario.
-    expect(resultado1).toBeTruthy();
+    expect(alertas).toContain('LIMITE_ANUAL_DE_VEINTE_DIAS_MEDICOS_SUPERADO');
   });
 
-  it('Un sábado laborable se evalúa con las mismas reglas que el resto de días', () => {
+  it('Debe validar que un sábado laborable se evalúa con las mismas reglas que el resto de días', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const c = contexto();
     c.jornadas[0].horario = horario48();

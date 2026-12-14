@@ -141,7 +141,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Arrange
       mockJwt.verify.mockReturnValue({ sub: 'user-uuid-1' });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('token-sin-jti')).rejects.toThrow(
         new UnauthorizedException('Sesión cerrada o token revocado.')
       );
@@ -156,7 +157,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         tokenVigente({ token_hash: hashearRefreshToken('otro-refresh-token') })
       );
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('Sesión cerrada o token revocado.')
       );
@@ -170,7 +172,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         tokenVigente({ usado: true })
       );
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('Sesión cerrada o token revocado.')
       );
@@ -184,7 +187,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         tokenVigente({ expira_en: new Date(Date.now() - 1000) })
       );
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('Sesión cerrada o token revocado.')
       );
@@ -200,7 +204,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         })
       );
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('Sesión cerrada o token revocado.')
       );
@@ -212,7 +217,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Arrange
       mockPrisma.tokens_seguridad.findUnique.mockResolvedValue(null);
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('Sesión cerrada o token revocado.')
       );
@@ -223,7 +229,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Arrange
       mockJwt.verify.mockReturnValue({ jti: 'rt-jti-1' });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('Refresh token inválido o expirado.')
       );
@@ -234,7 +241,9 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe lanzar UnauthorizedException si no se provee un token', async () => {
-      // Act & Assert
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('')).rejects.toThrow(
         new UnauthorizedException('Refresh token no proporcionado.')
       );
@@ -246,7 +255,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         throw new Error('jwt expired');
       });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('token-manipulado')).rejects.toThrow(
         new UnauthorizedException('Refresh token inválido o expirado.')
       );
@@ -260,7 +270,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         deleted_at: new Date(),
       });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute('token-valido-usuario-inactivo')
       ).rejects.toThrow(
@@ -275,7 +286,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
         empleados: { ...usuarioValido.empleados, estado_laboral: 'CESADO' },
       });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException(
           'El vínculo laboral del colaborador ya no se encuentra activo.'
@@ -287,7 +299,8 @@ describe('RefrescarTokenUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Arrange
       mockPrisma.tokens_seguridad.updateMany.mockResolvedValue({ count: 0 });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute('valid-refresh-token')).rejects.toThrow(
         new UnauthorizedException('El refresh token ya fue utilizado.')
       );

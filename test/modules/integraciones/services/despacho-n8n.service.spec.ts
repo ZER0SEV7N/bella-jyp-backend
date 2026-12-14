@@ -1,7 +1,7 @@
 import { DespachoN8nService } from '@/modules/integraciones/services/despacho-n8n.service';
 import axios from 'axios';
 jest.mock('axios');
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('DespachoN8nService', () => {
   const prisma = {
     integracionTrabajo: { findMany: jest.fn(), updateMany: jest.fn() },
@@ -13,7 +13,7 @@ describe('DespachoN8nService', () => {
     process.env.N8N_WEBHOOK_SECRET =
       'clave-hmac-ficticia-de-unitarias-32-caracteres';
   });
-  it('otra réplica no despacha el mismo registro', async () => {
+  it('Debe validar que otra réplica no despacha el mismo registro', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.findMany.mockResolvedValue([
       { id: 'job', intentos: 0 },
@@ -24,7 +24,7 @@ describe('DespachoN8nService', () => {
     // Assert: comprobar resultado, efectos y reglas de negocio.
     expect(axios.post).not.toHaveBeenCalled();
   });
-  it('firma únicamente el identificador y conserva pendiente si n8n falla', async () => {
+  it('Debe firmar únicamente el identificador y conserva pendiente si n8n falla', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.integracionTrabajo.findMany.mockResolvedValue([
       { id: 'job', intentos: 0 },

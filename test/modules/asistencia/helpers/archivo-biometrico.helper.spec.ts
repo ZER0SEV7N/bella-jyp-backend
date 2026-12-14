@@ -26,7 +26,7 @@ describe('Archivo biométrico temporal', () => {
     ['<workbook date1904="1"/>', true],
     ['<workbook date1904="true"/>', true],
   ])(
-    'detecta el sistema de fechas de %s y elimina el temporal',
+    'Debe detectar el sistema de fechas de %s y elimina el temporal',
     async (xml, esperado) => {
       // Arrange: el ZIP se simula; el stream permite comprobar hash y limpieza del temporal.
       const bytes = Buffer.from('contenido simulado');
@@ -53,7 +53,7 @@ describe('Archivo biométrico temporal', () => {
     ['demasiados bytes', 2 * 1024 * 1024 + 1, false],
     ['stream truncado', 10, true],
   ])(
-    'rechaza %s antes de abrir el ZIP',
+    'Debe rechazar %s antes de abrir el ZIP',
     async (_nombre, cantidad, truncado) => {
       // Arrange: límite de bytes y señal de truncamiento se comprueban por separado.
       const leer = jest.fn();
@@ -74,7 +74,7 @@ describe('Archivo biométrico temporal', () => {
     ['sin workbook.xml', []],
     ['workbook.xml mayor de 64 KB', [libro('', 65537)]],
   ])(
-    'rechaza un contenedor con %s y limpia su temporal',
+    'Debe rechazar un contenedor con %s y limpia su temporal',
     async (_nombre, files) => {
       // Arrange: simular solo la estructura ZIP, sin crear archivos de gran tamaño.
       abrir.mockResolvedValue({ files } as never);
@@ -89,7 +89,7 @@ describe('Archivo biométrico temporal', () => {
       ).rejects.toMatchObject({ code: 'ENOENT' });
     }
   );
-  it('convierte un error ZIP en un error de entrada comprensible', async () => {
+  it('Debe convertir un error ZIP en un error de entrada comprensible', async () => {
     // Arrange: el contenedor tiene una firma inválida.
     abrir.mockRejectedValue(new Error('invalid signature'));
     // Act: abrir el archivo enviado por el usuario.
@@ -97,7 +97,7 @@ describe('Archivo biométrico temporal', () => {
     // Assert: no exponer al usuario el detalle interno de unzipper.
     await expect(resultado).rejects.toThrow('Excel XLSX válido');
   });
-  it('conserva el error del lector y limpia aun cuando falla el procesamiento', async () => {
+  it('Debe conservar el error del lector y limpia aun cuando falla el procesamiento', async () => {
     // Arrange: la validación ZIP pasa, pero falla el procesamiento posterior.
     const error = new Error('falló la lectura de filas');
     const leer = jest.fn().mockRejectedValue(error);

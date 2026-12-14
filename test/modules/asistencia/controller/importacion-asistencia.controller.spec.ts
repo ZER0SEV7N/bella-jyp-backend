@@ -1,7 +1,7 @@
 import { ImportacionAsistenciaController } from '@/modules/asistencia/controller/importacion-asistencia.controller';
 
 /**
- * Test unitario del controlador de importación de asistencias. 
+ * Test unitario del controlador de importación de asistencias.
  * Se simulan los casos de uso de validación e importación para verificar que el controlador maneje correctamente las solicitudes HTTP y los archivos adjuntos.
  */
 describe('ImportacionAsistenciaController', () => {
@@ -12,7 +12,7 @@ describe('ImportacionAsistenciaController', () => {
     importar as never
   );
   beforeEach(() => jest.clearAllMocks());
-  it('Valida el archivo recibido sin confirmar escrituras', async () => {
+  it('Debe validar el archivo recibido sin confirmar escrituras', async () => {
     // Arrange: archivo multipart simulado y una vista previa sin errores.
     const archivo = { filename: 'marcaciones.xlsx' };
     const req = { file: jest.fn().mockResolvedValue(archivo) };
@@ -27,7 +27,7 @@ describe('ImportacionAsistenciaController', () => {
       limits: { fileSize: 2 * 1024 * 1024, files: 1 },
     });
   });
-  it('Confirma el archivo con el actor de la sesión', async () => {
+  it('Debe confirmar el archivo con el actor de la sesión', async () => {
     // Arrange: archivo validable y usuario autenticado por la guardia HTTP.
     const archivo = { filename: 'marcaciones.xlsx' };
     const req = {
@@ -45,7 +45,7 @@ describe('ImportacionAsistenciaController', () => {
       ip: '127.0.0.1',
     });
   });
-  it('Rechaza una petición sin archivo', async () => {
+  it('Debe rechazar una petición sin archivo', async () => {
     // Arrange: petición multipart vacía.
     const req = { file: jest.fn().mockResolvedValue(undefined) };
     // Act: solicitar la validación sin adjuntar el Excel.

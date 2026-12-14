@@ -6,7 +6,7 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => ({
 jest.mock('@/modules/asistencia/helpers/periodo-editable.helper', () => ({
   validarPeriodoEditable: jest.fn(),
 }));
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ImportarMarcacionesService', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -16,7 +16,7 @@ describe('ImportarMarcacionesService', () => {
     asistencia_marcacion: { findMany: jest.fn(), createMany: jest.fn() },
   };
   const caso = new ImportarMarcacionesService(prisma as never);
-  it('omite duplicados ya persistidos sin reinserción', async () => {
+  it('Debe omitir duplicados ya persistidos sin reinserción', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.asistencia_marcacion.findMany.mockResolvedValue([
       {

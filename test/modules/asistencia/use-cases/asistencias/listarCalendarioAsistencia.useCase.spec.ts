@@ -1,6 +1,6 @@
 import { ListarCalendarioAsistenciaUseCase } from '@/modules/asistencia/use-cases/asistencias/listarCalendarioAsistencia.useCase';
 
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('ListarCalendarioAsistenciaUseCase', () => {
   const prisma = {
     asistencia_calendario: { findMany: jest.fn() },
@@ -13,7 +13,7 @@ describe('ListarCalendarioAsistenciaUseCase', () => {
     jest.clearAllMocks();
   });
 
-  it('mezcla nacionales y adicionales ordenados, incluye inactivos y marca periodo_cerrado', async () => {
+  it('Debe mezclar nacionales y adicionales ordenados, incluye inactivos y marca periodo_cerrado', async () => {
     // Arrange: descansos adicionales (uno coincidente con feriado nacional y uno inactivo) y dos meses cerrados.
     prisma.asistencia_calendario.findMany.mockResolvedValue([
       {

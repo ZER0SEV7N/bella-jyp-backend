@@ -12,7 +12,7 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => ({
 jest.mock('@/modules/asistencia/helpers/periodo-editable.helper', () => ({
   validarPeriodoEditable: jest.fn(),
 }));
-/** Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento. */
+// Prueba aislada: Arrange prepara mocks; Act ejecuta; Assert verifica el comportamiento.
 describe('AprobacionMasivaAsistenciaService', () => {
   const actor = {
     id: '019a0000-0002-7000-8000-000000000003',
@@ -27,7 +27,7 @@ describe('AprobacionMasivaAsistenciaService', () => {
     jest.clearAllMocks();
     prisma.$executeRaw.mockResolvedValue(1);
   });
-  it('no aprueba un resumen con asuntos pendientes e identifica al colaborador en lote', async () => {
+  it('Debe garantizar que no aprueba un resumen con asuntos pendientes e identifica al colaborador en lote', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findMany.mockResolvedValue([
       {
@@ -38,11 +38,13 @@ describe('AprobacionMasivaAsistenciaService', () => {
         pendientes: 1,
       },
     ]);
-    // Act & Assert: comprobar resultado, efectos y reglas de negocio.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     try {
       await caso.aprobarLote('2026-09', undefined, actor);
       throw new Error('Debió lanzar ConflictException');
     } catch (error) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toEqual({
         title: 'Acción no permitida',
@@ -52,7 +54,7 @@ describe('AprobacionMasivaAsistenciaService', () => {
     expect(prisma.$executeRaw).toHaveBeenCalled();
     expect(prisma.incidencias_mes.update).not.toHaveBeenCalled();
   });
-  it('mantiene el motivo directo cuando se aprueba un colaborador específico', async () => {
+  it('Debe mantener el motivo directo cuando se aprueba un colaborador específico', async () => {
     // Arrange: aprobar por empleado puntual no debe prefijar el identificador.
     prisma.incidencias_mes.findMany.mockResolvedValue([
       {
@@ -63,11 +65,13 @@ describe('AprobacionMasivaAsistenciaService', () => {
         pendientes: 0,
       },
     ]);
-    // Act & Assert: verifica el mensaje directo del helper.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     try {
       await caso.aprobarLote('2026-09', 'e', actor);
       throw new Error('Debió lanzar ConflictException');
     } catch (error) {
+      // Assert: comprobar el resultado y las interacciones.
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toEqual({
         title: 'Acción no permitida',
@@ -76,7 +80,7 @@ describe('AprobacionMasivaAsistenciaService', () => {
       });
     }
   });
-  it('rechaza lotes de más de cien resúmenes', async () => {
+  it('Debe rechazar lotes de más de cien resúmenes', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.incidencias_mes.findMany.mockResolvedValue(
       Array.from({ length: 101 }, () => ({}))

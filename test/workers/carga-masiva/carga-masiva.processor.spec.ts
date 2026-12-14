@@ -67,6 +67,10 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
     regimen_pension: 'ONP',
     regimen_salud: 'ESSALUD_REGULAR',
     eps_costo_adicional: 0,
+    sctr_salud: false,
+    sctr_salud_tasa: 0,
+    sctr_pension: false,
+    sctr_pension_tasa: 0,
     tipo_cuenta_sueldo: 'SUELDO',
     tipo_cuenta_cts: 'AHORROS',
   };
@@ -98,7 +102,7 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
 
   describe('process() - Procesamiento de Lotes y Transición de Estados', () => {
     it('Debe procesar exitosamente un lote de filas y marcar el job como COMPLETADO al finalizar', async () => {
-      //Arrange: Crear un job simulado con varias filas de empleados
+      // Arrange: Crear un job simulado con varias filas de empleados
       const registros: CargaMasivaFilaDTO[] = [
         { ...filaBaseMock, nro_documento: '70998877' },
         { ...filaBaseMock, nro_documento: '002233445', tipo_documento: 'CE' },
@@ -125,10 +129,10 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
         errores_detalle: [],
       });
 
-      //Act: Ejecutar el método process del worker
+      // Act: Ejecutar el método process del worker
       await processor.process(mockJob);
 
-      //Assert: Verificar que se haya actualizado el estado del job a PROCESANDO al inicio
+      // Assert: Verificar que se haya actualizado el estado del job a PROCESANDO al inicio
       expect(prismaService.cargaMasivaJob.update).toHaveBeenNthCalledWith(1, {
         where: { id: mockJobId },
         data: { estado: 'PROCESANDO' },
@@ -162,7 +166,7 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
     });
 
     it('Debe capturar excepciones individuales por fila, incrementar fallidos y registrar el detalle', async () => {
-      //Arrange: Crear un job simulado con varias filas de empleados, una de las cuales fallará
+      // Arrange: Crear un job simulado con varias filas de empleados, una de las cuales fallará
       const registros: CargaMasivaFilaDTO[] = [
         { ...filaBaseMock, nro_documento: '70998877' },
         { ...filaBaseMock, nro_documento: '00000000' },
@@ -193,10 +197,10 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
         errores_detalle: [],
       });
 
-      //Act: Ejecutar el método process del worker
+      // Act: Ejecutar el método process del worker
       await processor.process(mockJob);
 
-      //Assert: Verificar que se haya llamado al caso de uso de procesamiento de fila para cada registro
+      // Assert: Verificar que se haya llamado al caso de uso de procesamiento de fila para cada registro
       expect(procesarFilaEmpleadoUseCase.execute).toHaveBeenCalledTimes(2);
       expect(prismaService.cargaMasivaJob.update).toHaveBeenNthCalledWith(2, {
         where: { id: mockJobId },
@@ -212,7 +216,7 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
     });
 
     it('Debe marcar estado FALLIDO si todas las filas del archivo fallan', async () => {
-      //Arrange: Crear un job simulado con una fila de empleado que fallará
+      // Arrange: Crear un job simulado con una fila de empleado que fallará
       const registros: CargaMasivaFilaDTO[] = [
         { ...filaBaseMock, nro_documento: '11111111' },
       ];
@@ -240,10 +244,10 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
         errores_detalle: [],
       });
 
-      //Act: Ejecutar el método process del worker
+      // Act: Ejecutar el método process del worker
       await processor.process(mockJob);
 
-      //Assert: Verificar que se haya llamado al caso de uso de procesamiento de fila para cada registro
+      // Assert: Verificar que se haya llamado al caso de uso de procesamiento de fila para cada registro
       expect(procesarFilaEmpleadoUseCase.execute).toHaveBeenCalledTimes(1);
       expect(prismaService.cargaMasivaJob.update).toHaveBeenNthCalledWith(2, {
         where: { id: mockJobId },
@@ -259,7 +263,7 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
     });
 
     it('Debe ignorar la actualización final si el job ya no existe en la BD', async () => {
-      //Arrange: Crear un job simulado con una fila de empleado
+      // Arrange: Crear un job simulado con una fila de empleado
       const registros: CargaMasivaFilaDTO[] = [{ ...filaBaseMock }];
 
       //Crear un job simulado con una fila de empleado
@@ -275,10 +279,10 @@ describe('CargaMasivaProcessor - Pruebas Unitarias del Worker de BullMQ', () => 
       mockProcesarFilaUseCase.execute.mockResolvedValue(undefined);
       mockPrismaService.cargaMasivaJob.findUnique.mockResolvedValue(null);
 
-      //Act: Ejecutar el método process del worker
+      // Act: Ejecutar el método process del worker
       await processor.process(mockJob);
 
-      //Assert: Verificar que se haya llamado al caso de uso de procesamiento de fila para cada registro
+      // Assert: Verificar que se haya llamado al caso de uso de procesamiento de fila para cada registro
       expect(procesarFilaEmpleadoUseCase.execute).toHaveBeenCalledTimes(1);
       expect(prismaService.cargaMasivaJob.update).toHaveBeenCalledTimes(1);
     });

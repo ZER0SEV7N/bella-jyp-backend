@@ -1,11 +1,8 @@
 import { validarJornadaRegular } from '@/modules/asistencia/domain/validar-jornada';
-import {
-  horario,
-  horario48,
-} from '../../../fixtures/motores.fixture';
+import { horario, horario48 } from '../../../fixtures/motores.fixture';
 
 describe('jornada - Reglas aisladas del motor', () => {
-  it('Lunes a sábado de ocho horas suma 2880 minutos ordinarios', () => {
+  it('Debe validar que lunes a sábado de ocho horas suma 2880 minutos ordinarios', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla.
     const resultado1 = validarJornadaRegular(horario48(), 2880);
@@ -13,7 +10,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(2880);
   });
 
-  it('Una jornada de cuarenta horas sigue siendo válida', () => {
+  it('Debe validar que una jornada de cuarenta horas sigue siendo válida', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla.
     const resultado1 = validarJornadaRegular(horario, 2400);
@@ -21,7 +18,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toBe(2400);
   });
 
-  it('No se acepta declarar cuarenta horas para un horario real de cuarenta y ocho', () => {
+  it('Debe garantizar que no se acepta declarar cuarenta horas para un horario real de cuarenta y ocho', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla al invocar la función diferida.
     const resultado1 = () => validarJornadaRegular(horario48(), 2400);
@@ -29,7 +26,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toThrow(/coincidir/);
   });
 
-  it('Siete días laborables se rechazan por falta de descanso semanal', () => {
+  it('Debe validar que siete días laborables se rechazan por falta de descanso semanal', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla al invocar la función diferida.
     const resultado1 = () =>
@@ -41,7 +38,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toThrow();
   });
 
-  it('Nueve horas diarias se rechazan en el alcance ordinario', () => {
+  it('Debe validar que nueve horas diarias se rechazan en el alcance ordinario', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla al invocar la función diferida.
     const resultado1 = () =>
@@ -53,7 +50,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toThrow();
   });
 
-  it('Un refrigerio de treinta minutos no cumple la configuración regular', () => {
+  it('Debe validar que un refrigerio de treinta minutos no cumple la configuración regular', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla al invocar la función diferida.
     const resultado1 = () =>
@@ -65,7 +62,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toThrow(/45 minutos/);
   });
 
-  it('Un día duplicado o desconocido no representa una semana válida', () => {
+  it('Debe validar que un día duplicado o desconocido no representa una semana válida', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     // Act: ejecutar la regla al invocar la función diferida.
     const resultado1 = () =>
@@ -77,7 +74,7 @@ describe('jornada - Reglas aisladas del motor', () => {
     expect(resultado1).toThrow();
   });
 
-  it('Una semana de pocos días no se trata como un contrato regular de cinco o seis días', () => {
+  it('Debe validar que una semana de pocos días no se trata como un contrato regular de cinco o seis días', () => {
     // Arrange: preparar únicamente los datos del escenario; los motores son funciones puras.
     const semana = horario.map((d) => ({
       ...d,

@@ -11,31 +11,34 @@ describe('JwtAccessGuard', () => {
   });
 
   describe('handleRequest', () => {
-    it('Deberia retornar el usuario si la autenticación es exitosa', () => {
-      //Arrange
+    it('Debe retornar el usuario si la autenticación es exitosa', () => {
+      // Arrange
       const mockUser = { id: '123', rol: 'ADMIN' };
 
-      //Act
+      // Act
       const result = guard.handleRequest(null, mockUser, null);
 
-      //Assert
+      // Assert
       expect(result).toEqual(mockUser);
     });
 
-    it('Deberia propagar el error original si passport lo envia', () => {
-      //Arrange
+    it('Debe propagar el error original si passport lo envia', () => {
+      // Arrange
       const originalError = new Error('Database timeout durante validacion');
 
-      //Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       expect(() => guard.handleRequest(originalError, null, null)).toThrow(
-        originalError,
+        originalError
       );
     });
 
-    it('Deberia lanzar UnauthorizedException si no hay usuario y no hay error', () => {
-      //Act & Assert
+    it('Debe lanzar UnauthorizedException si no hay usuario y no hay error', () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       expect(() => guard.handleRequest(null, false, null)).toThrow(
-        UnauthorizedException,
+        UnauthorizedException
       );
 
       try {

@@ -14,7 +14,15 @@ import type {
 const jornada = (minutosSemana: number, dias: number): JornadaHistorica => ({
   desde: '2026-01-01',
   horario: Array.from({ length: 7 }, (_, indice) => ({
-    dia: ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'][indice],
+    dia: [
+      'DOMINGO',
+      'LUNES',
+      'MARTES',
+      'MIERCOLES',
+      'JUEVES',
+      'VIERNES',
+      'SABADO',
+    ][indice],
     laborable: indice < dias,
   })),
   tolerancia_minutos: 0,
@@ -27,7 +35,10 @@ const marcas = (horas: string[]): MarcaDia[] => {
     horas.length === 2
       ? ['ENTRADA', 'SALIDA']
       : ['ENTRADA', 'SALIDA_ALMUERZO', 'ENTRADA_ALMUERZO', 'SALIDA'];
-  return horas.map((hora, indice) => ({ tipo: tipos[indice] as MarcaDia['tipo'], hora }));
+  return horas.map((hora, indice) => ({
+    tipo: tipos[indice] as MarcaDia['tipo'],
+    hora,
+  }));
 };
 
 describe('trabajo en descanso - reglas puras', () => {
@@ -124,6 +135,7 @@ describe('trabajo en descanso - reglas puras', () => {
   });
 
   it('Debe calcular la jornada ordinaria promedio de la jornada semanal', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     const seisDias = calcularMinutosOrdinariosDescanso(jornada(2880, 6));
     const cincoDias = calcularMinutosOrdinariosDescanso(jornada(2400, 5));
@@ -136,6 +148,7 @@ describe('trabajo en descanso - reglas puras', () => {
   });
 
   it('Debe repartir el exceso en 25% y 35%', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     const sinExceso = calcularExtrasDescanso(480, 480);
     const dosHoras = calcularExtrasDescanso(600, 480);

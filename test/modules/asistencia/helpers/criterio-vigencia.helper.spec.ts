@@ -2,11 +2,10 @@
 import { criterioVigenciaEnPeriodo } from '@/modules/asistencia/helpers/criterio-vigencia.helper';
 import { ServerTime } from '@/common/utils/server-time';
 
-/**
- * Pruebas unitarias del criterio de vínculo vigente en período (ASI-F6).
- */
+// * Pruebas unitarias del criterio de vínculo vigente en período (ASI-F6).
 describe('criterioVigenciaEnPeriodo', () => {
   it('Debe incluir activos y colaboradores cuyo vínculo cruza el período', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act
     const criterio = criterioVigenciaEnPeriodo('2026-11');
 

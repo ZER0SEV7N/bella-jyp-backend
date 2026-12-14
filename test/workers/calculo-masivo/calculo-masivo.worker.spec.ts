@@ -15,11 +15,9 @@ jest.mock('piscina', () => {
   };
 });
 
-/**
- * Pruebas unitarias para el worker de cálculo masivo de planillas (`Piscina` y `BullMQ`) siguiendo el patrón AAA.
- */
+// * Pruebas unitarias para el worker de cálculo masivo de planillas (`Piscina` y `BullMQ`) siguiendo el patrón AAA.
 describe('Workers de Cálculo Masivo de Planillas (Worker, Pool y BullMQ Processor)', () => {
-  it('calcular-planilla.worker: ejecuta el motor puro de planillas y retorna los importes decimales', () => {
+  it('Debe validar que calcular-planilla.worker: ejecuta el motor puro de planillas y retorna los importes decimales', () => {
     // Arrange
     const datosEntrada = entrada();
 
@@ -31,11 +29,15 @@ describe('Workers de Cálculo Masivo de Planillas (Worker, Pool y BullMQ Process
     expect(resultado.neto_a_pagar).toBeDefined();
   });
 
-  it('PayrollPoolService: delega el cálculo al pool Piscina y libera hilos en onModuleDestroy', async () => {
+  it('Debe validar PayrollPoolService: delega el cálculo al pool Piscina y libera hilos en onModuleDestroy', async () => {
     // Arrange
     const pool = new PayrollPoolService();
-    const runSpy = jest.spyOn((pool as any).piscina, 'run').mockResolvedValue({ neto_a_pagar: '2610.00' });
-    const destroySpy = jest.spyOn((pool as any).piscina, 'destroy').mockResolvedValue(undefined);
+    const runSpy = jest
+      .spyOn((pool as any).piscina, 'run')
+      .mockResolvedValue({ neto_a_pagar: '2610.00' });
+    const destroySpy = jest
+      .spyOn((pool as any).piscina, 'destroy')
+      .mockResolvedValue(undefined);
 
     // Act
     const res = await pool.calcular(entrada());
@@ -47,9 +49,11 @@ describe('Workers de Cálculo Masivo de Planillas (Worker, Pool y BullMQ Process
     expect(destroySpy).toHaveBeenCalled();
   });
 
-  it('PayrollProcessor: delega el job de BullMQ a ProcesamientoMasivoPlanillasService', async () => {
+  it('Debe validar PayrollProcessor: delega el job de BullMQ a ProcesamientoMasivoPlanillasService', async () => {
     // Arrange
-    const mockProcesamiento = { procesar: jest.fn().mockResolvedValue({ totalProcesados: 5 }) };
+    const mockProcesamiento = {
+      procesar: jest.fn().mockResolvedValue({ totalProcesados: 5 }),
+    };
     const processor = new PayrollProcessor(mockProcesamiento as any);
     const job: any = { id: 'job-1', data: { periodo: '2026-03' } };
 

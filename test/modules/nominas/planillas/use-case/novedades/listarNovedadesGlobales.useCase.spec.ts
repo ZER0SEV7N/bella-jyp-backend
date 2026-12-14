@@ -1,9 +1,7 @@
 //test/modules/nominas/planillas/use-case/novedades/listarNovedadesGlobales.useCase.spec.ts
 import { ListarNovedadesGlobalesUseCase } from '@/modules/nomina/planillas/use-case/novedades/listarNovedadesGlobales.useCase';
 
-/**
- * Pruebas unitarias del listado global de novedades (PLA-F5).
- */
+// * Pruebas unitarias del listado global de novedades (PLA-F5).
 describe('ListarNovedadesGlobalesUseCase', () => {
   const prisma = {
     novedad_planilla: { count: jest.fn(), findMany: jest.fn() },
@@ -47,7 +45,12 @@ describe('ListarNovedadesGlobalesUseCase', () => {
         estado: 'PENDIENTE',
       })
     );
-    expect(resultado.meta).toEqual({ total: 1, page: 1, limit: 20, totalPages: 1 });
+    expect(resultado.meta).toEqual({
+      total: 1,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    });
   });
 
   it('Debe aplicar los filtros de empleado, periodo y estado al where', async () => {

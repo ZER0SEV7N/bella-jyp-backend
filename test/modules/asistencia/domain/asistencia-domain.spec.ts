@@ -1,21 +1,54 @@
 // test/modules/asistencia/domain/asistencia-domain.spec.ts
 import { feriadosNacionalesPeru } from '@/modules/asistencia/domain/calendario-peru';
-import { duracion, horarioProgramado, intervalosTrabajados, minutos, restar } from '@/modules/asistencia/domain/intervalos-asistencia';
-import { minutosEfectivos, validarJornadaRegular } from '@/modules/asistencia/domain/validar-jornada';
-import { diasMedicosAcumulados, intervaloSolicitud } from '@/modules/asistencia/domain/solicitudes-asistencia';
-import { aplicarDecisionAusencia, prepararJustificaciones } from '@/modules/asistencia/domain/justificaciones-dia';
-import { evaluarDescanso, prepararDia } from '@/modules/asistencia/domain/preparar-dia';
+import {
+  duracion,
+  horarioProgramado,
+  intervalosTrabajados,
+  minutos,
+  restar,
+} from '@/modules/asistencia/domain/intervalos-asistencia';
+import {
+  minutosEfectivos,
+  validarJornadaRegular,
+} from '@/modules/asistencia/domain/validar-jornada';
+import {
+  diasMedicosAcumulados,
+  intervaloSolicitud,
+} from '@/modules/asistencia/domain/solicitudes-asistencia';
+import {
+  aplicarDecisionAusencia,
+  prepararJustificaciones,
+} from '@/modules/asistencia/domain/justificaciones-dia';
+import {
+  evaluarDescanso,
+  prepararDia,
+} from '@/modules/asistencia/domain/preparar-dia';
 import { evaluarAusencia } from '@/modules/asistencia/domain/evaluar-ausencia';
 import { evaluarMarcaciones } from '@/modules/asistencia/domain/evaluar-marcaciones';
 import { evaluarFecha } from '@/modules/asistencia/domain/evaluar-dia';
-import { calcularAsistencia, diasDeVinculo, VERSION_MOTOR_ASISTENCIA } from '@/modules/asistencia/domain/calcular-asistencia';
-import type { ContextoAsistencia, HorarioDia, JornadaHistorica, ResultadoDia, SolicitudAsistencia } from '@/modules/asistencia/domain/asistencia.types';
+import {
+  calcularAsistencia,
+  diasDeVinculo,
+  VERSION_MOTOR_ASISTENCIA,
+} from '@/modules/asistencia/domain/calcular-asistencia';
+import type {
+  ContextoAsistencia,
+  HorarioDia,
+  JornadaHistorica,
+  ResultadoDia,
+  SolicitudAsistencia,
+} from '@/modules/asistencia/domain/asistencia.types';
 
-/**
- * Crea un horario semanal válido de 48 horas (lunes a sábado, 8 horas efectivas diarias).
- */
+// * Crea un horario semanal válido de 48 horas (lunes a sábado, 8 horas efectivas diarias).
 function crearHorarioSemanal48(): HorarioDia[] {
-  const diasLaborables = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'] as const;
+  const diasLaborables = [
+    'LUNES',
+    'MARTES',
+    'MIERCOLES',
+    'JUEVES',
+    'VIERNES',
+    'SABADO',
+  ] as const;
   return [
     ...diasLaborables.map((dia) => ({
       dia,
@@ -38,9 +71,7 @@ function crearHorarioSemanal48(): HorarioDia[] {
   ];
 }
 
-/**
- * Crea una estructura base de ResultadoDia para pruebas unitarias.
- */
+// * Crea una estructura base de ResultadoDia para pruebas unitarias.
 function crearResultadoBase(fecha = '2026-10-05'): ResultadoDia {
   return {
     fecha,
@@ -65,9 +96,7 @@ function crearResultadoBase(fecha = '2026-10-05'): ResultadoDia {
   };
 }
 
-/**
- * Crea un contexto determinista de asistencia para pruebas del motor de dominio.
- */
+// * Crea un contexto determinista de asistencia para pruebas del motor de dominio.
 function crearContextoBase(): ContextoAsistencia {
   const jornada: JornadaHistorica = {
     desde: '2026-01-01',
@@ -94,7 +123,7 @@ function crearContextoBase(): ContextoAsistencia {
 
 describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => {
   describe('calendario-peru.ts (Feriados Nacionales D. Leg. N° 713)', () => {
-    it('debería calcular los feriados nacionales de 2026 incluyendo Jueves y Viernes Santo y los nuevos feriados legales', () => {
+    it('Debe calcular los feriados nacionales de 2026 incluyendo Jueves y Viernes Santo y los nuevos feriados legales', () => {
       // Arrange
       const anio = 2026;
 
@@ -102,15 +131,23 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
       const feriados = feriadosNacionalesPeru(anio);
 
       // Assert
-      expect(feriados.some((f) => f.fecha === '2026-04-02' && f.nombre === 'Jueves Santo')).toBe(true);
-      expect(feriados.some((f) => f.fecha === '2026-04-03' && f.nombre === 'Viernes Santo')).toBe(true);
+      expect(
+        feriados.some(
+          (f) => f.fecha === '2026-04-02' && f.nombre === 'Jueves Santo'
+        )
+      ).toBe(true);
+      expect(
+        feriados.some(
+          (f) => f.fecha === '2026-04-03' && f.nombre === 'Viernes Santo'
+        )
+      ).toBe(true);
       expect(feriados.some((f) => f.fecha === '2026-06-07')).toBe(true);
       expect(feriados.some((f) => f.fecha === '2026-07-23')).toBe(true);
       expect(feriados.some((f) => f.fecha === '2026-08-06')).toBe(true);
       expect(feriados.some((f) => f.fecha === '2026-12-09')).toBe(true);
     });
 
-    it('no debería incluir retroactivamente los feriados incorporados en 2022 y 2023 para años históricos', () => {
+    it('Debe garantizar que no debería incluir retroactivamente los feriados incorporados en 2022 y 2023 para años históricos', () => {
       // Arrange
       const anioHistorico = 2021;
 
@@ -122,29 +159,37 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
       expect(feriados.some((f) => f.fecha === '2021-07-23')).toBe(false);
     });
 
-    it('debería lanzar RangeError cuando el año está fuera del rango soportado (1992-9998)', () => {
-      // Arrange & Act & Assert
+    it('Debe lanzar RangeError cuando el año está fuera del rango soportado (1992-9998)', () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       expect(() => feriadosNacionalesPeru(1990)).toThrow(RangeError);
       expect(() => feriadosNacionalesPeru(10000)).toThrow(RangeError);
     });
   });
 
   describe('intervalos-asistencia.ts (Cálculo de Intervalos y Refrigerio)', () => {
-    it('debería convertir horas a minutos, calcular duración y restar intervalos superpuestos', () => {
+    it('Debe convertir horas a minutos, calcular duración y restar intervalos superpuestos', () => {
       // Arrange
       const base: [number, number][] = [[480, 1020]]; // 08:00 a 17:00
-      const coberturas: [number, number][] = [[780, 840], [1050, 1100]]; // 13:00 a 14:00 y uno externo
+      const coberturas: [number, number][] = [
+        [780, 840],
+        [1050, 1100],
+      ]; // 13:00 a 14:00 y uno externo
 
       // Act
       const resultado = restar(base, coberturas);
 
       // Assert
       expect(minutos('08:30')).toBe(510);
-      expect(resultado).toEqual([[480, 780], [840, 1020]]);
+      expect(resultado).toEqual([
+        [480, 780],
+        [840, 1020],
+      ]);
       expect(duracion(resultado)).toBe(480);
     });
 
-    it('debería validar y construir el horarioProgramado con y sin refrigerio o rechazar horarios inválidos', () => {
+    it('Debe validar y construir el horarioProgramado con y sin refrigerio o rechazar horarios inválidos', () => {
       // Arrange
       const conRefrigerio: HorarioDia = {
         dia: 'LUNES',
@@ -163,16 +208,38 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
         salida: '12:00',
       };
 
-      // Act & Assert
-      expect(horarioProgramado(conRefrigerio)).toEqual([[480, 780], [840, 1020]]);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      expect(horarioProgramado(conRefrigerio)).toEqual([
+        [480, 780],
+        [840, 1020],
+      ]);
       expect(horarioProgramado(sinRefrigerio)).toEqual([[480, 720]]);
       expect(horarioProgramado({ ...conRefrigerio, entrada: null })).toBeNull();
-      expect(horarioProgramado({ ...conRefrigerio, entrada: '18:00', salida: '08:00' })).toBeNull();
-      expect(horarioProgramado({ ...conRefrigerio, inicio_descanso: '13:00', fin_descanso: null })).toBeNull();
-      expect(horarioProgramado({ ...conRefrigerio, inicio_descanso: '07:00', fin_descanso: '14:00' })).toBeNull();
+      expect(
+        horarioProgramado({
+          ...conRefrigerio,
+          entrada: '18:00',
+          salida: '08:00',
+        })
+      ).toBeNull();
+      expect(
+        horarioProgramado({
+          ...conRefrigerio,
+          inicio_descanso: '13:00',
+          fin_descanso: null,
+        })
+      ).toBeNull();
+      expect(
+        horarioProgramado({
+          ...conRefrigerio,
+          inicio_descanso: '07:00',
+          fin_descanso: '14:00',
+        })
+      ).toBeNull();
     });
 
-    it('debería calcular intervalosTrabajados con 2 o 4 marcaciones y rechazar secuencias inválidas', () => {
+    it('Debe calcular intervalosTrabajados con 2 o 4 marcaciones y rechazar secuencias inválidas', () => {
       // Arrange
       const horario: HorarioDia = {
         dia: 'LUNES',
@@ -189,7 +256,7 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
           { tipo: 'ENTRADA', hora: '08:00' },
           { tipo: 'SALIDA', hora: '17:00' },
         ],
-        horario,
+        horario
       );
       const conCuatroMarcas = intervalosTrabajados(
         [
@@ -198,27 +265,36 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
           { tipo: 'ENTRADA_ALMUERZO', hora: '14:00' },
           { tipo: 'SALIDA', hora: '17:00' },
         ],
-        horario,
+        horario
       );
       const desordenado = intervalosTrabajados(
         [
           { tipo: 'ENTRADA', hora: '17:00' },
           { tipo: 'SALIDA', hora: '08:00' },
         ],
-        horario,
+        horario
       );
-      const incompleto = intervalosTrabajados([{ tipo: 'ENTRADA', hora: '08:00' }], horario);
+      const incompleto = intervalosTrabajados(
+        [{ tipo: 'ENTRADA', hora: '08:00' }],
+        horario
+      );
 
       // Assert
-      expect(conDosMarcas).toEqual([[480, 780], [840, 1020]]);
-      expect(conCuatroMarcas).toEqual([[480, 780], [840, 1020]]);
+      expect(conDosMarcas).toEqual([
+        [480, 780],
+        [840, 1020],
+      ]);
+      expect(conCuatroMarcas).toEqual([
+        [480, 780],
+        [840, 1020],
+      ]);
       expect(desordenado).toBeNull();
       expect(incompleto).toBeNull();
     });
   });
 
   describe('validar-jornada.ts (Restricciones de Jornada Regular de 40 a 48h)', () => {
-    it('debería validar exitosamente un horario semanal regular de 48 horas y rechazar configuraciones inválidas', () => {
+    it('Debe validar exitosamente un horario semanal regular de 48 horas y rechazar configuraciones inválidas', () => {
       // Arrange
       const horario = crearHorarioSemanal48();
 
@@ -227,22 +303,34 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
 
       // Assert
       expect(totalMinutos).toBe(2880);
-      expect(() => minutosEfectivos({ ...horario[0], entrada: null })).toThrow(RangeError);
-      expect(() => minutosEfectivos({ ...horario[0], entrada: '05:00' })).toThrow(RangeError);
-      expect(() => minutosEfectivos({ ...horario[0], inicio_descanso: '13:00', fin_descanso: '13:30' })).toThrow(RangeError);
-      expect(() => validarJornadaRegular(horario.slice(0, 5), 2880)).toThrow(RangeError);
+      expect(() => minutosEfectivos({ ...horario[0], entrada: null })).toThrow(
+        RangeError
+      );
+      expect(() =>
+        minutosEfectivos({ ...horario[0], entrada: '05:00' })
+      ).toThrow(RangeError);
+      expect(() =>
+        minutosEfectivos({
+          ...horario[0],
+          inicio_descanso: '13:00',
+          fin_descanso: '13:30',
+        })
+      ).toThrow(RangeError);
+      expect(() => validarJornadaRegular(horario.slice(0, 5), 2880)).toThrow(
+        RangeError
+      );
       expect(() =>
         validarJornadaRegular(
           horario.map((h) => ({ ...h, laborable: false })),
-          0,
-        ),
+          0
+        )
       ).toThrow(RangeError);
       expect(() => validarJornadaRegular(horario, 2400)).toThrow(RangeError);
     });
   });
 
   describe('solicitudes-asistencia.ts y justificaciones-dia.ts', () => {
-    it('debería calcular intervalos de solicitud, días médicos acumulados y alertas de justificación', () => {
+    it('Debe calcular intervalos de solicitud, días médicos acumulados y alertas de justificación', () => {
       // Arrange
       const contexto = crearContextoBase();
       const solicitudes: SolicitudAsistencia[] = [
@@ -305,76 +393,118 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
       const diasMedicos = diasMedicosAcumulados(solicitudes, '2026-10-05');
       const preparadas = prepararJustificaciones(contexto, '2026-10-05', r);
       const decisionAusencia = aplicarDecisionAusencia(
-        [{ fecha: '2026-10-05', tipo: 'AUSENCIA', motivo: 'Falla eléctrica', datos: { resultado: 'INTERRUPCION_TECNICA' } }],
+        [
+          {
+            fecha: '2026-10-05',
+            tipo: 'AUSENCIA',
+            motivo: 'Falla eléctrica',
+            datos: { resultado: 'INTERRUPCION_TECNICA' },
+          },
+        ],
         r,
         preparadas.conGoce,
-        preparadas.sinGoce,
+        preparadas.sinGoce
       );
 
       // Assert
       expect(intervaloSolicitud(solicitudes[1])).toEqual([480, 600]);
       expect(diasMedicos).toBe(22);
       expect(r.alertas).toContain('SOLICITUD_PENDIENTE_DE_RESOLUCION');
-      expect(r.alertas).toContain('LIMITE_ANUAL_DE_VEINTE_DIAS_MEDICOS_SUPERADO');
+      expect(r.alertas).toContain(
+        'LIMITE_ANUAL_DE_VEINTE_DIAS_MEDICOS_SUPERADO'
+      );
       expect(r.alertas).toContain('SUBSIDIO_REQUIERE_LIQUIDACION_ESPECIFICA');
       expect(r.alertas).toContain('JUSTIFICACIONES_CON_EFECTOS_SUPERPUESTOS');
-      expect(r.alertas).toContain('DECISION_DE_AUSENCIA_INCOMPATIBLE_CON_MARCACIONES');
+      expect(r.alertas).toContain(
+        'DECISION_DE_AUSENCIA_INCOMPATIBLE_CON_MARCACIONES'
+      );
       expect(decisionAusencia?.tipo).toBe('AUSENCIA');
     });
   });
 
   describe('preparar-dia.ts, evaluar-ausencia.ts y evaluar-marcaciones.ts', () => {
-    it('debería preparar un día laboral, validar correcciones de marcación y evaluar descansos', () => {
+    it('Debe preparar un día laboral, validar correcciones de marcación y evaluar descansos', () => {
       // Arrange
       const contexto = crearContextoBase();
       const rSinIngreso = crearResultadoBase('2026-10-05');
       const rSinJornada = crearResultadoBase('2026-10-05');
 
-      // Act & Assert: Sin fecha de ingreso
-      expect(prepararDia({ ...contexto, empleado: { ...contexto.empleado, fecha_inicio: null } }, '2026-10-05', rSinIngreso)).toBeNull();
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      expect(
+        prepararDia(
+          {
+            ...contexto,
+            empleado: { ...contexto.empleado, fecha_inicio: null },
+          },
+          '2026-10-05',
+          rSinIngreso
+        )
+      ).toBeNull();
       expect(rSinIngreso.alertas).toContain('FECHA_DE_INGRESO_NO_REGISTRADA');
 
-      // Act & Assert: Sin jornada histórica
-      expect(prepararDia({ ...contexto, jornadas: [] }, '2026-10-05', rSinJornada)).toBeNull();
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      expect(
+        prepararDia({ ...contexto, jornadas: [] }, '2026-10-05', rSinJornada)
+      ).toBeNull();
       expect(rSinJornada.alertas).toContain('JORNADA_HISTORICA_NO_ASIGNADA');
 
-      // Act & Assert: Decisión de marcaciones inválida
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       const rInvalido = crearResultadoBase('2026-10-05');
       expect(() =>
         prepararDia(
           {
             ...contexto,
-            decisiones: [{ fecha: '2026-10-05', tipo: 'MARCACIONES', motivo: 'Corrección', datos: { marcaciones: [{ tipo: 'INVALIDO' }] } }],
+            decisiones: [
+              {
+                fecha: '2026-10-05',
+                tipo: 'MARCACIONES',
+                motivo: 'Corrección',
+                datos: { marcaciones: [{ tipo: 'INVALIDO' }] },
+              },
+            ],
           },
           '2026-10-05',
-          rInvalido,
-        ),
+          rInvalido
+        )
       ).toThrow(RangeError);
 
-      // Act & Assert: Evaluación de descanso con trabajo y con licencia sin goce
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       const rDescanso = crearResultadoBase('2026-10-04');
       rDescanso.marcas = [{ tipo: 'ENTRADA', hora: '09:00' }];
       evaluarDescanso(contexto, '2026-10-04', rDescanso, 'Feriado Local', []);
       expect(rDescanso.estado).toBe('FERIADO_O_DESCANSO_ACORDADO');
-      expect(rDescanso.alertas).toContain('TRABAJO_EN_DESCANSO_REQUIERE_LIQUIDACION_ESPECIFICA');
+      expect(rDescanso.alertas).toContain(
+        'TRABAJO_EN_DESCANSO_REQUIERE_LIQUIDACION_ESPECIFICA'
+      );
 
       const rDescansoSinGoce = crearResultadoBase('2026-10-04');
-      evaluarDescanso(
-        contexto,
-        '2026-10-04',
-        rDescansoSinGoce,
-        undefined,
-        [{ fecha: '2026-10-04', tipo: 'AUSENCIA', motivo: 'Licencia', datos: { resultado: 'SIN_GOCE' } }],
-      );
+      evaluarDescanso(contexto, '2026-10-04', rDescansoSinGoce, undefined, [
+        {
+          fecha: '2026-10-04',
+          tipo: 'AUSENCIA',
+          motivo: 'Licencia',
+          datos: { resultado: 'SIN_GOCE' },
+        },
+      ]);
       expect(rDescansoSinGoce.estado).toBe('AUSENCIA_SIN_GOCE');
       expect(rDescansoSinGoce.sin_goce).toBe(1);
     });
 
-    it('debería evaluar ausencias justificadas, sin goce, faltas injustificadas y ausencias pendientes', () => {
+    it('Debe evaluar ausencias justificadas, sin goce, faltas injustificadas y ausencias pendientes', () => {
       // Arrange
-      const programado: [number, number][] = [[480, 780], [840, 1020]];
+      const programado: [number, number][] = [
+        [480, 780],
+        [840, 1020],
+      ];
       const rJustificada = crearResultadoBase('2026-10-05');
-      const rSinGoce = { ...crearResultadoBase('2026-10-05'), minutos_sin_goce: 480 };
+      const rSinGoce = {
+        ...crearResultadoBase('2026-10-05'),
+        minutos_sin_goce: 480,
+      };
       const rFalta = crearResultadoBase('2026-10-05');
       const rPendiente = crearResultadoBase('2026-10-05');
 
@@ -386,8 +516,13 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
         programado,
         [],
         [],
-        { fecha: '2026-10-05', tipo: 'AUSENCIA', motivo: 'Inasistencia', datos: { resultado: 'FALTA_INJUSTIFICADA' } },
-        [],
+        {
+          fecha: '2026-10-05',
+          tipo: 'AUSENCIA',
+          motivo: 'Inasistencia',
+          datos: { resultado: 'FALTA_INJUSTIFICADA' },
+        },
+        []
       );
       evaluarAusencia(rPendiente, programado, [], [], undefined, []);
 
@@ -401,7 +536,7 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
       expect(rPendiente.alertas).toContain('AUSENCIA_REQUIERE_VERIFICACION');
     });
 
-    it('debería evaluar marcaciones con tardanza inicial, tardanza en retorno de refrigerio y sobretiempo 25%/35%', () => {
+    it('Debe evaluar marcaciones con tardanza inicial, tardanza en retorno de refrigerio y sobretiempo 25%/35%', () => {
       // Arrange
       const contexto = crearContextoBase();
       const horario = contexto.jornadas[0].horario[0];
@@ -410,7 +545,10 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
         tolerancia_minutos: 5,
         politica_tolerancia: 'EXCESO',
       };
-      const programado: [number, number][] = [[480, 780], [840, 1020]];
+      const programado: [number, number][] = [
+        [480, 780],
+        [840, 1020],
+      ];
       const r = crearResultadoBase('2026-10-05');
       r.marcas = [
         { tipo: 'ENTRADA', hora: '08:15' }, // 15 min tarde -> 10 min exceso
@@ -424,11 +562,18 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
         r,
         horario,
         jornada,
-        [{ fecha: '2026-10-05', tipo: 'SOBRETIEMPO', motivo: 'Cierre contable', datos: { reconocer: true } }],
+        [
+          {
+            fecha: '2026-10-05',
+            tipo: 'SOBRETIEMPO',
+            motivo: 'Cierre contable',
+            datos: { reconocer: true },
+          },
+        ],
         programado,
         [],
         [],
-        [],
+        []
       );
 
       // Assert
@@ -441,14 +586,16 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
   });
 
   describe('evaluar-dia.ts y calcular-asistencia.ts (Cálculo Mensual Determinista)', () => {
-    it('debería calcular los días de vínculo laboral en meses completos y parciales', () => {
-      // Arrange & Act & Assert
+    it('Debe calcular los días de vínculo laboral en meses completos y parciales', () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       expect(diasDeVinculo('2026-01-01', null, '2026-10')).toBe(30);
       expect(diasDeVinculo('2026-10-01', '2026-10-15', '2026-10')).toBe(15);
       expect(diasDeVinculo('2026-11-01', null, '2026-10')).toBe(0);
     });
 
-    it('debería calcular el resumen mensual completo de asistencia consolidando marcas, feriados y licencias', () => {
+    it('Debe calcular el resumen mensual completo de asistencia consolidando marcas, feriados y licencias', () => {
       // Arrange
       const contexto = crearContextoBase();
       contexto.marcaciones = [
@@ -499,8 +646,12 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
       // Act
       const resultado = calcularAsistencia(contexto);
       const diaLunes = resultado.detalle.find((d) => d.fecha === '2026-10-05');
-      const diaFeriado = resultado.detalle.find((d) => d.fecha === '2026-10-08'); // Combate de Angamos
-      const diaDomingo = resultado.detalle.find((d) => d.fecha === '2026-10-04'); // Domingo descanso
+      const diaFeriado = resultado.detalle.find(
+        (d) => d.fecha === '2026-10-08'
+      ); // Combate de Angamos
+      const diaDomingo = resultado.detalle.find(
+        (d) => d.fecha === '2026-10-04'
+      ); // Domingo descanso
 
       // Assert
       expect(resultado.version_motor).toBe(VERSION_MOTOR_ASISTENCIA);
@@ -511,11 +662,15 @@ describe('Motor de Dominio de Asistencia (Legislación Laboral Peruana)', () => 
       expect(diaLunes?.minutos_trabajados).toBe(480);
       expect(diaFeriado?.estado).toBe('FERIADO_O_DESCANSO_ACORDADO');
       expect(diaDomingo?.estado).toBe('DESCANSO_SEMANAL');
-      expect(resultado.detalle[0].alertas).toContain('SOLICITUD_DE_ASISTENCIA_SIN_FECHAS');
-      expect(resultado.detalle[0].alertas).toContain('INCAPACIDAD_MEDICA_REQUIERE_REVISION_DE_SUBSIDIOS');
+      expect(resultado.detalle[0].alertas).toContain(
+        'SOLICITUD_DE_ASISTENCIA_SIN_FECHAS'
+      );
+      expect(resultado.detalle[0].alertas).toContain(
+        'INCAPACIDAD_MEDICA_REQUIERE_REVISION_DE_SUBSIDIOS'
+      );
     });
 
-    it('debería marcar como NO_EVALUADO un día cuya hora de salida aún no se ha cumplido respecto a contexto.ahora', () => {
+    it('Debe marcar como NO_EVALUADO un día cuya hora de salida aún no se ha cumplido respecto a contexto.ahora', () => {
       // Arrange
       const contexto = crearContextoBase();
       contexto.ahora = '2026-10-05T15:00:00.000Z'; // 10:00 AM en Lima (salida es 17:00)

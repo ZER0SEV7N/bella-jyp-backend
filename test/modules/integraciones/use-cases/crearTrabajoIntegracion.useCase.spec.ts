@@ -26,7 +26,7 @@ describe('CrearTrabajoIntegracionUseCase', () => {
       estado: 'PENDIENTE',
     }));
   });
-  it('cifra la intención y no realiza trabajo de archivos en HTTP', async () => {
+  it('Debe cifrar la intención y no realiza trabajo de archivos en HTTP', async () => {
     // Arrange: todas las planillas del filtro ya están cerradas.
     const entrada = { ...dto };
     // Act: solicitar la exportación de costos.
@@ -40,7 +40,7 @@ describe('CrearTrabajoIntegracionUseCase', () => {
     );
     expect(r).not.toHaveProperty('solicitud_cifrada');
   });
-  it('reutiliza una clave idéntica sin duplicar el trabajo', async () => {
+  it('Debe reutilizar una clave idéntica sin duplicar el trabajo', async () => {
     // Arrange: existe la misma solicitud cifrada con JSON canónico.
     const texto = JSON.stringify({
       configuracion: {},
@@ -59,7 +59,7 @@ describe('CrearTrabajoIntegracionUseCase', () => {
     expect(r.id).toBe('anterior');
     expect(tx.integracionTrabajo.create).not.toHaveBeenCalled();
   });
-  it('rechaza una selección con planillas abiertas', async () => {
+  it('Debe rechazar una selección con planillas abiertas', async () => {
     // Arrange: todavía hay una planilla sin aprobación final.
     tx.historial_planillas.findMany.mockResolvedValue([
       { id: 'p', estado: 'ABIERTO' },
@@ -71,7 +71,7 @@ describe('CrearTrabajoIntegracionUseCase', () => {
     expect(tx.integracionTrabajo.create).not.toHaveBeenCalled();
   });
   it.each(['BBVA_HABERES', 'INTERBANK_HABERES'])(
-    'no inventa el diseño propio de %s',
+    'Debe garantizar que no inventa el diseño propio de %s',
     async (tipo) => {
       // Arrange: formato cuyo diseño del canal aún no se ha homologado.
       const entrada = { ...dto, tipo } as never;
@@ -121,7 +121,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
         estado: 'CONGELADO',
       })),
     ],
-  ])('rechaza selección %s', async (_nombre, planillas) => {
+  ])('Debe rechazar selección %s', async (_nombre, planillas) => {
     // Arrange: selección vacía o superior al límite de procesamiento.
     tx.historial_planillas.findMany.mockResolvedValue(planillas);
     // Act: solicitar una exportación sin crear archivos en HTTP.
@@ -130,7 +130,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
     await expect(resultado).rejects.toMatchObject({ status: 400 });
     expect(tx.integracionTrabajo.create).not.toHaveBeenCalled();
   });
-  it('aplica simultáneamente los filtros explícitos de empleado y área', async () => {
+  it('Debe aplicar simultáneamente los filtros explícitos de empleado y área', async () => {
     // Arrange: el contador limita la selección por ambos campos.
     const datos = { ...dto, empleado_id: 'empleado', area_id: 'area' };
     // Act: solicitar el resumen de costos de esa selección.
@@ -162,7 +162,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
       referencia: 'PRUEBA',
     },
   ])(
-    'rechaza datos BCP incompletos o fecha inválida/pasada',
+    'Debe rechazar datos BCP incompletos o fecha inválida/pasada',
     async (configuracion) => {
       // Arrange: datos del banco con una causa de rechazo previa a consultar planillas.
       const datos = { ...dto, tipo: 'BCP_HABERES', configuracion };
@@ -173,7 +173,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
       expect(prisma.$transaction).not.toHaveBeenCalled();
     }
   );
-  it('admite la fecha de pago BCP de hoy', async () => {
+  it('Debe admitir la fecha de pago BCP de hoy', async () => {
     // Arrange: la fecha está justo en el límite permitido, calculado en Lima.
     const datos = {
       ...dto,
@@ -191,7 +191,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
     expect(resultado.estado).toBe('PENDIENTE');
   });
   it.each([undefined, false])(
-    'PLAME exige confirmación expresa del pago (%s)',
+    'Debe validar que PLAME exige confirmación expresa del pago (%s)',
     async (confirmar) => {
       // Arrange: cerrar una planilla no constituye confirmación de pago efectivo.
       const datos = {
@@ -206,7 +206,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
       expect(tx.integracionTrabajo.create).not.toHaveBeenCalled();
     }
   );
-  it('rechaza reutilizar la clave con otro contenido', async () => {
+  it('Debe rechazar reutilizar la clave con otro contenido', async () => {
     // Arrange: existe un trabajo con diferente solicitud cifrada.
     tx.integracionTrabajo.findUnique.mockResolvedValue({
       tipo: 'COSTOS',

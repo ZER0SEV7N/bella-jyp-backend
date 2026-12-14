@@ -1,9 +1,7 @@
 //test/modules/core/catalogos/listarTiposDocumento.useCase.spec.ts
 import { ListarTiposDocumentoUseCase } from '@/modules/core/catalogos/use-cases/listarTiposDocumento.useCase';
 
-/**
- * Pruebas unitarias del catálogo dinámico de tipos de documento (CAT-M3).
- */
+// * Pruebas unitarias del catálogo dinámico de tipos de documento (CAT-M3).
 describe('ListarTiposDocumentoUseCase - Pruebas Unitarias', () => {
   const prisma = {
     tipo_documento: { findMany: jest.fn() },
