@@ -2377,18 +2377,22 @@ BEGIN
     IF upper(NEW.estado::text) IN ('CONGELADO','DECLARADO') THEN
         SELECT * INTO incidencia FROM incidencias_mes WHERE empleado_id = NEW.empleado_id AND periodo = NEW.periodo;
         SELECT rol::text INTO rol_actor FROM usuarios WHERE id = NEW.validado_por AND activo AND deleted_at IS NULL;
-        IF rol_actor <> 'CONTADOR' OR rol_actor IS NULL OR NEW.snapshot_calculo IS NULL OR NEW.fuente_hash IS NULL OR NEW.validado_en IS NULL THEN
-            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: falta validación del contador o instantánea del cálculo.' USING ERRCODE = '23514';
+        --PLA-F11: cada causa de rechazo se informa por separado.
+        IF rol_actor IS DISTINCT FROM 'CONTADOR' THEN
+            RAISE EXCEPTION 'PLANILLA_SIN_VALIDADOR_ACTIVO: la validación ya no corresponde a un contador activo.' USING ERRCODE = '23514';
         END IF;
-        IF incidencia.estado::text <> 'APROBADO' OR NOT incidencia.vigente OR NOT incidencia.completo OR incidencia.pendientes <> 0 OR NEW.incidencia_version IS DISTINCT FROM incidencia.version OR incidencia.id IS NULL THEN
-            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: la asistencia aprobada cambió o está incompleta.' USING ERRCODE = '23514';
+        IF NEW.snapshot_calculo IS NULL OR NEW.fuente_hash IS NULL OR NEW.validado_en IS NULL THEN
+            RAISE EXCEPTION 'PLANILLA_SIN_SNAPSHOT: falta la instantánea del cálculo.' USING ERRCODE = '23514';
+        END IF;
+        IF incidencia.id IS NULL OR incidencia.estado::text <> 'APROBADO' OR NOT incidencia.vigente OR NOT incidencia.completo OR incidencia.pendientes <> 0 OR NEW.incidencia_version IS DISTINCT FROM incidencia.version THEN
+            RAISE EXCEPTION 'PLANILLA_ASISTENCIA_MODIFICADA: la asistencia aprobada cambió o está incompleta.' USING ERRCODE = '23514';
         END IF;
     END IF;
     --PLA-F3: la declaración exige un contador activo y su marca temporal.
     IF upper(NEW.estado::text) = 'DECLARADO' THEN
         SELECT rol::text INTO rol_declarante FROM usuarios WHERE id = NEW.declarado_por AND activo AND deleted_at IS NULL;
         IF rol_declarante IS DISTINCT FROM 'CONTADOR' OR NEW.declarado_en IS NULL THEN
-            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: la declaración requiere un contador activo.' USING ERRCODE = '23514';
+            RAISE EXCEPTION 'PLANILLA_SIN_DECLARANTE_ACTIVO: la declaración requiere un contador activo.' USING ERRCODE = '23514';
         END IF;
     END IF;
     RETURN NEW;

@@ -54,9 +54,11 @@ export class CongelarPlanillaUseCase {
         if (!planilla) throw new NotFoundException('La planilla no existe.');
         //Si la versión de la planilla no coincide con la proporcionada en el DTO, se lanza una excepción ConflictException.
         if (planilla.version !== dto.version)
-          throw new ConflictException(
-            'La planilla cambió desde que fue consultada.'
-          );
+          throw new ConflictException({
+            codigo: 'PLANILLA_VERSION',
+            title: 'Planilla desactualizada',
+            detail: 'La planilla cambió desde que fue consultada.',
+          });
 
         //Se prepara la planilla para el cálculo, obteniendo la entrada de datos y validando que los cálculos sean consistentes.
         const preparado = await prepararPlanilla(
@@ -70,9 +72,12 @@ export class CongelarPlanillaUseCase {
           preparado.hash !== planilla.fuente_hash ||
           !planilla.snapshot_calculo
         )
-          throw new ConflictException(
-            'La planilla debe regenerarse porque sus fuentes cambiaron.'
-          );
+          throw new ConflictException({
+            codigo: 'FUENTES_CAMBIARON',
+            title: 'Planilla desactualizada',
+            detail:
+              'La planilla debe regenerarse porque sus fuentes cambiaron.',
+          });
 
         //Se calcula la planilla utilizando la entrada preparada y se compara con los valores almacenados en la base de datos.
         const esperado = await this.piscina.calcular(preparado.entrada);
@@ -93,9 +98,12 @@ export class CongelarPlanillaUseCase {
                   valor as Prisma.Decimal.Value
                 )
           )
-            throw new ConflictException(
-              'Los montos almacenados no concilian con el cálculo. Genere nuevamente la planilla.'
-            );
+            throw new ConflictException({
+              codigo: 'MONTOS_NO_CONCILIAN',
+              title: 'Montos no conciliados',
+              detail:
+                'Los montos almacenados no concilian con el cálculo. Genere nuevamente la planilla.',
+            });
         }
 
         //Se valida que la información de la empresa esté completa antes de permitir congelar la planilla. Si falta algún dato, se lanza una excepción BadRequestException.
@@ -104,9 +112,12 @@ export class CongelarPlanillaUseCase {
           !preparado.empresa.direccion ||
           !/^\d{11}$/.test(preparado.empresa.ruc ?? '')
         )
-          throw new BadRequestException(
-            'Configure EMPRESA_NOMBRE, EMPRESA_RUC y EMPRESA_DIRECCION antes de validar una planilla.'
-          );
+          throw new BadRequestException({
+            codigo: 'EMPRESA_INCOMPLETA',
+            title: 'Datos de la empresa incompletos',
+            detail:
+              'Complete el nombre, el RUC y la dirección de la empresa antes de validar una planilla.',
+          });
 
         //Marca la planilla como congelada, registrando el actor que realizó la validación y el motivo proporcionado.
         return tx.historial_planillas.update({

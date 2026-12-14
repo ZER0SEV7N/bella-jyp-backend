@@ -12,13 +12,25 @@ import { HttpException, HttpStatus } from '@nestjs/common';
  * original. Si un trigger cambia su texto, se actualiza la marca en este archivo y su prueba.
  */
 export interface ReglaErrorNegocio {
-  /** Fragmento (expresión regular) que identifica el error dentro del mensaje original. */
+  /**
+   * Fragmento (expresión regular) que identifica el error dentro del mensaje original.
+   */
   readonly marca: RegExp;
-  /** Código HTTP con el que debe responder la API. */
+  /**
+   * Código HTTP con el que debe responder la API.
+   */
   readonly status: number;
-  /** Título corto que verá el cliente. */
+  /**
+   * Código estable de negocio para el cliente (PLA-M3 / PLA-F11 / PLA-F8).
+   */
+  readonly codigo: string;
+  /**
+   * Título corto que verá el cliente.
+   */
   readonly title: string;
-  /** Explicación accionable para el usuario. */
+  /**
+   * Explicación accionable para el usuario.
+   */
   readonly detail: string;
 }
 
@@ -28,8 +40,40 @@ export interface ReglaErrorNegocio {
  */
 export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
+    marca: /PLANILLA_SIN_VALIDADOR_ACTIVO/,
+    status: HttpStatus.CONFLICT,
+    codigo: 'VALIDADOR_INACTIVO',
+    title: 'Validación sin contador activo',
+    detail:
+      'La planilla fue validada por un usuario que ya no es un contador activo. Vuelva a validarla con un contador activo.',
+  },
+  {
+    marca: /PLANILLA_SIN_SNAPSHOT/,
+    status: HttpStatus.CONFLICT,
+    codigo: 'SNAPSHOT_FALTANTE',
+    title: 'Planilla sin instantánea',
+    detail:
+      'La planilla no conserva la instantánea del cálculo. Vuelva a validarla antes de declararla.',
+  },
+  {
+    marca: /PLANILLA_ASISTENCIA_MODIFICADA/,
+    status: HttpStatus.CONFLICT,
+    codigo: 'ASISTENCIA_MODIFICADA',
+    title: 'Asistencia modificada',
+    detail:
+      'La asistencia aprobada del período cambió. Vuelva a generar y validar la planilla.',
+  },
+  {
+    marca: /PLANILLA_SIN_DECLARANTE_ACTIVO/,
+    status: HttpStatus.CONFLICT,
+    codigo: 'DECLARANTE_INACTIVO',
+    title: 'Declaración no autorizada',
+    detail: 'La declaración requiere un contador activo.',
+  },
+  {
     marca: /PLANILLA_BLOQUEADA/,
     status: HttpStatus.CONFLICT,
+    codigo: 'PLANILLA_BLOQUEADA',
     title: 'Planilla no modificable',
     detail:
       'La planilla del período ya está cerrada; no se pueden modificar sus datos, novedades ni desembolsos.',
@@ -37,6 +81,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /ASISTENCIA_BLOQUEADA/,
     status: HttpStatus.CONFLICT,
+    codigo: 'ASISTENCIA_BLOQUEADA',
     title: 'Asistencia no modificable',
     detail:
       'La asistencia del período está aprobada o su planilla está cerrada. Registre una decisión o reabra la incidencia.',
@@ -44,6 +89,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /novedad ya est\S* resuelta/i,
     status: HttpStatus.CONFLICT,
+    codigo: 'NOVEDAD_YA_RESUELTA',
     title: 'Novedad ya resuelta',
     detail:
       'La novedad ya fue aprobada, rechazada o anulada; consulte su historial.',
@@ -51,6 +97,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /novedad original se conserva/i,
     status: HttpStatus.CONFLICT,
+    codigo: 'NOVEDAD_INMUTABLE',
     title: 'Novedad inmutable',
     detail:
       'La novedad original se conserva. Anule y registre una nueva si debe corregirla.',
@@ -58,12 +105,14 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /novedad corresponde a un contador activo/i,
     status: HttpStatus.FORBIDDEN,
+    codigo: 'NOVEDAD_NO_AUTORIZADA',
     title: 'Resolución no autorizada',
     detail: 'Solo un contador activo puede resolver novedades de planilla.',
   },
   {
     marca: /desembolso debe corresponder al monto y colaborador/i,
     status: HttpStatus.CONFLICT,
+    codigo: 'DESEMBOLSO_INCONSISTENTE',
     title: 'Desembolso inconsistente',
     detail:
       'El desembolso debe coincidir con el monto y el colaborador de un adelanto aprobado.',
@@ -71,6 +120,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /vigencias del par\S*metro/i,
     status: HttpStatus.CONFLICT,
+    codigo: 'VIGENCIA_PARAMETRO',
     title: 'Vigencia superpuesta',
     detail:
       'Las vigencias del parámetro legal se superponen. Ajuste el rango de fechas.',
@@ -78,6 +128,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /vigencias AFP se superponen/i,
     status: HttpStatus.CONFLICT,
+    codigo: 'VIGENCIA_AFP',
     title: 'Vigencia AFP superpuesta',
     detail:
       'Las vigencias de la comisión AFP se superponen. Ajuste el rango de fechas.',
@@ -85,6 +136,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /metro negativo o fechas invertidas/i,
     status: HttpStatus.BAD_REQUEST,
+    codigo: 'PARAMETRO_INVALIDO',
     title: 'Parámetro legal inválido',
     detail:
       'El parámetro legal no admite valores negativos ni fechas invertidas.',
@@ -92,12 +144,14 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /Tasa, tope o vigencia AFP/i,
     status: HttpStatus.BAD_REQUEST,
+    codigo: 'COMISION_AFP_INVALIDA',
     title: 'Comisión AFP inválida',
     detail: 'La tasa, el tope o la vigencia de la comisión AFP no son válidos.',
   },
   {
     marca: /solicitud de asistencia aprobada requiere ambas fechas/i,
     status: HttpStatus.BAD_REQUEST,
+    codigo: 'SOLICITUD_FECHAS_INCOMPLETAS',
     title: 'Rango de fechas incompleto',
     detail:
       'Una solicitud de asistencia aprobada requiere fecha de inicio y de fin.',
@@ -105,6 +159,7 @@ export const REGLAS_ERROR_NEGOCIO: readonly ReglaErrorNegocio[] = [
   {
     marca: /intervalo excede el alcance de un a\S*o/i,
     status: HttpStatus.BAD_REQUEST,
+    codigo: 'SOLICITUD_RANGO_EXCESIVO',
     title: 'Rango de fechas excesivo',
     detail: 'El intervalo solicitado no puede superar un año.',
   },
@@ -140,6 +195,7 @@ export function traducirErrorNegocio(mensaje: string): HttpException | null {
       title: regla.title,
       status: regla.status,
       detail: regla.detail,
+      codigo: regla.codigo,
     },
     regla.status
   );

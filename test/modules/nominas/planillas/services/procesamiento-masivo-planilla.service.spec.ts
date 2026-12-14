@@ -1,4 +1,9 @@
 import { ProcesamientoMasivoPlanillasService } from '@/modules/nomina/planillas/services/procesamiento-masivo-planilla.service';
+import {
+  acumularResultadosLote,
+  type ResumenLotePlanilla,
+} from '@/modules/nomina/planillas/services/procesamiento-lote-planilla.base';
+import { crearResumenObservaciones } from '@/modules/nomina/planillas/helpers/observaciones-planilla.helper';
 import { cargarComunesPlanilla } from '@/modules/nomina/planillas/helpers/comunes-planilla.helper';
 import { ConflictException } from '@nestjs/common';
 
@@ -54,20 +59,31 @@ describe('ProcesamientoMasivoPlanillasService', () => {
     prisma.empleados.findMany
       .mockResolvedValueOnce([{ id: 'a' }, { id: 'b' }])
       .mockResolvedValue([]);
-    generar.execute
-      .mockResolvedValueOnce({ id: 'p' })
-      .mockRejectedValueOnce(new ConflictException('Sin incidencia aprobada'));
+    generar.execute.mockResolvedValueOnce({ id: 'p' }).mockRejectedValueOnce(
+      new ConflictException({
+        codigo: 'ASISTENCIA_NO_APROBADA',
+        detail: 'Sin incidencia aprobada',
+      })
+    );
     const job = crearJob();
 
     // Act
     const resultado = await caso.procesar(job as never);
 
-    // Assert: el lote termina PARCIAL y se intentó calcular a los dos colaboradores.
+    // Assert: el lote termina PARCIAL y la observación lleva código y resumen (PLA-M13).
     expect(resultado.estado).toBe('PARCIAL');
     expect(resultado.fallidos).toBe(1);
     expect(resultado.errores).toEqual([
-      { empleado_id: 'b', detalle: 'Sin incidencia aprobada' },
+      {
+        empleado_id: 'b',
+        codigo: 'ASISTENCIA_NO_APROBADA',
+        detalle: 'Sin incidencia aprobada',
+      },
     ]);
+    expect(resultado.total_observaciones).toBe(1);
+    expect(resultado.resumen_por_codigo).toEqual({
+      ASISTENCIA_NO_APROBADA: 1,
+    });
     expect(generar.execute).toHaveBeenCalledTimes(2);
     expect(job.updateProgress).toHaveBeenCalled();
   });
@@ -80,7 +96,9 @@ describe('ProcesamientoMasivoPlanillasService', () => {
       .mockResolvedValue([]);
     generar.execute.mockImplementation(async (empleadoId: string) => {
       if (empleadoId === 'a')
-        throw new ConflictException('Conflicto de concurrencia al guardar la operación.');
+        throw new ConflictException(
+          'Conflicto de concurrencia al guardar la operación.'
+        );
       return { id: 'planilla' };
     });
     const job = crearJob();
@@ -135,7 +153,8 @@ describe('ProcesamientoMasivoPlanillasService', () => {
     prisma.empleados.findMany.mockResolvedValue([{ id: 'a' }]);
     generar.execute.mockRejectedValue(new Error('Hilo interrumpido'));
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(caso.procesar(crearJob() as never)).rejects.toThrow(
       'Hilo interrumpido'
     );
@@ -162,4 +181,32 @@ describe('ProcesamientoMasivoPlanillasService', () => {
       expect(resultado.omitidas_por_estado).toBe(1);
     }
   );
+
+  it('Debe contar el total real y agrupar por código aunque el listado se corte en 100 (PLA-M13)', () => {
+    // Arrange: 150 fallos con el mismo código.
+    const resumen: ResumenLotePlanilla = {
+      procesados: 0,
+      correctos: 0,
+      fallidos: 0,
+      omitidasPorEstado: 0,
+      errores: [],
+      observaciones: crearResumenObservaciones(),
+    };
+    const resultados = Array.from({ length: 150 }, (_, indice) => ({
+      tipo: 'ERROR' as const,
+      error: {
+        empleado_id: `e-${indice}`,
+        codigo: 'SIN_JORNADA' as const,
+        detalle: 'Sin jornada vigente',
+      },
+    }));
+
+    // Act
+    acumularResultadosLote(resumen, resultados);
+
+    // Assert: el detalle se corta, pero el total y el resumen conservan las 150 observaciones.
+    expect(resumen.errores).toHaveLength(100);
+    expect(resumen.fallidos).toBe(150);
+    expect(resumen.observaciones.porCodigo).toEqual({ SIN_JORNADA: 150 });
+  });
 });

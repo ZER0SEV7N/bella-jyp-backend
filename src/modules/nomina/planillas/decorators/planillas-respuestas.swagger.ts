@@ -150,9 +150,15 @@ export const respuestaConsultaTrabajo: SchemaObject = {
             type: 'object',
             properties: {
               empleado_id: { type: 'string' },
+              codigo: { type: 'string' },
               detalle: { type: 'string' },
             },
           },
+        },
+        total_observaciones: { type: 'integer' },
+        resumen_por_codigo: {
+          type: 'object',
+          additionalProperties: { type: 'integer' },
         },
         errores_truncados: { type: 'boolean' },
       },

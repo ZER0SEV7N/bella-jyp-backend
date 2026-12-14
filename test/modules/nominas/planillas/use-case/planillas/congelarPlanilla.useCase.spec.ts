@@ -1,9 +1,5 @@
 //test/modules/nomina/planillas/use-case/planillas/congelarPlanilla.useCase.spec.ts
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { CongelarPlanillaUseCase } from '@/modules/nomina/planillas/use-case/planillas/congelarPlanilla.useCase';
 import { prepararPlanilla } from '@/modules/nomina/planillas/helpers/preparar-planilla.helper';
 
@@ -15,16 +11,18 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => ({
 }));
 jest.mock('@/modules/nomina/planillas/helpers/preparar-planilla.helper');
 
-/**
- * Pruebas unitarias para CongelarPlanillaUseCase siguiendo el patrón AAA (Arrange, Act, Assert).
- */
+// * Pruebas unitarias para CongelarPlanillaUseCase siguiendo el patrón AAA (Arrange, Act, Assert).
 describe('CongelarPlanillaUseCase: validación y cierre contable', () => {
   const prisma = {
     historial_planillas: { findUnique: jest.fn(), update: jest.fn() },
   };
   const pool = { calcular: jest.fn() };
   const cache = { invalidate: jest.fn() };
-  const caso = new CongelarPlanillaUseCase(prisma as never, pool as never, cache as never);
+  const caso = new CongelarPlanillaUseCase(
+    prisma as never,
+    pool as never,
+    cache as never
+  );
   const actor = { id: 'contador-uuid', ip: '127.0.0.1' };
 
   beforeEach(() => {
@@ -59,7 +57,7 @@ describe('CongelarPlanillaUseCase: validación y cierre contable', () => {
     });
   });
 
-  it('congela la planilla incrementando la versión cuando las fuentes y montos concilian', async () => {
+  it('Debe congelar la planilla incrementando la versión cuando las fuentes y montos concilian', async () => {
     // Arrange
     const dto = { version: 1, motivo: 'Revisado y validado por contador' };
 
@@ -81,7 +79,7 @@ describe('CongelarPlanillaUseCase: validación y cierre contable', () => {
     expect(r.estado).toBe('CONGELADO');
   });
 
-  it('rechaza el cierre si cambió la huella de las fuentes del cálculo', async () => {
+  it('Debe rechazar el cierre si cambió la huella de las fuentes del cálculo', async () => {
     // Arrange
     jest.mocked(prepararPlanilla).mockResolvedValue({ hash: 'otra' } as never);
 
@@ -93,15 +91,21 @@ describe('CongelarPlanillaUseCase: validación y cierre contable', () => {
     );
 
     // Assert
-    await expect(r).rejects.toThrow(ConflictException);
+    await expect(r).rejects.toMatchObject({
+      response: expect.objectContaining({
+        codigo: 'FUENTES_CAMBIARON',
+        title: 'Planilla desactualizada',
+      }),
+    });
     expect(prisma.historial_planillas.update).not.toHaveBeenCalled();
   });
 
-  it('lanza NotFoundException si la planilla no existe y ConflictException si la versión cambió', async () => {
+  it('Debe lanzar NotFoundException si la planilla no existe y ConflictException si la versión cambió', async () => {
     // Arrange
     prisma.historial_planillas.findUnique.mockResolvedValueOnce(null);
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       caso.execute('inexistente', { version: 1, motivo: 'Motivo' }, actor)
     ).rejects.toThrow(NotFoundException);
@@ -109,20 +113,28 @@ describe('CongelarPlanillaUseCase: validación y cierre contable', () => {
     // Arrange: versión distinta
     await expect(
       caso.execute('planilla', { version: 99, motivo: 'Motivo' }, actor)
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ codigo: 'PLANILLA_VERSION' }),
+    });
   });
 
-  it('rechaza si los montos recalculados no concilian o faltan datos de la empresa', async () => {
+  it('Debe rechazar si los montos recalculados no concilian o faltan datos de la empresa', async () => {
     // Arrange: monto distinto
     pool.calcular.mockResolvedValueOnce({
       version_motor: 'v',
       neto_a_pagar: '999.99',
     });
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       caso.execute('planilla', { version: 1, motivo: 'Motivo' }, actor)
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        codigo: 'MONTOS_NO_CONCILIAN',
+        title: 'Montos no conciliados',
+      }),
+    });
 
     // Arrange: RUC inválido en empresa
     jest.mocked(prepararPlanilla).mockResolvedValueOnce({
@@ -130,8 +142,18 @@ describe('CongelarPlanillaUseCase: validación y cierre contable', () => {
       entrada: {},
       empresa: { nombreEmpresa: 'DEMO', ruc: '123', direccion: 'Dir' },
     } as never);
-    await expect(
-      caso.execute('planilla', { version: 1, motivo: 'Motivo' }, actor)
-    ).rejects.toThrow(BadRequestException);
+    const empresaIncompleta = caso.execute(
+      'planilla',
+      { version: 1, motivo: 'Motivo' },
+      actor
+    );
+
+    // Assert: código estable y mensaje sin nombres de variables de entorno.
+    await expect(empresaIncompleta).rejects.toMatchObject({
+      response: expect.objectContaining({
+        codigo: 'EMPRESA_INCOMPLETA',
+        detail: expect.not.stringContaining('EMPRESA_NOMBRE'),
+      }),
+    });
   });
 });

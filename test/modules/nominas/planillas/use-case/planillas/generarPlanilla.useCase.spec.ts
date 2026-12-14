@@ -16,8 +16,11 @@ jest.mock('@/common/utils/transaccion-auditada.util', () => {
   return {
     mockTx: tx,
     transaccionAuditada: jest.fn(
-      (_prisma: unknown, _actor: unknown, trabajo: (cliente: unknown) => unknown) =>
-        trabajo(tx)
+      (
+        _prisma: unknown,
+        _actor: unknown,
+        trabajo: (cliente: unknown) => unknown
+      ) => trabajo(tx)
     ),
     bloquearPeriodoCompartido: jest.fn(),
     bloquearEmpleado: jest.fn(),
@@ -50,7 +53,10 @@ describe('GenerarPlanillaUseCase', () => {
     jest.mocked(prepararPlanilla).mockResolvedValue(preparado as never);
     tx.historial_planillas.findUnique.mockResolvedValue(null);
     tx.historial_planillas.upsert.mockResolvedValue({ id: 'planilla' });
-    pool.calcular.mockResolvedValue({ neto_a_pagar: '1500', version_motor: '1' });
+    pool.calcular.mockResolvedValue({
+      neto_a_pagar: '1500',
+      version_motor: '1',
+    });
   });
 
   it('Debe tomar período y empleado en orden, con ReadCommitted, antes de leer fuentes', async () => {
@@ -59,7 +65,8 @@ describe('GenerarPlanillaUseCase', () => {
     await caso.execute('empleado', '2026-09', actor);
 
     // Assert: el período se bloquea antes que el empleado y ambos antes de la lectura.
-    const periodo = jest.mocked(bloquearPeriodoCompartido).mock.invocationCallOrder[0];
+    const periodo = jest.mocked(bloquearPeriodoCompartido).mock
+      .invocationCallOrder[0];
     const empleado = jest.mocked(bloquearEmpleado).mock.invocationCallOrder[0];
     const lectura = jest.mocked(prepararPlanilla).mock.invocationCallOrder[0];
     expect(periodo).toBeLessThan(empleado);
@@ -77,9 +84,40 @@ describe('GenerarPlanillaUseCase', () => {
     expect(tx.historial_planillas.upsert).toHaveBeenCalledTimes(1);
   });
 
+  it('Debe persistir pago_descanso, bonos_fijos y variables_regulares del motor (PLA-F14)', async () => {
+    // Arrange: el motor devuelve los tres conceptos que antes no tenían columna.
+    pool.calcular.mockResolvedValue({
+      neto_a_pagar: '1500.0000',
+      pago_descanso: '120.0000',
+      bonos_fijos: '300.0000',
+      variables_regulares: '45.5000',
+      version_motor: '2026-12-08.5',
+    });
+
+    // Act: generar la planilla.
+    await caso.execute('empleado', '2026-09', actor);
+
+    // Assert: los tres montos viajan en el create y en el update del upsert.
+    const montos = {
+      pago_descanso: '120.0000',
+      bonos_fijos: '300.0000',
+      variables_regulares: '45.5000',
+    };
+    expect(tx.historial_planillas.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining(montos),
+        update: expect.objectContaining(montos),
+      })
+    );
+  });
+
   it('Debe reutilizar la huella y no recalcular una planilla del mismo trabajo', async () => {
     // Arrange: la planilla existente tiene la misma huella y snapshot.
-    const existente = { id: 'planilla', fuente_hash: 'a', snapshot_calculo: {} };
+    const existente = {
+      id: 'planilla',
+      fuente_hash: 'a',
+      snapshot_calculo: {},
+    };
     tx.historial_planillas.findUnique.mockResolvedValue(existente);
 
     // Act: solicitar la generación.
@@ -129,7 +167,8 @@ describe('GenerarPlanillaUseCase', () => {
     // Arrange: el motor rechaza una regla de cálculo del colaborador.
     pool.calcular.mockRejectedValue(new RangeError('Horario inválido'));
 
-    // Act & Assert: el error se informa como dato inválido, sin guardar la planilla.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       caso.execute('empleado', '2026-09', actor)
     ).rejects.toBeInstanceOf(BadRequestException);
