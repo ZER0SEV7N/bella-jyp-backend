@@ -80,6 +80,19 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
 
   afterEach(() => jest.clearAllMocks());
 
+  it('Debe rechazar el régimen de salud obsoleto SCTR antes del Step-Up (FIN-F4)', async () => {
+    // Arrange: el contrato publicado todavía puede enviar el valor retirado.
+    const dto = { ...dtoEditar, regimen_salud: 'SCTR' as never };
+
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    await expect(
+      useCase.execute(mockEmpleadoId, dto, mockUsuarioAutenticadoId)
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrismaService.dato_financiero.findUnique).not.toHaveBeenCalled();
+    expect(mockPrismaService.dato_financiero.update).not.toHaveBeenCalled();
+  });
+
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe actualizar y re-encriptar los datos financieros si la contraseña de confirmación (Step-Up) es correcta', async () => {
       // Arrange: Configurar los mocks para simular un escenario exitoso
@@ -180,6 +193,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
     });
 
     it('Debe validar null como valor explícito al borrar el CUSPP de un régimen AFP', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       mockPrismaService.dato_financiero.findUnique.mockResolvedValue({
         id: 'df-uuid-1',
         empleado_id: mockEmpleadoId,
@@ -205,6 +219,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       });
       (argon2.verify as jest.Mock).mockResolvedValue(true);
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(
           mockEmpleadoId,
@@ -231,8 +246,10 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
         password_hash: '$argon2id$v=19$hash_real',
       });
 
-      // Act & Assert: Simular que la verificación de contraseña falla y verificar que se lance UnauthorizedException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       (argon2.verify as jest.Mock).mockResolvedValue(false);
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockEmpleadoId, dtoEditar, mockUsuarioAutenticadoId)
       ).rejects.toThrow(UnauthorizedException);
@@ -243,7 +260,8 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       // Arrange: Configurar los mocks para simular un escenario donde el dato financiero no existe
       mockPrismaService.dato_financiero.findUnique.mockResolvedValue(null);
 
-      // Act & Assert: Verificar que se lance NotFoundException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockEmpleadoId, dtoEditar, mockUsuarioAutenticadoId)
       ).rejects.toThrow(NotFoundException);
@@ -258,7 +276,8 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       });
       mockPrismaService.usuarios.findUnique.mockResolvedValue(null);
 
-      // Act & Assert: Simular que el usuario autenticado no existe y verificar que se lance UnauthorizedException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockEmpleadoId, dtoEditar, mockUsuarioAutenticadoId)
       ).rejects.toThrow(UnauthorizedException);
@@ -305,7 +324,8 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       });
       mockPrismaService.empleados.findUnique.mockResolvedValueOnce(null);
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       let capturado: unknown;
       try {
         await useCase.execute(
@@ -316,6 +336,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       } catch (error) {
         capturado = error;
       }
+      // Assert: comprobar el resultado y las interacciones.
       expect(capturado).toBeInstanceOf(NotFoundException);
       expect((capturado as NotFoundException).getResponse()).toEqual({
         title: 'Empleado o cargo no encontrado',
@@ -344,7 +365,8 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
         sueldo_maximo: new Prisma.Decimal(6000),
       });
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(mockEmpleadoId, dtoEditar, mockUsuarioAutenticadoId)
       ).rejects.toThrow(BadRequestException);

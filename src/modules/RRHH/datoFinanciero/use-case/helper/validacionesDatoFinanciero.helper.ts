@@ -1,7 +1,35 @@
 //src/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper.ts
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
-import { Prisma } from '@prisma/client';
+import { Prisma, regimen_salud_enum } from '@prisma/client';
+
+/**
+ * Valida que el régimen de salud pertenezca al enum vigente del modelo (FIN-F4).
+ *
+ * El valor obsoleto `SCTR` se retiró: el SCTR se activa con los indicadores
+ * `sctr_salud`/`sctr_pension` (D1). Mientras el paquete publicado de
+ * `@jyp/shared-contracts` siga ofreciéndolo, se rechaza aquí con 400 en lugar
+ * de dejar que Prisma falle con el enum desconocido.
+ *
+ * @param regimen - Valor recibido en el DTO.
+ * @returns El valor tipado como enum de Prisma, o `undefined` si no se envía.
+ * @throws {BadRequestException} Si el valor no existe en el enum vigente.
+ */
+export function validarRegimenSalud(
+  regimen: string | null | undefined
+): regimen_salud_enum | undefined {
+  if (regimen === undefined || regimen === null) return undefined;
+
+  if (!(Object.values(regimen_salud_enum) as string[]).includes(regimen))
+    throw new BadRequestException({
+      title: 'Régimen de salud inválido',
+      detail:
+        'El régimen de salud SCTR ya no está disponible. Active las coberturas SCTR Salud o Pensión en los datos financieros.',
+      campo: 'regimen_salud',
+    });
+
+  return regimen as regimen_salud_enum;
+}
 
 /**
  * Helper para validar la existencia de entidades financieras en la base de datos utilizando Prisma.

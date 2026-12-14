@@ -34,7 +34,7 @@ describe('EPS y SCTR (4.4/4.5)', () => {
     expect(r.aporteEssalud.toFixed(4)).toBe('101.2500');
   });
 
-  it('No debe repartir ni descontar EPS en EsSalud regular', () => {
+  it('Debe garantizar que no debe repartir ni descontar EPS en EsSalud regular', () => {
     // Arrange: régimen regular con un copago configurado que no debe aplicarse.
     const e = {
       ...entrada(),
@@ -53,6 +53,7 @@ describe('EPS y SCTR (4.4/4.5)', () => {
     // Arrange: copago inválido.
     const e = { ...entrada(), regimen_salud: 'EPS', eps_adicional: '-1' };
     // Act y Assert: el descuento no puede aumentar el neto.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => calcularAportesSalud(e, decimal('135'))).toThrow(RangeError);
   });
 
@@ -105,6 +106,7 @@ describe('EPS y SCTR (4.4/4.5)', () => {
       sctr_pension_tasa: '0',
     };
     // Act y Assert: ambas configuraciones incompletas fallan.
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => calcularAportesSctr(sinCondicion, decimal('1500'))).toThrow(
       /PUBLICO o PRIVADO/
     );

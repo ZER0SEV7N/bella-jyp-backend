@@ -4,7 +4,10 @@ import { DatoFinancieroController } from '@/modules/RRHH/datoFinanciero/controll
 import { AgregarDatoFinancieroUseCase } from '@/modules/RRHH/datoFinanciero/use-case/agregarDatoFinanciero.useCase';
 import { EditarDatoFinancieroUseCase } from '@/modules/RRHH/datoFinanciero/use-case/editarDatoFinanciero.useCase';
 import { ObtenerDatoFinancieroUseCase } from '@/modules/RRHH/datoFinanciero/use-case/obtenerDatoFinanciero.useCase';
-import type { CrearDatoFinancieroDto, ActualizarDatoFinancieroDto } from '@jyp/shared-contracts';
+import type {
+  CrearDatoFinancieroDto,
+  ActualizarDatoFinancieroDto,
+} from '@jyp/shared-contracts';
 import type { FastifyRequest } from 'fastify';
 import { NotFoundException } from '@nestjs/common';
 
@@ -40,9 +43,15 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
     }).compile();
 
     controller = module.get<DatoFinancieroController>(DatoFinancieroController);
-    agregarDatoFinancieroUseCase = module.get<AgregarDatoFinancieroUseCase>(AgregarDatoFinancieroUseCase);
-    editarDatoFinancieroUseCase = module.get<EditarDatoFinancieroUseCase>(EditarDatoFinancieroUseCase);
-    obtenerDatoFinancieroUseCase = module.get<ObtenerDatoFinancieroUseCase>(ObtenerDatoFinancieroUseCase);
+    agregarDatoFinancieroUseCase = module.get<AgregarDatoFinancieroUseCase>(
+      AgregarDatoFinancieroUseCase
+    );
+    editarDatoFinancieroUseCase = module.get<EditarDatoFinancieroUseCase>(
+      EditarDatoFinancieroUseCase
+    );
+    obtenerDatoFinancieroUseCase = module.get<ObtenerDatoFinancieroUseCase>(
+      ObtenerDatoFinancieroUseCase
+    );
   });
 
   afterEach(() => jest.clearAllMocks()); // Limpiar los mocks después de cada prueba
@@ -80,7 +89,9 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
         const result = await controller.obtenerDatos(mockEmpleadoId);
 
         // Assert
-        expect(obtenerDatoFinancieroUseCase.execute).toHaveBeenCalledWith(mockEmpleadoId);
+        expect(obtenerDatoFinancieroUseCase.execute).toHaveBeenCalledWith(
+          mockEmpleadoId
+        );
         expect(result).toEqual(mockResponse);
       });
     });
@@ -89,11 +100,16 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
       it('Debe lanzar NotFoundException si el caso de uso no encuentra datos financieros para el empleado', async () => {
         // Arrange
         mockObtenerUseCase.execute.mockRejectedValue(
-          new NotFoundException('No se encontraron datos financieros registrados para el empleado.'),
+          new NotFoundException(
+            'No se encontraron datos financieros registrados para el empleado.'
+          )
         );
 
-        // Act & Assert
-        await expect(controller.obtenerDatos(mockEmpleadoId)).rejects.toThrow(NotFoundException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(controller.obtenerDatos(mockEmpleadoId)).rejects.toThrow(
+          NotFoundException
+        );
       });
     });
   });
@@ -127,7 +143,8 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
         const mockResponse = {
           id: 'df-created-uuid',
           empleado_id: mockEmpleadoId,
-          mensaje: 'Datos financieros del colaborador registrados exitosamente.',
+          mensaje:
+            'Datos financieros del colaborador registrados exitosamente.',
         };
 
         mockAgregarUseCase.execute.mockResolvedValue(mockResponse);
@@ -136,7 +153,9 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
         const result = await controller.crear(payload);
 
         // Assert
-        expect(agregarDatoFinancieroUseCase.execute).toHaveBeenCalledWith(payload);
+        expect(agregarDatoFinancieroUseCase.execute).toHaveBeenCalledWith(
+          payload
+        );
         expect(result).toEqual(mockResponse);
       });
     });
@@ -155,11 +174,16 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
         };
 
         mockAgregarUseCase.execute.mockRejectedValue(
-          new NotFoundException('Empleado no encontrado o ha sido eliminado recientemente.'),
+          new NotFoundException(
+            'Empleado no encontrado o ha sido eliminado recientemente.'
+          )
         );
 
-        // Act & Assert
-        await expect(controller.crear(payload)).rejects.toThrow(NotFoundException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(controller.crear(payload)).rejects.toThrow(
+          NotFoundException
+        );
       });
     });
   });
@@ -177,24 +201,31 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
           password_confirmacion: 'PasswordActual123!',
         };
 
-        const mockRequest = { user: { id: mockUsuarioId } } as FastifyRequest & { user: { id: string } };
+        const mockRequest = {
+          user: { id: mockUsuarioId },
+        } as FastifyRequest & { user: { id: string } };
 
         const mockResponse = {
           id: 'df-uuid-1',
           empleado_id: mockEmpleadoId,
-          mensaje: 'Datos financieros actualizados y re-encriptados correctamente.',
+          mensaje:
+            'Datos financieros actualizados y re-encriptados correctamente.',
         };
 
         mockEditarUseCase.execute.mockResolvedValue(mockResponse);
 
         // Act
-        const result = await controller.actualizar(mockEmpleadoId, payload, mockRequest);
+        const result = await controller.actualizar(
+          mockEmpleadoId,
+          payload,
+          mockRequest
+        );
 
         // Assert
         expect(editarDatoFinancieroUseCase.execute).toHaveBeenCalledWith(
           mockEmpleadoId,
           payload,
-          mockUsuarioId,
+          mockUsuarioId
         );
         expect(result).toEqual(mockResponse);
       });
@@ -208,14 +239,21 @@ describe('DatoFinancieroController - Cobertura HTTP y RBAC', () => {
           password_confirmacion: 'PasswordActual123!',
         };
 
-        const mockRequest = { user: { id: mockUsuarioId } } as FastifyRequest & { user: { id: string } };
+        const mockRequest = {
+          user: { id: mockUsuarioId },
+        } as FastifyRequest & { user: { id: string } };
 
         mockEditarUseCase.execute.mockRejectedValue(
-          new NotFoundException('El dato financiero del empleado no existe o ha sido desactivado.'),
+          new NotFoundException(
+            'El dato financiero del empleado no existe o ha sido desactivado.'
+          )
         );
 
-        // Act & Assert
-        await expect(controller.actualizar(mockEmpleadoId, payload, mockRequest)).rejects.toThrow(NotFoundException);
+        // Act: ejecutar la operación del componente.
+        // Assert: comprobar el resultado y las interacciones.
+        await expect(
+          controller.actualizar(mockEmpleadoId, payload, mockRequest)
+        ).rejects.toThrow(NotFoundException);
       });
     });
   });

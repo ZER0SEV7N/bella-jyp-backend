@@ -9,6 +9,7 @@ import { CryptoUtil } from '@/common/utils/crypto.util';
 import { sanitizarTexto } from '@/common/utils/transformacion.util';
 import { Prisma } from '@prisma/client';
 import { normalizarFecha } from './helpers/normalizaciones.helper';
+import { validarRegimenSalud } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
 import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
 import type { ContextoCatalogosCargaMasiva } from './helpers/catalogos-carga-masiva.helper';
@@ -153,6 +154,81 @@ export class ProcesarFilaEmpleadoUseCase {
   }
 
   /**
+   * Resuelve el régimen de pensión del contexto o lanza un error de fila.
+   */
+  private resolverRegimen(
+    fila: CargaMasivaFilaDTO,
+    contexto: ContextoCatalogosCargaMasiva
+  ) {
+    const regimen =
+      fila.regimen_pension === 'AFP'
+        ? contexto.regimenAfp
+        : contexto.regimenOnp;
+    if (!regimen)
+      throw new Error(
+        `El régimen '${fila.regimen_pension}' no existe en el catálogo.`
+      );
+    return regimen;
+  }
+
+  /**
+   * Resuelve el tipo de AFP cuando corresponde; si no, devuelve `null`.
+   */
+  private resolverTipoAfp(
+    fila: CargaMasivaFilaDTO,
+    contexto: ContextoCatalogosCargaMasiva
+  ): string | null {
+    if (fila.regimen_pension !== 'AFP' || !fila.tipo_afp) return null;
+
+    const afp = contexto.tipoAfp.get(fila.tipo_afp.trim().toLowerCase());
+    if (!afp) throw new Error('La AFP indicada no existe.');
+    return afp.id;
+  }
+
+  /**
+   * Resuelve un banco del catálogo o lanza el error indicado.
+   */
+  private resolverBanco(
+    nombre: string | undefined,
+    contexto: ContextoCatalogosCargaMasiva,
+    mensaje: string
+  ) {
+    if (!nombre) return null;
+
+    const banco = contexto.banco.get(nombre.trim().toLowerCase()) ?? null;
+    if (!banco) throw new Error(mensaje);
+    return banco;
+  }
+
+  /**
+   * Cifra las cuentas y CCI antes de persistirlos.
+   */
+  private cifrarCuentas(fila: CargaMasivaFilaDTO) {
+    return {
+      nroCuentaSueldo: CryptoUtil.encryptOptional(fila.nro_cuenta_sueldo),
+      cciSueldo: CryptoUtil.encryptOptional(fila.cci_sueldo),
+      nroCuentaCts: CryptoUtil.encryptOptional(fila.nro_cuenta_cts),
+      cciCts: CryptoUtil.encryptOptional(fila.cci_cts),
+    };
+  }
+
+  /**
+   * Construye el bloque SCTR del payload financiero.
+   */
+  private datosSctr(fila: CargaMasivaFilaDTO) {
+    return {
+      sctr_salud: fila.sctr_salud ?? false,
+      sctr_salud_condicion: fila.sctr_salud_condicion ?? null,
+      sctr_salud_entidad: sanitizarTexto(fila.sctr_salud_entidad),
+      sctr_salud_tasa: fila.sctr_salud_tasa ?? 0,
+      sctr_pension: fila.sctr_pension ?? false,
+      sctr_pension_condicion: fila.sctr_pension_condicion ?? null,
+      sctr_pension_entidad: sanitizarTexto(fila.sctr_pension_entidad),
+      sctr_pension_tasa: fila.sctr_pension_tasa ?? 0,
+    };
+  }
+
+  /**
    * Inserta o actualiza los datos financieros del empleado usando los catálogos resueltos en el contexto.
    * @param tx - Transacción de Prisma.
    * @param empleadoId - ID del empleado.
@@ -165,73 +241,40 @@ export class ProcesarFilaEmpleadoUseCase {
     fila: CargaMasivaFilaDTO,
     contexto: ContextoCatalogosCargaMasiva
   ): Promise<void> {
-    //Resolver régimen de pensión desde el contexto (ONP o AFP/SPP).
-    const regimen =
-      fila.regimen_pension === 'AFP'
-        ? contexto.regimenAfp
-        : contexto.regimenOnp;
-    if (!regimen)
-      throw new Error(
-        `El régimen '${fila.regimen_pension}' no existe en el catálogo.`
-      );
-
-    //Resolver el tipo de AFP solo si el régimen es AFP y se proporciona un tipo de AFP.
-    let tipoAfpId: string | null = null;
-    if (fila.regimen_pension === 'AFP' && fila.tipo_afp) {
-      const afp = contexto.tipoAfp.get(fila.tipo_afp.trim().toLowerCase());
-      if (!afp) throw new Error('La AFP indicada no existe.');
-      tipoAfpId = afp.id;
-    }
-
-    //Resolver bancos de sueldo y CTS desde el contexto.
-    const bancoSueldo = fila.banco_sueldo
-      ? (contexto.banco.get(fila.banco_sueldo.trim().toLowerCase()) ?? null)
-      : null;
-    const bancoCts = fila.banco_cts
-      ? (contexto.banco.get(fila.banco_cts.trim().toLowerCase()) ?? null)
-      : null;
-
-    if (fila.banco_sueldo && !bancoSueldo)
-      throw new Error('El banco de sueldo indicado no existe.');
-    if (fila.banco_cts && !bancoCts)
-      throw new Error('El banco CTS indicado no existe.');
-
-    //Encriptar datos sensibles antes de persistirlos en la base de datos.
-    const nroCuentaSueldoEnc = CryptoUtil.encryptOptional(
-      fila.nro_cuenta_sueldo
+    const regimen = this.resolverRegimen(fila, contexto);
+    const tipoAfpId = this.resolverTipoAfp(fila, contexto);
+    const bancoSueldo = this.resolverBanco(
+      fila.banco_sueldo,
+      contexto,
+      'El banco de sueldo indicado no existe.'
     );
-    const cciSueldoEnc = CryptoUtil.encryptOptional(fila.cci_sueldo);
-    const nroCuentaCtsEnc = CryptoUtil.encryptOptional(fila.nro_cuenta_cts);
-    const cciCtsEnc = CryptoUtil.encryptOptional(fila.cci_cts);
+    const bancoCts = this.resolverBanco(
+      fila.banco_cts,
+      contexto,
+      'El banco CTS indicado no existe.'
+    );
+    const cuentas = this.cifrarCuentas(fila);
+    //Rechaza el régimen obsoleto SCTR de archivos antiguos (FIN-F4).
+    const regimenSalud =
+      validarRegimenSalud(fila.regimen_salud) ?? 'ESSALUD_REGULAR';
 
-    //Construir el payload de datos financieros a persistir.
     const dataPayload = {
       id_regimen: regimen.id,
       id_tipo_afp: tipoAfpId,
       sueldo_basico: fila.sueldo_basico,
       cuspp: CryptoUtil.encryptOptional(sanitizarTexto(fila.cuspp)),
       tipo_comision: sanitizarTexto(fila.tipo_comision),
-
       id_banco_sueldo: bancoSueldo?.id ?? null,
       tipo_cuenta_sueldo: fila.tipo_cuenta_sueldo,
-      nro_cuenta_sueldo: nroCuentaSueldoEnc,
-      cci_sueldo: cciSueldoEnc,
-
+      nro_cuenta_sueldo: cuentas.nroCuentaSueldo,
+      cci_sueldo: cuentas.cciSueldo,
       id_banco_cts: bancoCts?.id ?? null,
       tipo_cuenta_cts: fila.tipo_cuenta_cts,
-      nro_cuenta_cts: nroCuentaCtsEnc,
-      cci_cts: cciCtsEnc,
-
-      regimen_salud: fila.regimen_salud,
+      nro_cuenta_cts: cuentas.nroCuentaCts,
+      cci_cts: cuentas.cciCts,
+      regimen_salud: regimenSalud,
       eps_costo_adicional: fila.eps_costo_adicional,
-      sctr_salud: fila.sctr_salud ?? false,
-      sctr_salud_condicion: fila.sctr_salud_condicion ?? null,
-      sctr_salud_entidad: sanitizarTexto(fila.sctr_salud_entidad),
-      sctr_salud_tasa: fila.sctr_salud_tasa ?? 0,
-      sctr_pension: fila.sctr_pension ?? false,
-      sctr_pension_condicion: fila.sctr_pension_condicion ?? null,
-      sctr_pension_entidad: sanitizarTexto(fila.sctr_pension_entidad),
-      sctr_pension_tasa: fila.sctr_pension_tasa ?? 0,
+      ...this.datosSctr(fila),
     };
 
     //Persistir o actualizar los datos financieros del empleado de manera atómica usando upsert.

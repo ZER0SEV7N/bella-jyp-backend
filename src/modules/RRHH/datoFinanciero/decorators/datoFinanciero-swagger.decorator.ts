@@ -82,7 +82,7 @@ export function ApiSwaggerObtenerDatoFinanciero() {
           cci_cts: { type: 'string', nullable: true },
           regimen_salud: {
             type: 'string',
-            enum: ['ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS', 'SCTR'],
+            enum: ['ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS'],
           },
           eps_nombre: { type: 'string', nullable: true },
           eps_plan: { type: 'string', nullable: true },

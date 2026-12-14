@@ -40,6 +40,10 @@ BEGIN
         WHERE t.typname='estado_planilla_enum' AND e.enumlabel='CONGELADO') THEN
         RAISE EXCEPTION 'Los estados deben corresponder al schema.prisma actual (CONGELADO en mayúsculas).';
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid
+        WHERE t.typname='regimen_salud_enum' AND e.enumlabel='SCTR') THEN
+        RAISE EXCEPTION 'El enum regimen_salud_enum todavía contiene SCTR. Aplique la migración 20261213140000_regimen_salud_sin_sctr antes de instalar los objetos (FIN-F4).';
+    END IF;
     IF EXISTS (SELECT 1 FROM asistencia_marcacion GROUP BY empleado_id,fecha_hora,tipo_marcacion HAVING count(*)>1) THEN
         RAISE EXCEPTION 'Hay marcaciones duplicadas; no se eliminarán automáticamente.';
     END IF;

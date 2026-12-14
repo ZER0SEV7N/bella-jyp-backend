@@ -122,7 +122,7 @@ CREATE TYPE "tipo_cuenta_bancaria_enum" AS ENUM ('SUELDO', 'AHORROS', 'CORRIENTE
 -- Régimen de salud; algunos valores requieren motores aún no habilitados.
 -- ------------------------------------------------------------------------------------------------
 
-CREATE TYPE "regimen_salud_enum" AS ENUM ('ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS', 'SCTR');
+CREATE TYPE "regimen_salud_enum" AS ENUM ('ESSALUD_REGULAR', 'EPS', 'ESSALUD_Y_EPS');
 
 -- ------------------------------------------------------------------------------------------------
 -- 1.15. vinculo_familiar_enum

@@ -1057,7 +1057,6 @@ enum regimen_salud_enum {
   ESSALUD_REGULAR
   EPS
   ESSALUD_Y_EPS
-  SCTR
 }
 
 enum vinculo_familiar_enum {
