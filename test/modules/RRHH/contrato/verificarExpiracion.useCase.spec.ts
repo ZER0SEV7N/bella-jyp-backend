@@ -37,13 +37,13 @@ describe('VerificarExpiracionContratosUseCase - Pruebas Unitarias Exhaustivas', 
 
   describe('execute()', () => {
     it('Debe retornar la cantidad exacta de contratos próximos a vencer dentro del rango de 30 días', async () => {
-      //Arrange: Simulación de que hay 7 contratos próximos a vencer en la base de datos
+      // Arrange: Simulación de que hay 7 contratos próximos a vencer en la base de datos
       mockPrismaService.contratos.count.mockResolvedValue(7);
 
-      //Act: Ejecución del caso de uso para verificar la expiración de contratos
+      // Act: Ejecución del caso de uso para verificar la expiración de contratos
       const cantidad = await useCase.execute();
 
-      //Assert: Verificación de que la cantidad retornada es la esperada y que el método count del servicio Prisma fue llamado con los parámetros correctos
+      // Assert: Verificación de que la cantidad retornada es la esperada y que el método count del servicio Prisma fue llamado con los parámetros correctos
       expect(mockPrismaService.contratos.count).toHaveBeenCalledWith({
         where: {
           estado: 'VIGENTE',
@@ -58,11 +58,13 @@ describe('VerificarExpiracionContratosUseCase - Pruebas Unitarias Exhaustivas', 
     });
 
     it('Debe retornar 0 cuando no hay contratos en la ventana de expiración', async () => {
-      //Arrange: Simulación de que no hay contratos próximos a vencer en la base de datos
+      // Arrange: Simulación de que no hay contratos próximos a vencer en la base de datos
       mockPrismaService.contratos.count.mockResolvedValue(0);
 
-      //Act & Assert: Ejecución del caso de uso y verificación de que la cantidad retornada es 0
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       const cantidad = await useCase.execute();
+      // Assert: comprobar el resultado y las interacciones.
       expect(cantidad).toBe(0);
     });
   });

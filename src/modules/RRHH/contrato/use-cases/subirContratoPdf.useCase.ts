@@ -1,5 +1,9 @@
 //src/modules/RRHH/contrato/use-cases/subirContratoPdf.useCase.ts
-import { Injectable, InternalServerErrorException, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { FileStorageUtil } from '@/common/utils/fileStorage.util';
 
@@ -20,20 +24,29 @@ export class SubirContratoPdfUseCase {
    * @returns Una promesa que resuelve con la información del contrato actualizado
    * @throws NotFoundException si el contrato no existe o ya ha sido eliminado
    * @throws BadRequestException si el archivo no es un PDF válido
-   * @throws InternalServerErrorException si ocurre un error al subir el archivo o actualizar la base de datos
    */
   async execute(idContrato: string, fileData: any) {
     //Verificar que el contrato existe y no ha sido eliminado
-    const contrato = await this.prisma.contratos.findUnique({ where: { id: idContrato } });
+    const contrato = await this.prisma.contratos.findUnique({
+      where: { id: idContrato },
+    });
 
-    if (contrato?.deleted_at !== null) throw new NotFoundException('Contrato no encontrado o ha sido anulado.');
+    if (contrato?.deleted_at !== null)
+      throw new NotFoundException('Contrato no encontrado o ha sido anulado.');
 
     //Si el contrato ya tiene un PDF asociado, lanzar un error
-    if (contrato.url !== null) throw new BadRequestException('El contrato ya tiene un PDF asociado. No se puede subir otro.');
+    if (contrato.url !== null)
+      throw new BadRequestException(
+        'El contrato ya tiene un PDF asociado. No se puede subir otro.'
+      );
 
+    let fileUrl: string | undefined;
     try {
       //Guardar el archivo fisicamente usando Fastify Streams
-      const fileUrl = await FileStorageUtil.guardarArchivoMultipart(fileData, 'contratos');
+      fileUrl = await FileStorageUtil.guardarArchivoMultipart(
+        fileData,
+        'contratos'
+      );
 
       //Enlazar la ruta del archivo en la base de datos
       await this.prisma.contratos.update({
@@ -47,23 +60,16 @@ export class SubirContratoPdfUseCase {
       });
 
       return {
-        message: 'Documento subido y vinculado correctamente. El contrato ya no puede ser editado.',
+        message:
+          'Documento subido y vinculado correctamente. El contrato ya no puede ser editado.',
         url: fileUrl,
       };
     } catch (error) {
-      if (error instanceof BadRequestException) throw error; // Respetar errores de la utilidad (ej. Formato inválido)
-
-      let errorMessage = 'Error desconocido';
-      if (error instanceof Error) {
-        errorMessage = error.message;
-      } else if (typeof error === 'string') {
-        errorMessage = error;
-      }
-
-      throw new InternalServerErrorException(
-        'Ocurrió un error en el servidor al intentar guardar el archivo físico.',
-        errorMessage
-      );
+      //COM-F4: si la base rechaza el enlace, el PDF recién escrito no debe quedar huérfano.
+      if (fileUrl)
+        await FileStorageUtil.eliminarArchivo(fileUrl).catch(() => undefined);
+      //COM-F3: el filtro global traduce errores conocidos de Prisma y HTTP.
+      throw error;
     }
   }
 }

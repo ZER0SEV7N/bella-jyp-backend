@@ -1,9 +1,7 @@
 //test/modules/RRHH/organizacion/area/CrearArea.UseCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  ConflictException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { CrearAreaUseCase } from '@/modules/RRHH/organizacion/use-cases/area/crearArea.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
@@ -47,7 +45,7 @@ describe('CrearAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
   //Pruebas unitarias para el caso de uso CrearAreaUseCase
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe registrar una nueva área limpiando espacios (trim) y asignando activo=true', async () => {
-      //Arrange: Simular que no existe un área con el mismo nombre y que la creación es exitosa
+      // Arrange: Simular que no existe un área con el mismo nombre y que la creación es exitosa
       mockPrisma.area.findFirst.mockResolvedValue(null);
       mockPrisma.area.create.mockResolvedValue({
         id: '018f4a7c-area-0000-0000-000000000001',
@@ -57,10 +55,10 @@ describe('CrearAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
         deleted_at: null,
       });
 
-      //Act: Ejecutar el caso de uso con el payload de prueba
+      // Act: Ejecutar el caso de uso con el payload de prueba
       const result = await useCase.execute(payload);
 
-      //Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
+      // Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
       expect(mockPrisma.area.findFirst).toHaveBeenCalledWith({
         where: {
           nombre: { equals: 'Recursos Humanos', mode: 'insensitive' },
@@ -83,7 +81,7 @@ describe('CrearAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe registrar un área con descripción nula si no se proporciona', async () => {
-      //Arrange: Simular que no existe un área con el mismo nombre y que la creación es exitosa
+      // Arrange: Simular que no existe un área con el mismo nombre y que la creación es exitosa
       const payloadSinDescripcion: CrearAreaDto = { nombre: 'Logística' };
       mockPrisma.area.findFirst.mockResolvedValue(null);
       mockPrisma.area.create.mockResolvedValue({
@@ -93,10 +91,10 @@ describe('CrearAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
         activo: true,
       });
 
-      //Act: Ejecutar el caso de uso con el payload sin descripción
+      // Act: Ejecutar el caso de uso con el payload sin descripción
       const result = await useCase.execute(payloadSinDescripcion);
 
-      //Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
+      // Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
       expect(mockPrisma.area.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           nombre: 'Logística',
@@ -110,28 +108,41 @@ describe('CrearAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe lanzar ConflictException si ya existe un área con el mismo nombre (case-insensitive)', async () => {
-      //Arrange: Simular que ya existe un área con el mismo nombre (insensible a mayúsculas/minúsculas)
+      // Arrange: Simular que ya existe un área con el mismo nombre (insensible a mayúsculas/minúsculas)
       mockPrisma.area.findFirst.mockResolvedValue({
         id: 'otra-area',
         nombre: 'RECURSOS HUMANOS',
       });
 
-      //Act & Assert: Verificar que se lanza la excepción y que no se llama a la función de creación
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(payload)).rejects.toThrow(ConflictException);
       expect(mockPrisma.area.create).not.toHaveBeenCalled();
     });
 
-    it('Debe lanzar InternalServerErrorException ante errores inesperados del motor de base de datos', async () => {
-      //Arrange: Simular que no existe un área con el mismo nombre y que ocurre un error inesperado al crear el área
+    it('Debe propagar el error original del motor de base de datos (COM-F3)', async () => {
+      // Arrange: Prisma falla y el caso de uso ya no lo convierte en 500.
       mockPrisma.area.findFirst.mockResolvedValue(null);
-      mockPrisma.area.create.mockRejectedValue(
-        new Error('PostgreSQL deadlock error')
-      );
+      const error = new Error('PostgreSQL deadlock error');
+      mockPrisma.area.create.mockRejectedValue(error);
 
-      //Act & Assert: Verificar que se lanza la excepción de error interno y que se propaga correctamente
-      await expect(useCase.execute(payload)).rejects.toThrow(
-        InternalServerErrorException
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payload)).rejects.toBe(error);
+    });
+
+    it('Debe propagar el error P2002 de Prisma para que el filtro responda 409', async () => {
+      // Arrange: una carrera deja el nombre duplicado en la restricción única.
+      mockPrisma.area.findFirst.mockResolvedValue(null);
+      const error = new Prisma.PrismaClientKnownRequestError(
+        'Unique constraint failed on the fields: (`nombre`)',
+        { code: 'P2002', clientVersion: 'test', meta: { target: ['nombre'] } }
       );
+      mockPrisma.area.create.mockRejectedValue(error);
+
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payload)).rejects.toBe(error);
     });
   });
 });

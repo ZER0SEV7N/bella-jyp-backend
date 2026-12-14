@@ -1,4 +1,4 @@
-/** Actualización de esta prueba: Arrange prepara datos y mocks; Act ejecuta la operación; Assert comprueba el resultado y sus efectos. Se conservan los comentarios originales. */
+// Actualización de esta prueba: Arrange prepara datos y mocks; Act ejecuta la operación; Assert comprueba el resultado y sus efectos. Se conservan los comentarios originales.
 // Actualización AAA: Arrange prepara mocks del contrato actual; Act ejecuta el caso; Assert verifica su resultado.
 //test/modules/RRHH/organizacion/empleados/listarEmpleado.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
@@ -34,20 +34,35 @@ describe('ListarEmpleadosUseCase', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  it('Debería listar empleados con paginación correctamente', async () => {
-    //Arrange: Simulamos la respuesta de Prisma para contar y listar empleados
+  it('Debe listar empleados con paginación correctamente', async () => {
+    // Arrange: Simulamos la respuesta de Prisma para contar y listar empleados
     const mockEmpleados = [
-      { id: '1', nombre: 'Juan', apellido: 'Pérez', jornada: null, jornadas_asistencia: [] },
-      { id: '2', nombre: 'Ana', apellido: 'Díaz', jornada: null, jornadas_asistencia: [] },
+      {
+        id: '1',
+        nombre: 'Juan',
+        apellido: 'Pérez',
+        jornada: null,
+        jornadas_asistencia: [],
+      },
+      {
+        id: '2',
+        nombre: 'Ana',
+        apellido: 'Díaz',
+        jornada: null,
+        jornadas_asistencia: [],
+      },
     ];
     mockPrisma.empleados.count.mockResolvedValue(15);
     mockPrisma.empleados.findMany.mockResolvedValue(mockEmpleados);
 
-    //Act: Ejecutamos el caso de uso con parámetros de paginación
+    // Act: Ejecutamos el caso de uso con parámetros de paginación
     const result = await useCase.execute({ page: 2, limit: 10 });
 
-    //Assert: Verificamos que la respuesta sea la esperada y que Prisma haya sido llamado correctamente
-    expect(result.data).toEqual([{ id: '1', nombre_completo: 'Juan Pérez', jornada: null }, { id: '2', nombre_completo: 'Ana Díaz', jornada: null }]);
+    // Assert: Verificamos que la respuesta sea la esperada y que Prisma haya sido llamado correctamente
+    expect(result.data).toEqual([
+      { id: '1', nombre_completo: 'Juan Pérez', jornada: null },
+      { id: '2', nombre_completo: 'Ana Díaz', jornada: null },
+    ]);
     expect(result.meta.total).toBe(15);
     expect(result.meta.totalPages).toBe(2);
     expect(mockPrisma.empleados.findMany).toHaveBeenCalledWith(
@@ -55,16 +70,16 @@ describe('ListarEmpleadosUseCase', () => {
         skip: 10,
         take: 10,
         orderBy: { apellido: 'asc' },
-      }),
+      })
     );
   });
 
-  it('Debería aplicar los filtros dinámicos correctamente (area_id, cargo_id, activo)', async () => {
-    //Arrange: Simulamos la respuesta de Prisma para contar y listar empleados con filtros
+  it('Debe aplicar los filtros dinámicos correctamente (area_id, cargo_id, activo)', async () => {
+    // Arrange: Simulamos la respuesta de Prisma para contar y listar empleados con filtros
     mockPrisma.empleados.count.mockResolvedValue(1);
     mockPrisma.empleados.findMany.mockResolvedValue([]);
 
-    //Act: Ejecutamos el caso de uso con filtros específicos
+    // Act: Ejecutamos el caso de uso con filtros específicos
     await useCase.execute({
       page: 1,
       limit: 10,
@@ -73,14 +88,121 @@ describe('ListarEmpleadosUseCase', () => {
       activo: true,
     });
 
-    //Assert: Verificamos que Prisma haya sido llamado con los filtros correctos
+    // Assert: Verificamos que Prisma haya sido llamado con los filtros correctos
     expect(mockPrisma.empleados.count).toHaveBeenCalledWith({
       where: {
-        OR: [{ deleted_at: null }, { estado_laboral: { in: ['CESADO', 'DESPEDIDO'] } }],
+        OR: [
+          { deleted_at: null },
+          { estado_laboral: { in: ['CESADO', 'DESPEDIDO'] } },
+        ],
         area_id: 'area-1',
         cargo_id: 'cargo-1',
         activo: true,
       },
     });
+  });
+
+  it('Debe filtrar por jornada vigente usando la fecha de Lima', async () => {
+    // Arrange: la jornada se resuelve por consulta lateral sobre asistencia_jornada.
+    mockPrisma.$queryRaw = jest.fn().mockResolvedValue([{ id: 'empleado-1' }]);
+    mockPrisma.empleados.count.mockResolvedValue(1);
+    mockPrisma.empleados.findMany.mockResolvedValue([]);
+
+    // Act: listar empleados por jornada.
+    await useCase.execute({ page: 1, limit: 10, jornada_id: 'jornada-1' });
+
+    // Assert: el filtro usa los ids vigentes y no el campo histórico del legajo.
+    expect(mockPrisma.$queryRaw).toHaveBeenCalled();
+    expect(mockPrisma.empleados.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: { in: ['empleado-1'] },
+      }) as unknown,
+    });
+  });
+
+  it('Debe aplicar la búsqueda y los valores por defecto de paginación', async () => {
+    // Arrange: búsqueda por documento y estado laboral.
+    mockPrisma.empleados.count.mockResolvedValue(0);
+    mockPrisma.empleados.findMany.mockResolvedValue([]);
+
+    // Act: listar sin página ni límite explícitos.
+    const resultado = await useCase.execute({
+      search: '  09900001 ',
+      estado_laboral: 'ACTIVO',
+    } as never);
+
+    // Assert: recorta la búsqueda y pagina desde la primera página.
+    expect(mockPrisma.empleados.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 0,
+        take: 20,
+        where: expect.objectContaining({
+          estado_laboral: 'ACTIVO',
+          AND: [
+            {
+              OR: [
+                {
+                  nro_documento: { contains: '09900001', mode: 'insensitive' },
+                },
+                { nombre: { contains: '09900001', mode: 'insensitive' } },
+                { apellido: { contains: '09900001', mode: 'insensitive' } },
+                { email: { contains: '09900001', mode: 'insensitive' } },
+              ],
+            },
+          ],
+        }) as unknown,
+      })
+    );
+    expect(resultado.meta.page).toBe(1);
+    expect(resultado.meta.limit).toBe(20);
+  });
+
+  it('Debe priorizar la jornada vigente al obtener la ficha del colaborador', async () => {
+    // Arrange: el legajo tiene una jornada histórica y otra vigente.
+    mockPrisma.empleados.findUnique = jest.fn().mockResolvedValue({
+      id: 'empleado-1',
+      nombre: 'Ana',
+      apellido: 'Ramos',
+      deleted_at: null,
+      estado_laboral: 'ACTIVO',
+      jornada: { id: 'jornada-historica', nombre: 'Antigua' },
+    });
+    mockPrisma.asistencia_jornada = {
+      findFirst: jest.fn().mockResolvedValue({
+        jornada: { id: 'jornada-vigente', nombre: 'Actual' },
+      }),
+    };
+
+    // Act: obtener la ficha.
+    const resultado = await useCase.obtenerPorId('empleado-1');
+
+    // Assert: devuelve la jornada vigente y el nombre completo.
+    expect(resultado.nombre_completo).toBe('Ana Ramos');
+    expect(resultado.jornada).toEqual({
+      id: 'jornada-vigente',
+      nombre: 'Actual',
+    });
+  });
+
+  it('Debe responder 404 al obtener un colaborador inexistente', async () => {
+    // Arrange: el identificador no existe.
+    mockPrisma.empleados.findUnique = jest.fn().mockResolvedValue(null);
+
+    // Act: obtener la ficha.
+    const operacion = useCase.obtenerPorId('empleado-inexistente');
+
+    // Assert: se informa recurso no encontrado sin consultar la jornada.
+    await expect(operacion).rejects.toThrow('Colaborador no encontrado.');
+  });
+
+  it('Debe propagar el fallo de la base de datos al listar', async () => {
+    // Arrange: la consulta principal falla.
+    mockPrisma.empleados.count.mockRejectedValue(new Error('conexión perdida'));
+
+    // Act: listar empleados.
+    const operacion = useCase.execute({ page: 1, limit: 10 });
+
+    // Assert: el error original llega al filtro global.
+    await expect(operacion).rejects.toThrow('conexión perdida');
   });
 });

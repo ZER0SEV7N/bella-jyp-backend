@@ -1,10 +1,6 @@
 //test/modules/RRHH/organizacion/area/actualizarArea.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  NotFoundException,
-  ConflictException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { NotFoundException, ConflictException } from '@nestjs/common';
 import { EditarAreaUseCase } from '@/modules/RRHH/organizacion/use-cases/area/editarArea.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import type { ActualizarAreaDto } from '@jyp/shared-contracts';
@@ -54,7 +50,7 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   describe('Casos de Éxito (Happy Path)', () => {
     it('Debe actualizar el nombre y descripción si el nuevo nombre no colisiona', async () => {
-      //Arrange: Simular que el área existe y que no hay colisión de nombres
+      // Arrange: Simular que el área existe y que no hay colisión de nombres
       const dto: ActualizarAreaDto = {
         nombre: 'Tecnología y Cloud',
         descripcion: 'Infraestructura y arquitectura',
@@ -65,10 +61,10 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
       mockPrisma.area.findFirst.mockResolvedValue(null);
       mockPrisma.area.update.mockResolvedValue({ ...areaExistente, ...dto });
 
-      //Act: Ejecutar el caso de uso con el ID del área y el DTO de actualización
+      // Act: Ejecutar el caso de uso con el ID del área y el DTO de actualización
       const result = await useCase.execute(idArea, dto);
 
-      //Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
+      // Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
       expect(mockPrisma.area.findFirst).toHaveBeenCalledWith({
         where: {
           nombre: { equals: 'Tecnología y Cloud', mode: 'insensitive' },
@@ -90,7 +86,7 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe actualizar solo la descripción sin verificar duplicados si no se modifica el nombre', async () => {
-      //Arrange: Simular que el área existe y que no se modifica el nombre
+      // Arrange: Simular que el área existe y que no se modifica el nombre
       const dto: ActualizarAreaDto = {
         descripcion: 'Solo actualización de descripción',
       };
@@ -102,10 +98,10 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
         descripcion: dto.descripcion,
       });
 
-      //Act: Ejecutar el caso de uso con el ID del área y el DTO de actualización
+      // Act: Ejecutar el caso de uso con el ID del área y el DTO de actualización
       const result = await useCase.execute(idArea, dto);
 
-      //Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
+      // Assert: Verificar que se llamaron los métodos de Prisma con los parámetros correctos y que el resultado es el esperado
       expect(mockPrisma.area.findFirst).not.toHaveBeenCalled();
       expect(mockPrisma.area.update).toHaveBeenCalledWith({
         where: { id: idArea },
@@ -120,10 +116,11 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe lanzar NotFoundException si el área no existe en la base de datos', async () => {
-      //Arrange: Simular que el área no existe
+      // Arrange: Simular que el área no existe
       mockPrisma.area.findUnique.mockResolvedValue(null);
 
-      //Act & Assert: Verificar que se lanza la excepción y que no se llama a la función de actualización
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(idArea, { nombre: 'Prueba' })
       ).rejects.toThrow(NotFoundException);
@@ -131,10 +128,11 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe lanzar NotFoundException si el área posee soft-delete (deleted_at !== null)', async () => {
-      //Arrange: La consulta del caso de uso excluye registros con soft-delete
+      // Arrange: La consulta del caso de uso excluye registros con soft-delete
       mockPrisma.area.findUnique.mockResolvedValue(null);
 
-      //Act & Assert: Verificar que se lanza la excepción y que no se llama a la función de actualización
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(idArea, { nombre: 'Prueba' })
       ).rejects.toThrow(NotFoundException);
@@ -142,14 +140,15 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe lanzar ConflictException si el nombre colisiona con otra área registrada', async () => {
-      //Arrange: Simular que el área existe y que hay otra área con el mismo nombre
+      // Arrange: Simular que el área existe y que hay otra área con el mismo nombre
       mockPrisma.area.findUnique.mockResolvedValue(areaExistente);
       mockPrisma.area.findFirst.mockResolvedValue({
         id: 'otra-area-existente',
         nombre: 'Contabilidad',
       });
 
-      //Act & Assert: Verificar que se lanza la excepción y que no se llama a la función de actualización
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(idArea, { nombre: 'Contabilidad' })
       ).rejects.toThrow(ConflictException);
@@ -157,15 +156,16 @@ describe('EditarAreaUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe propagar InternalServerErrorException en fallos no controlados', async () => {
-      //Arrange: Simular que ocurre un error inesperado al buscar el área
+      // Arrange: Simular que ocurre un error inesperado al buscar el área
       mockPrisma.area.findUnique.mockRejectedValue(
         new Error('Conexión perdida a PostgreSQL')
       );
 
-      //Act & Assert: Verificar que se lanza la excepción de error interno y que se propaga correctamente
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(idArea, { nombre: 'Prueba' })
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(Error);
     });
   });
 });

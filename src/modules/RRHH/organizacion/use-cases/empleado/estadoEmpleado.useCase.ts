@@ -3,7 +3,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import type {
@@ -39,7 +38,6 @@ export class EstadoEmpleadoUseCase {
    * @param id - ID del empleado a desactivar.
    * @returns - El empleado desactivado con sus datos actualizados, incluyendo área y cargo.
    * @throws NotFoundException - Si el empleado no existe o ya está dado de baja.
-   * @throws InternalServerErrorException - Si ocurre un error inesperado durante la operación.
    */
   async desactivar(id: string, dto?: DesactivarEmpleadoDto) {
     // Buscar el empleado por ID, asegurándose de que no esté ya dado de baja
@@ -202,52 +200,36 @@ export class EstadoEmpleadoUseCase {
    * @returns
    */
   async cambiarEstadoLaboral(id: string, dto: CambiarEstadoLaboralDto) {
-    try {
-      const empleado = await this.prisma.empleados.findUnique({
-        where: { id, deleted_at: null },
-      });
+    const empleado = await this.prisma.empleados.findUnique({
+      where: { id, deleted_at: null },
+    });
 
-      if (!empleado?.activo)
-        throw new NotFoundException({
-          title: 'Colaborador no disponible',
-          detail:
-            'No se puede modificar la situación operativa de un colaborador inactivo o cesado. Debe reactivarlo primero.',
-        });
-
-      if (empleado.estado_laboral === dto.estado_laboral)
-        throw new BadRequestException({
-          title: 'Estado sin cambios',
-          detail: `El colaborador ya se encuentra en estado '${dto.estado_laboral}'.`,
-        });
-
-      const empleadoActualizado = await this.prisma.empleados.update({
-        where: { id },
-        data: { estado_laboral: dto.estado_laboral },
-        include: {
-          area: { select: { id: true, nombre: true } },
-          cargo: { select: { id: true, nombre: true } },
-        },
-      });
-
-      return {
-        state: true,
-        message: `Estado laboral actualizado a ${dto.estado_laboral} exitosamente.`,
-        data: empleadoActualizado,
-      };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      )
-        throw error;
-
-      throw new InternalServerErrorException({
-        title: 'Error al cambiar estado laboral',
+    if (!empleado?.activo)
+      throw new NotFoundException({
+        title: 'Colaborador no disponible',
         detail:
-          error instanceof Error
-            ? error.message
-            : 'Fallo inesperado al cambiar el estado operativo.',
+          'No se puede modificar la situación operativa de un colaborador inactivo o cesado. Debe reactivarlo primero.',
       });
-    }
+
+    if (empleado.estado_laboral === dto.estado_laboral)
+      throw new BadRequestException({
+        title: 'Estado sin cambios',
+        detail: `El colaborador ya se encuentra en estado '${dto.estado_laboral}'.`,
+      });
+
+    const empleadoActualizado = await this.prisma.empleados.update({
+      where: { id },
+      data: { estado_laboral: dto.estado_laboral },
+      include: {
+        area: { select: { id: true, nombre: true } },
+        cargo: { select: { id: true, nombre: true } },
+      },
+    });
+
+    return {
+      state: true,
+      message: `Estado laboral actualizado a ${dto.estado_laboral} exitosamente.`,
+      data: empleadoActualizado,
+    };
   }
 }

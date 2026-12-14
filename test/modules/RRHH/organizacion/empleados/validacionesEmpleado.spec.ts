@@ -1,8 +1,5 @@
 //test/modules/RRHH/organizacion/empleados/validacionesEmpleado.spec.ts
-import {
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { encontrarIdentidad } from '@/modules/RRHH/organizacion/use-cases/empleado/helper/validacionesEmpleado';
 
 /**
@@ -35,6 +32,7 @@ describe('encontrarIdentidad - Validación de DNI antes de RENIEC', () => {
   });
 
   it('Debe ignorar un documento de 8 caracteres que no sea numérico y no llamar a RENIEC', async () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     // Act: un documento como `../a?b=c` tiene 8 caracteres pero no es un DNI.
     const resultado = await encontrarIdentidad(adapter as never, '../a?b=c');
 
@@ -46,10 +44,13 @@ describe('encontrarIdentidad - Validación de DNI antes de RENIEC', () => {
   it('Debe propagar el 404 del adaptador en lugar de convertirlo en 400', async () => {
     // Arrange: el DNI no existe en RENIEC.
     adapter.consultarDni.mockRejectedValue(
-      new NotFoundException('RENIEC no tiene información para el DNI consultado.')
+      new NotFoundException(
+        'RENIEC no tiene información para el DNI consultado.'
+      )
     );
 
-    // Act & Assert: el 404 se conserva para el cliente.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       encontrarIdentidad(adapter as never, '00000000')
     ).rejects.toThrow(NotFoundException);
@@ -61,7 +62,8 @@ describe('encontrarIdentidad - Validación de DNI antes de RENIEC', () => {
       new ServiceUnavailableException('Falta RENIEC_API_URL.')
     );
 
-    // Act & Assert: el 503 no se enmascara como un error de validación.
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       encontrarIdentidad(adapter as never, '70112233')
     ).rejects.toThrow(ServiceUnavailableException);

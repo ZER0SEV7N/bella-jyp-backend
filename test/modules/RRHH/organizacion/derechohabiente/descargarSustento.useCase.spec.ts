@@ -56,7 +56,9 @@ describe('DescargarSustentoDerechohabienteUseCase - Pruebas Unitarias', () => {
     const resultado = await useCase.execute(idSustento, { rol: 'ADMIN' });
 
     // Assert
-    expect(mockPrisma.derechohabiente_documentos.findFirst).toHaveBeenCalledWith({
+    expect(
+      mockPrisma.derechohabiente_documentos.findFirst
+    ).toHaveBeenCalledWith({
       where: {
         id: idSustento,
         deleted_at: null,
@@ -91,7 +93,9 @@ describe('DescargarSustentoDerechohabienteUseCase - Pruebas Unitarias', () => {
     });
 
     // Assert
-    expect(mockPrisma.derechohabiente_documentos.findFirst).toHaveBeenCalledWith({
+    expect(
+      mockPrisma.derechohabiente_documentos.findFirst
+    ).toHaveBeenCalledWith({
       where: {
         id: idSustento,
         deleted_at: null,
@@ -107,18 +111,22 @@ describe('DescargarSustentoDerechohabienteUseCase - Pruebas Unitarias', () => {
     // Arrange
     const usuario = { rol: 'EMPLEADO' };
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(useCase.execute(idSustento, usuario)).rejects.toThrow(
       new ForbiddenException('El usuario no tiene un colaborador asociado.')
     );
-    expect(mockPrisma.derechohabiente_documentos.findFirst).not.toHaveBeenCalled();
+    expect(
+      mockPrisma.derechohabiente_documentos.findFirst
+    ).not.toHaveBeenCalled();
   });
 
   it('Debe lanzar NotFoundException si el sustento no existe, fue eliminado o no pertenece al colaborador', async () => {
     // Arrange
     mockPrisma.derechohabiente_documentos.findFirst.mockResolvedValue(null);
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute(idSustento, {
         rol: 'EMPLEADO',
@@ -137,10 +145,9 @@ describe('DescargarSustentoDerechohabienteUseCase - Pruebas Unitarias', () => {
       archivo_url: '/archivos/derechohabientes/../../etc/passwd.pdf',
     });
 
-    // Act & Assert
-    await expect(
-      useCase.execute(idSustento, { rol: 'RRHH' })
-    ).rejects.toThrow(
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    await expect(useCase.execute(idSustento, { rol: 'RRHH' })).rejects.toThrow(
       new BadRequestException('La ruta del sustento es inválida.')
     );
     expect(fs.existsSync).not.toHaveBeenCalled();
@@ -152,7 +159,8 @@ describe('DescargarSustentoDerechohabienteUseCase - Pruebas Unitarias', () => {
       archivo_url: '/archivos/derechohabientes/malicioso.exe',
     });
 
-    // Act & Assert
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
     await expect(
       useCase.execute(idSustento, { rol: 'CONTADOR' })
     ).rejects.toThrow(
@@ -167,10 +175,9 @@ describe('DescargarSustentoDerechohabienteUseCase - Pruebas Unitarias', () => {
     });
     (fs.existsSync as jest.Mock).mockReturnValue(false);
 
-    // Act & Assert
-    await expect(
-      useCase.execute(idSustento, { rol: 'ADMIN' })
-    ).rejects.toThrow(
+    // Act: ejecutar la operación del componente.
+    // Assert: comprobar el resultado y las interacciones.
+    await expect(useCase.execute(idSustento, { rol: 'ADMIN' })).rejects.toThrow(
       new BadRequestException('El archivo solicitado no existe.')
     );
   });

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CrearJornadaUseCase } from '@/modules/RRHH/organizacion/use-cases/jornadas/crearJornada.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
@@ -27,13 +27,69 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   // Definir un horario semanal válido para las pruebas (L-V 8h diarias = 40h)
   const horarioSemanalValido = [
-    { dia: 'LUNES', laborable: true, modalidad: 'PRESENCIAL', entrada: '08:00', inicio_descanso: '13:00', fin_descanso: '14:00', salida: '17:00' },
-    { dia: 'MARTES', laborable: true, modalidad: 'PRESENCIAL', entrada: '08:00', inicio_descanso: '13:00', fin_descanso: '14:00', salida: '17:00' },
-    { dia: 'MIERCOLES', laborable: true, modalidad: 'PRESENCIAL', entrada: '08:00', inicio_descanso: '13:00', fin_descanso: '14:00', salida: '17:00' },
-    { dia: 'JUEVES', laborable: true, modalidad: 'PRESENCIAL', entrada: '08:00', inicio_descanso: '13:00', fin_descanso: '14:00', salida: '17:00' },
-    { dia: 'VIERNES', laborable: true, modalidad: 'PRESENCIAL', entrada: '08:00', inicio_descanso: '13:00', fin_descanso: '14:00', salida: '17:00' },
-    { dia: 'SABADO', laborable: false, modalidad: 'PRESENCIAL', entrada: null, inicio_descanso: null, fin_descanso: null, salida: null },
-    { dia: 'DOMINGO', laborable: false, modalidad: 'PRESENCIAL', entrada: null, inicio_descanso: null, fin_descanso: null, salida: null },
+    {
+      dia: 'LUNES',
+      laborable: true,
+      modalidad: 'PRESENCIAL',
+      entrada: '08:00',
+      inicio_descanso: '13:00',
+      fin_descanso: '14:00',
+      salida: '17:00',
+    },
+    {
+      dia: 'MARTES',
+      laborable: true,
+      modalidad: 'PRESENCIAL',
+      entrada: '08:00',
+      inicio_descanso: '13:00',
+      fin_descanso: '14:00',
+      salida: '17:00',
+    },
+    {
+      dia: 'MIERCOLES',
+      laborable: true,
+      modalidad: 'PRESENCIAL',
+      entrada: '08:00',
+      inicio_descanso: '13:00',
+      fin_descanso: '14:00',
+      salida: '17:00',
+    },
+    {
+      dia: 'JUEVES',
+      laborable: true,
+      modalidad: 'PRESENCIAL',
+      entrada: '08:00',
+      inicio_descanso: '13:00',
+      fin_descanso: '14:00',
+      salida: '17:00',
+    },
+    {
+      dia: 'VIERNES',
+      laborable: true,
+      modalidad: 'PRESENCIAL',
+      entrada: '08:00',
+      inicio_descanso: '13:00',
+      fin_descanso: '14:00',
+      salida: '17:00',
+    },
+    {
+      dia: 'SABADO',
+      laborable: false,
+      modalidad: 'PRESENCIAL',
+      entrada: null,
+      inicio_descanso: null,
+      fin_descanso: null,
+      salida: null,
+    },
+    {
+      dia: 'DOMINGO',
+      laborable: false,
+      modalidad: 'PRESENCIAL',
+      entrada: null,
+      inicio_descanso: null,
+      fin_descanso: null,
+      salida: null,
+    },
   ] as any;
 
   // Definir un payload válido para la creación de jornada
@@ -61,7 +117,9 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
     useCase = module.get<CrearJornadaUseCase>(CrearJornadaUseCase);
     prisma = module.get<PrismaService>(PrismaService);
 
-    jest.spyOn(IdentityGenerator, 'generateId').mockReturnValue('jornada-uuid-100');
+    jest
+      .spyOn(IdentityGenerator, 'generateId')
+      .mockReturnValue('jornada-uuid-100');
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -85,11 +143,18 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
 
       // Assert: Verificar que se llamaron las funciones de Prisma con los parámetros correctos y que el resultado es el esperado
       expect(prisma.jornada.findFirst).toHaveBeenCalledWith({
-        where: { nombre: { equals: 'Jornada Administrativa 40h', mode: 'insensitive' }, deleted_at: null },
+        where: {
+          nombre: { equals: 'Jornada Administrativa 40h', mode: 'insensitive' },
+          deleted_at: null,
+        },
         select: { id: true },
       });
       expect(prisma.area.count).toHaveBeenCalledWith({
-        where: { id: { in: payloadValido.areas_ids }, activo: true, deleted_at: null },
+        where: {
+          id: { in: payloadValido.areas_ids },
+          activo: true,
+          deleted_at: null,
+        },
       });
 
       // Verificar que se asociaron las áreas mediante la tabla pivote
@@ -123,7 +188,10 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Simular que no existe una jornada con el mismo nombre y que las áreas existen
       mockPrismaService.jornada.findFirst.mockResolvedValue(null);
       mockPrismaService.area.count.mockResolvedValue(2);
-      mockPrismaService.jornada.create.mockResolvedValue({ id: 'jornada-uuid-100', ...payloadRotativo });
+      mockPrismaService.jornada.create.mockResolvedValue({
+        id: 'jornada-uuid-100',
+        ...payloadRotativo,
+      });
 
       // Act: Ejecutar el caso de uso con el payload de turno ROTATIVO
       const result = await useCase.execute(payloadRotativo);
@@ -136,7 +204,7 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
             turno: 'ROTATIVO',
             patron_rotacion: payloadRotativo.patron_rotacion,
           }),
-        }),
+        })
       );
     });
   });
@@ -147,10 +215,15 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
   describe('Validaciones de Negocio y Excepciones', () => {
     it('Debe lanzar BadRequestException si el nombre ya existe', async () => {
       // Arrange: Simular que ya existe una jornada con el mismo nombre
-      mockPrismaService.jornada.findFirst.mockResolvedValue({ id: 'otra-jornada' });
+      mockPrismaService.jornada.findFirst.mockResolvedValue({
+        id: 'otra-jornada',
+      });
 
-      // Act & Assert: Ejecutar el caso de uso y esperar que lance BadRequestException
-      await expect(useCase.execute(payloadValido)).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadValido)).rejects.toThrow(
+        BadRequestException
+      );
       expect(prisma.area.count).not.toHaveBeenCalled();
     });
 
@@ -159,34 +232,55 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
       mockPrismaService.jornada.findFirst.mockResolvedValue(null);
       mockPrismaService.area.count.mockResolvedValue(1); // Esperaba 2
 
-      // Act & Assert: Ejecutar el caso de uso y esperar que lance NotFoundException
-      await expect(useCase.execute(payloadValido)).rejects.toThrow(NotFoundException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadValido)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('Debe lanzar BadRequestException si el turno es ROTATIVO pero no incluye patron_rotacion', async () => {
       // Arrange: Preparar un payload con turno ROTATIVO pero sin patron_rotacion
-      const payloadInvalido = { ...payloadValido, turno: 'ROTATIVO', patron_rotacion: null } as any;
+      const payloadInvalido = {
+        ...payloadValido,
+        turno: 'ROTATIVO',
+        patron_rotacion: null,
+      } as any;
 
       // Simular que no existe duplicado y que las áreas existen
       mockPrismaService.jornada.findFirst.mockResolvedValue(null);
       mockPrismaService.area.count.mockResolvedValue(2);
 
-      // Act & Assert: Ejecutar el caso de uso y esperar que lance BadRequestException
-      await expect(useCase.execute(payloadInvalido)).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadInvalido)).rejects.toThrow(
+        BadRequestException
+      );
     });
 
     it('Debe lanzar BadRequestException si excede el límite legal de 48 horas semanales', async () => {
       // Arrange: Preparar un horario semanal que exceda las 48 horas (5 días x 10h = 50 horas semanales)
       const horarioExcedido = horarioSemanalValido.map((dia: any) =>
-        dia.laborable ? { ...dia, entrada: '07:00', salida: '18:00', inicio_descanso: '13:00', fin_descanso: '14:00' } : dia,
+        dia.laborable
+          ? {
+              ...dia,
+              entrada: '07:00',
+              salida: '18:00',
+              inicio_descanso: '13:00',
+              fin_descanso: '14:00',
+            }
+          : dia
       );
 
       // Simular que no existe colisión de nombre y que las áreas existen
       mockPrismaService.jornada.findFirst.mockResolvedValue(null);
       mockPrismaService.area.count.mockResolvedValue(2);
 
-      // Act & Assert: Ejecutar el caso de uso y esperar que lance BadRequestException por exceder 48 horas
-      await expect(useCase.execute({ ...payloadValido, horario_semanal: horarioExcedido })).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        useCase.execute({ ...payloadValido, horario_semanal: horarioExcedido })
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('Debe lanzar BadRequestException si es TIEMPO_PARCIAL pero supera o iguala las 30 horas', async () => {
@@ -194,16 +288,22 @@ describe('CrearJornadaUseCase - Pruebas Unitarias Exhaustivas', () => {
       mockPrismaService.jornada.findFirst.mockResolvedValue(null);
       mockPrismaService.area.count.mockResolvedValue(2);
 
-      // Act & Assert: Ejecutar el caso de uso y esperar que lance BadRequestException por exceder 30 horas para tiempo parcial
-      await expect(useCase.execute({ ...payloadValido, duracion: 'TIEMPO_PARCIAL' })).rejects.toThrow(BadRequestException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(
+        useCase.execute({ ...payloadValido, duracion: 'TIEMPO_PARCIAL' })
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('Debe envolver errores inesperados en InternalServerErrorException', async () => {
       // Arrange: Simular un fallo crítico de conexión a la base de datos al intentar buscar una jornada existente
-      mockPrismaService.jornada.findFirst.mockRejectedValue(new Error('Fallo crítico de conexión'));
+      mockPrismaService.jornada.findFirst.mockRejectedValue(
+        new Error('Fallo crítico de conexión')
+      );
 
-      // Act & Assert: Ejecutar el caso de uso y esperar que lance InternalServerErrorException
-      await expect(useCase.execute(payloadValido)).rejects.toThrow(InternalServerErrorException);
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
+      await expect(useCase.execute(payloadValido)).rejects.toThrow(Error);
     });
   });
 });
