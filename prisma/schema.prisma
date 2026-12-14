@@ -552,6 +552,9 @@ model historial_planillas {
   horas_extras_25      Decimal @default(0.0000) @db.Decimal(12, 4)
   horas_extras_35      Decimal @default(0.0000) @db.Decimal(12, 4)
   recargo_nocturno     Decimal @default(0.0000) @db.Decimal(12, 4)
+  pago_descanso        Decimal @default(0.0000) @db.Decimal(12, 4) // D6: trabajo en descanso o feriado
+  bonos_fijos          Decimal @default(0.0000) @db.Decimal(12, 4) // 4.1: conceptos fijos remunerativos
+  variables_regulares  Decimal @default(0.0000) @db.Decimal(12, 4) // 4.1: conceptos variables regulares
   gratificacion        Decimal @default(0.0000) @db.Decimal(12, 4) // Ley 27735 (Julio / Diciembre)
   bonif_extraordinaria Decimal @default(0.0000) @db.Decimal(12, 4) // Ley 30334 (9% o 6.75% EPS)
 

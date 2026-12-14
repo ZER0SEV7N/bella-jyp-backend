@@ -30,6 +30,7 @@ describe('calcularPagoTrabajoDescanso - regla pura', () => {
     const baseDia = decimal('50');
 
     // Act y Assert
+    // Assert: comprobar el resultado y las interacciones.
     expect(() => calcularPagoTrabajoDescanso(baseDia, -1)).toThrow(RangeError);
     expect(() => calcularPagoTrabajoDescanso(baseDia, 1.5)).toThrow(RangeError);
   });

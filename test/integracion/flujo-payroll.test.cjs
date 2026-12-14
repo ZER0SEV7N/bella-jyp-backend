@@ -147,6 +147,47 @@ test(
     { timeout: 60000 }
 );
 test(
+    'Payroll HTTP: persiste los conceptos del motor y concilia con su snapshot (PLA-F14)',
+    async () => {
+        // Arrange: las diez planillas del paso anterior ya se calcularon en PostgreSQL real.
+        const r = await contexto.client.query(
+            `SELECT
+                p.pago_descanso::text AS pago_descanso,
+                p.bonos_fijos::text AS bonos_fijos,
+                p.variables_regulares::text AS variables_regulares,
+                p.snapshot_calculo->'resultado'->>'pago_descanso' AS snap_pago,
+                p.snapshot_calculo->'resultado'->>'bonos_fijos' AS snap_bonos,
+                p.snapshot_calculo->'resultado'->>'variables_regulares' AS snap_variables
+             FROM historial_planillas p
+             WHERE p.periodo = $1`,
+            [demo.periodo]
+        );
+
+        // Assert: las tres columnas existen y guardan exactamente el resultado del motor.
+        // El paso siguiente congela las diez planillas; ese cierre recalcula y compara todos
+        // los montos, por lo que una columna faltante o desalineada responde 409.
+        assert.equal(r.rows.length, 10);
+        for (const fila of r.rows) {
+            assert.equal(
+                Number(fila.pago_descanso),
+                Number(fila.snap_pago),
+                'pago_descanso no concilia con el snapshot'
+            );
+            assert.equal(
+                Number(fila.bonos_fijos),
+                Number(fila.snap_bonos),
+                'bonos_fijos no concilia con el snapshot'
+            );
+            assert.equal(
+                Number(fila.variables_regulares),
+                Number(fila.snap_variables),
+                'variables_regulares no concilia con el snapshot'
+            );
+        }
+    },
+    { timeout: 60000 }
+);
+test(
     'Cierre HTTP: archiva diez intenciones de boleta sin ejecutar pagos ni correo externo',
     async () => {
         // Arrange: el contador obtiene las versiones vigentes de las planillas calculadas.

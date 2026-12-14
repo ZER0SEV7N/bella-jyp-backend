@@ -1133,6 +1133,10 @@ CREATE TABLE "historial_planillas" (
     "horas_extras_25" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "horas_extras_35" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "recargo_nocturno" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    -- Pago por trabajo en descanso o feriado (D6) y conceptos fijos/variables regulares (4.1).
+    "pago_descanso" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    "bonos_fijos" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
+    "variables_regulares" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "gratificacion" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "bonif_extraordinaria" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
     "descuento_faltas" DECIMAL(12, 4) NOT NULL DEFAULT 0.0000,
