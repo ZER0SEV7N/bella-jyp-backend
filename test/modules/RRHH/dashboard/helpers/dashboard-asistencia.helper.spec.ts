@@ -3,7 +3,8 @@ import { ALERTA_SIN_JORNADA } from '@/modules/asistencia/helpers/acciones-resume
 import { construirAsistenciaSemana } from '@/modules/RRHH/dashboard/helpers/dashboard-asistencia.helper';
 
 describe('dashboard-asistencia.helper', () => {
-  it('clasifica estados, ignora no laborables y NO_EVALUADO, calcula puntualidad y días sin jornada', () => {
+  it('Debe clasificar estados, ignora no laborables y NO_EVALUADO, calcula puntualidad y días sin jornada', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const fechasVisibles = ['2026-11-16', '2026-11-17', '2026-11-18'];
     const filas = [
       {
@@ -133,6 +134,7 @@ describe('dashboard-asistencia.helper', () => {
       filas
     );
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(resultado).toEqual({
       desde: '2026-11-16',
       hasta: '2026-11-20',
@@ -172,7 +174,70 @@ describe('dashboard-asistencia.helper', () => {
     });
   });
 
-  it('retorna puntualidad y ultima_actualizacion en null cuando solo hay días NO_EVALUADO o sin filas', () => {
+  it('Debe incluir eventos y alertas de sábado y domingo en la semana completa', () => {
+    // Arrange: semana lunes-domingo con marcaciones y una falta en fin de semana.
+    const fechasVisibles = [
+      '2026-11-16',
+      '2026-11-17',
+      '2026-11-18',
+      '2026-11-19',
+      '2026-11-20',
+      '2026-11-21',
+      '2026-11-22',
+    ];
+    const filas = [
+      {
+        actualizado_en: new Date('2026-11-22T18:00:00.000Z'),
+        detalle: {
+          version_motor: '1.0',
+          dias: [
+            {
+              fecha: '2026-11-21',
+              estado: 'ASISTENCIA_REGISTRADA',
+              minutos_tardanza: 0,
+              alertas: [ALERTA_SIN_JORNADA],
+            },
+            {
+              fecha: '2026-11-22',
+              estado: 'FALTA_INJUSTIFICADA',
+              minutos_tardanza: 0,
+              alertas: [],
+            },
+          ],
+        },
+      },
+    ];
+
+    // Act
+    const resultado = construirAsistenciaSemana(
+      fechasVisibles,
+      '2026-11-16',
+      '2026-11-22',
+      filas
+    );
+
+    // Assert
+    expect(resultado.dias).toHaveLength(7);
+    expect(resultado.desde).toBe('2026-11-16');
+    expect(resultado.hasta).toBe('2026-11-22');
+    expect(resultado.dias[5]).toMatchObject({
+      fecha: '2026-11-21',
+      esperados: 1,
+      puntuales: 1,
+      faltas: 0,
+    });
+    expect(resultado.dias[6]).toMatchObject({
+      fecha: '2026-11-22',
+      esperados: 1,
+      puntuales: 0,
+      faltas: 1,
+    });
+    expect(resultado.dias_empleado_sin_jornada).toBe(1);
+    expect(resultado.puntualidad_porcentaje).toBe(50);
+  });
+
+  it('Debe retornar puntualidad y ultima_actualizacion en null cuando solo hay días NO_EVALUADO o sin filas', () => {
+    // Arrange: preparar el escenario y los datos de la prueba.
     const sinFilas = construirAsistenciaSemana(
       ['2026-11-16'],
       '2026-11-16',
@@ -180,6 +245,7 @@ describe('dashboard-asistencia.helper', () => {
       []
     );
 
+    // Assert: comprobar el resultado y las interacciones.
     expect(sinFilas.puntualidad_porcentaje).toBeNull();
     expect(sinFilas.ultima_actualizacion).toBeNull();
 

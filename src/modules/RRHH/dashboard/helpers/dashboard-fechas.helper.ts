@@ -3,6 +3,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import { ServerTime } from '@/common/utils/server-time';
 
 const MS_POR_DIA = 86_400_000;
+const DIAS_SEMANA = 7;
 
 /**
  * Contexto temporal calculado en hora de Lima para armar el dashboard de RRHH.
@@ -16,21 +17,33 @@ export interface ContextoFechasDashboard {
   periodoAnterior: string;
   primerDiaMesAnterior: string;
   ultimoDiaMesAnterior: string;
-  semanaDesde: string;
-  semanaHasta: string;
+  semanaInicio: string;
+  semanaFin: string;
   fechasSemanaVisibles: string[];
   periodosSemana: string[];
   generadoEn: string;
 }
 
 /**
- * Rango semanal laboral (lunes a viernes) asociado a la fecha de corte.
+ * Semana completa del dashboard: lunes a domingo (7 días).
  */
-export interface SemanaLaboralDashboard {
+export interface SemanaDashboard {
   desde: string;
   hasta: string;
   fechasVisibles: string[];
   periodos: string[];
+}
+
+/**
+ * Opciones de navegación semanal del dashboard.
+ * - `fechaReferencia`: fecha `YYYY-MM-DD` cuya semana se quiere mostrar.
+ * - `desplazamientoSemanas`: semanas a mover desde la semana base (negativo = anteriores).
+ * - `ahora`: instante de referencia para pruebas.
+ */
+export interface OpcionesContextoFechasDashboard {
+  fechaReferencia?: string;
+  desplazamientoSemanas?: number;
+  ahora?: Date;
 }
 
 /**
@@ -84,52 +97,57 @@ export function diferenciaDiasSimples(desde: string, hasta: string): number {
 }
 
 /**
- * Calcula la semana de lunes a viernes que contiene a `fechaCorte` y filtra los días hasta esa fecha.
+ * Calcula la semana completa (lunes a domingo) que contiene a `fechaReferencia`.
+ * El rango abarca sábado y domingo para que el dashboard muestre eventos y
+ * asistencia de fin de semana (EMP-M6).
  *
- * @param fechaCorte - Fecha de corte en formato `YYYY-MM-DD`.
- * @returns Límites lunes-viernes, días visibles (`<= fechaCorte`) y períodos `YYYY-MM` que toca.
+ * @param fechaReferencia - Fecha ancla en formato `YYYY-MM-DD`.
+ * @param desplazamientoSemanas - Semanas a desplazar respecto de la semana ancla.
+ * @returns Límites lunes-domingo, los 7 días y los períodos `YYYY-MM` que toca.
  */
-export function obtenerSemanaLaboral(
-  fechaCorte: string
-): SemanaLaboralDashboard {
-  const fecha = ServerTime.desdeFechaSimple(fechaCorte);
+export function obtenerSemanaDashboard(
+  fechaReferencia: string,
+  desplazamientoSemanas = 0
+): SemanaDashboard {
+  const fecha = ServerTime.desdeFechaSimple(fechaReferencia);
   const diaSemana = fecha.getUTCDay();
   const desplazamientoLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
-  const desde = sumarDiasFechaSimple(fechaCorte, desplazamientoLunes);
-  const hasta = sumarDiasFechaSimple(desde, 4);
+  const lunesAncla = sumarDiasFechaSimple(fechaReferencia, desplazamientoLunes);
+  const desde = sumarDiasFechaSimple(
+    lunesAncla,
+    desplazamientoSemanas * DIAS_SEMANA
+  );
 
-  const fechasVisibles: string[] = [];
-  for (let i = 0; i < 5; i += 1) {
-    const dia = sumarDiasFechaSimple(desde, i);
-    if (dia <= fechaCorte) {
-      fechasVisibles.push(dia);
-    }
-  }
-
-  const periodos = Array.from(
-    new Set(fechasVisibles.map((dia) => dia.slice(0, 7)))
+  const fechasVisibles = Array.from({ length: DIAS_SEMANA }, (_, indice) =>
+    sumarDiasFechaSimple(desde, indice)
   );
 
   return {
     desde,
-    hasta,
+    hasta: fechasVisibles[DIAS_SEMANA - 1],
     fechasVisibles,
-    periodos,
+    periodos: Array.from(new Set(fechasVisibles.map((dia) => dia.slice(0, 7)))),
   };
 }
 
 /**
- * Resuelve el período, la fecha de corte, el período anterior y la semana laboral en hora de Lima.
+ * Resuelve el período, la fecha de corte, el período anterior y la semana lunes-domingo
+ * en hora de Lima.
+ *
+ * La semana base es `fechaReferencia` si se envía; si solo se envía el desplazamiento,
+ * se toma la semana actual; sin parámetros se conserva la semana de la fecha de corte
+ * del período (comportamiento anterior a EMP-M6).
  *
  * @param periodoSolicitado - Período opcional enviado por el cliente (`YYYY-MM`).
- * @param ahora - Instante de referencia (por defecto la hora actual del servidor).
+ * @param opciones - Fecha de referencia, desplazamiento semanal e instante de cálculo.
  * @returns Contexto completo de fechas para consultar el dashboard.
  * @throws {UnprocessableEntityException} Si `periodoSolicitado` corresponde a un mes futuro.
  */
 export function resolverContextoFechasDashboard(
   periodoSolicitado?: string,
-  ahora: Date = ServerTime.obtenerFechaServidor
+  opciones: OpcionesContextoFechasDashboard = {}
 ): ContextoFechasDashboard {
+  const ahora = opciones.ahora ?? ServerTime.obtenerFechaServidor;
   const hoyLima = ServerTime.fechaPeru(ahora);
   const periodoActual = hoyLima.slice(0, 7);
   const periodo = periodoSolicitado?.trim() || periodoActual;
@@ -153,7 +171,13 @@ export function resolverContextoFechasDashboard(
   const primerDiaMesAnterior = `${periodoAnterior}-01`;
   const ultimoDiaMesAnterior = obtenerUltimoDiaMes(periodoAnterior);
 
-  const semana = obtenerSemanaLaboral(fechaCorte);
+  const fechaBaseSemana =
+    opciones.fechaReferencia ??
+    (opciones.desplazamientoSemanas !== undefined ? hoyLima : fechaCorte);
+  const semana = obtenerSemanaDashboard(
+    fechaBaseSemana,
+    opciones.desplazamientoSemanas ?? 0
+  );
 
   return {
     periodo,
@@ -164,8 +188,8 @@ export function resolverContextoFechasDashboard(
     periodoAnterior,
     primerDiaMesAnterior,
     ultimoDiaMesAnterior,
-    semanaDesde: semana.desde,
-    semanaHasta: semana.hasta,
+    semanaInicio: semana.desde,
+    semanaFin: semana.hasta,
     fechasSemanaVisibles: semana.fechasVisibles,
     periodosSemana: semana.periodos,
     generadoEn: ahora.toISOString(),

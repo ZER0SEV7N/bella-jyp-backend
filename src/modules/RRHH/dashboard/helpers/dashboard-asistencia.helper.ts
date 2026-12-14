@@ -115,13 +115,13 @@ function acumularDiaPorEstado(
 }
 
 /**
- * Consolida los conteos diarios de asistencia de la semana laboral a partir de las filas `incidencias_mes`.
+ * Consolida los conteos diarios de asistencia de la semana (lunes a domingo) a partir de las filas `incidencias_mes`.
  * Ignora días sin cálculo aplicable (`FUERA_DE_VINCULO`, `DESCANSO_SEMANAL`,
  * `FERIADO_O_DESCANSO_ACORDADO` y `NO_EVALUADO`) para no distorsionar `esperados`, `pendientes` ni la puntualidad.
  *
- * @param fechasVisibles - Fechas de lunes a viernes que no superan la fecha de corte (`YYYY-MM-DD`).
+ * @param fechasVisibles - Los 7 días de la semana (`YYYY-MM-DD`), incluidos sábado y domingo.
  * @param desde - Lunes de la semana (`YYYY-MM-DD`).
- * @param hasta - Viernes de la semana (`YYYY-MM-DD`).
+ * @param hasta - Domingo de la semana (`YYYY-MM-DD`).
  * @param filas - Filas de `incidencias_mes` para los períodos tocados por la semana.
  * @returns Bloque `asistencia_semana` ajustado al contrato del dashboard.
  */
@@ -217,8 +217,8 @@ export async function obtenerAsistenciaSemanaDashboard(
 
   return construirAsistenciaSemana(
     fechas.fechasSemanaVisibles,
-    fechas.semanaDesde,
-    fechas.semanaHasta,
+    fechas.semanaInicio,
+    fechas.semanaFin,
     filas
   );
 }
