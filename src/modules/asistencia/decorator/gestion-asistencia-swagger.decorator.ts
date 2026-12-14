@@ -3,6 +3,7 @@ import {
   ApiContratoBody,
   ApiContratoQuery,
   ApiErroresOperacion,
+  ApiIdentificador,
   ApiOperacionDocumentada,
   esquemaContrato,
 } from '@/common/decorators/api-contrato.decorator';
@@ -18,7 +19,14 @@ import {
   ResolverIncidenciaSchema,
 } from '@jyp/shared-contracts';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiExtension,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   respuestaDetalleAsistencia,
   respuestaFilaMarcacion,
@@ -169,14 +177,38 @@ export function ApiSwaggerResolverIncidencia() {
 
 export function ApiSwaggerCrearMarcacion() {
   return applyDecorators(
-    ApiContratoBody(marcarAsistenciaSchema),
+    ApiConsumes('multipart/form-data', 'application/json'),
+    ApiContratoBody(marcarAsistenciaSchema, undefined, 'evidencia'),
     ApiOperacionDocumentada({
-      summary: 'Registrar marcación manual',
+      summary: 'Registrar marcación manual con evidencia opcional',
       description:
-        'La fecha_hora debe incluir zona horaria, por ejemplo 2026-09-01T09:00:00-05:00. Verifica vínculo laboral vigente en la fecha, rechaza fechas futuras (400), períodos cerrados o aprobados (409) y marcaciones duplicadas (409).',
+        'La fecha_hora debe incluir zona horaria, por ejemplo 2026-09-01T09:00:00-05:00. Verifica vínculo laboral vigente en la fecha, rechaza fechas futuras (400), períodos cerrados o aprobados (409) y marcaciones duplicadas (409). Acepta JSON o multipart/form-data con una evidencia opcional en el campo "evidencia" (JPG, JPEG, PNG, WEBP o PDF de hasta 5 MB); si la escritura en la base de datos falla, el archivo se elimina.',
       roles: consulta,
       respuesta: respuestaMarcacion,
     })
+  );
+}
+
+export function ApiSwaggerDescargarEvidenciaMarcacion() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Descargar evidencia de una marcación manual',
+      description:
+        'Devuelve la imagen o PDF adjunto al registrar la marcación manual. Valida que la ruta almacenada pertenezca a archivos/marcaciones (anti path traversal) y responde 404 si la marcación no existe o no tiene evidencia.',
+    }),
+    ApiExtension('x-roles', consulta),
+    ApiIdentificador('id'),
+    ApiResponse({
+      status: 200,
+      description: 'Archivo de evidencia (imagen o PDF).',
+      content: {
+        'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+        'image/png': { schema: { type: 'string', format: 'binary' } },
+        'image/webp': { schema: { type: 'string', format: 'binary' } },
+        'application/pdf': { schema: { type: 'string', format: 'binary' } },
+      },
+    }),
+    ApiErroresOperacion()
   );
 }
 

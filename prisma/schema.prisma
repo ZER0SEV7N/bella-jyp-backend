@@ -386,6 +386,8 @@ model asistencia_marcacion {
   tipo_marcacion tipo_marcacion_enum
   metodo         String              @db.VarChar(50) // 'MANUAL', 'BIOMETRICO', 'WEB'
   motivo         String?             @db.VarChar(1000)
+  evidencia_url    String?           @db.VarChar(255)
+  evidencia_nombre String?           @db.VarChar(150)
   usuario_id     String?             @db.Uuid
   importacion_id String?             @db.VarChar(64)
   creado_en      DateTime            @default(now()) @db.Timestamptz(6)

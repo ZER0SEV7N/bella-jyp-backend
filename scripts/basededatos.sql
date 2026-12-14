@@ -895,6 +895,9 @@ CREATE TABLE "asistencia_marcacion" (
     "tipo_marcacion" "tipo_marcacion_enum" NOT NULL,
     "metodo" VARCHAR(50) NOT NULL,
     "motivo" VARCHAR(1000),
+    -- ASI-M8: evidencia adjunta de la marcación manual (imagen o PDF) guardada en archivos/marcaciones.
+    "evidencia_url" VARCHAR(255),
+    "evidencia_nombre" VARCHAR(150),
     -- Usuario responsable del registro manual o de la importación.
     "usuario_id" UUID,
     -- Referencia a la huella del archivo de origen, cuando procede.
