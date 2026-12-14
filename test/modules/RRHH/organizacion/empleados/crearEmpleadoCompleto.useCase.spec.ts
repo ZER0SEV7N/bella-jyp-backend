@@ -55,7 +55,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
   const REGIMEN_ID = 'regimen-1';
   const AFP_ID = 'afp-1';
 
-  /** DTO válido por defecto; cada test sobrescribe lo que necesita. */
+  // DTO válido por defecto; cada test sobrescribe lo que necesita.
   const crearDto = (
     overrides: {
       datosEmpleado?: Record<string, unknown>;
@@ -103,7 +103,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
         tipo_cuenta_cts: 'AHORROS',
         nro_cuenta_cts: '0987654321',
         cci_cts: '00209876543210987654',
-        regimen_salud: 'ESSALUD',
+        regimen_salud: 'ESSALUD_REGULAR',
         eps_nombre: null,
         eps_plan: null,
         eps_costo_adicional: undefined,
@@ -146,7 +146,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
     };
   }
 
-  /** Devuelve los `data` con los que se llamó a prisma.empleados.create. */
+  // Devuelve los `data` con los que se llamó a prisma.empleados.create.
   const dataCreada = () => {
     const calls = prisma.empleados.create.mock.calls as [
       [{ data: EmpleadoCreateData; include: unknown }],
@@ -200,12 +200,19 @@ describe('CrearEmpladoCompletoUseCase', () => {
     useCase = moduleRef.get(CrearEmpladoCompletoUseCase);
   });
 
+  afterEach(() => {
+    //Restaura los espías de utilidades compartidas entre pruebas.
+    jest.restoreAllMocks();
+  });
+
   // ───────────────────────────── Camino feliz ─────────────────────────────
   describe('creación exitosa', () => {
-    it('retorna el empleado creado por Prisma', async () => {
+    it('Debe retornar el empleado creado por Prisma', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const creado = { id: 'uuid-generado', area: { id: 'a', nombre: 'TI' } };
       prisma.empleados.create.mockResolvedValue(creado);
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).resolves.toBe(creado);
     });
 
@@ -226,9 +233,12 @@ describe('CrearEmpladoCompletoUseCase', () => {
       });
     });
 
-    it('guarda los datos del empleado limpios y con los valores fijos esperados', async () => {      await useCase.execute(crearDto());
+    it('Debe guardar los datos del empleado limpios y con los valores fijos esperados', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      await useCase.execute(crearDto());
       const data = dataCreada();
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(data).toMatchObject({
         id: 'uuid-generado',
         nro_documento: '70112233',
@@ -252,12 +262,14 @@ describe('CrearEmpladoCompletoUseCase', () => {
       expect(data.fecha_inicio).toEqual(new Date('2026-09-01T00:00:00.000Z'));
     });
 
-    it('incluye área, cargo y jornada en la respuesta', async () => {
+    it('Debe incluir área, cargo y jornada en la respuesta', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(crearDto());
 
       const calls = prisma.empleados.create.mock.calls as [
         [{ include: unknown }],
       ];
+      // Assert: comprobar el resultado y las interacciones.
       expect(calls[0][0].include).toEqual({
         area: { select: { id: true, nombre: true } },
         cargo: { select: { id: true, nombre: true } },
@@ -265,7 +277,8 @@ describe('CrearEmpladoCompletoUseCase', () => {
       });
     });
 
-    it('usa los valores por defecto: estado civil SOLTERO, nacionalidad PERUANA y jornada null', async () => {
+    it('Debe usar los valores por defecto: estado civil SOLTERO, nacionalidad PERUANA y jornada null', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(
         crearDto({
           datosEmpleado: {
@@ -277,19 +290,22 @@ describe('CrearEmpladoCompletoUseCase', () => {
       );
       const data = dataCreada();
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(data.estado_civil).toBe('SOLTERO');
       expect(data.nacionalidad).toBe('PERUANA');
       expect(data.jornada_id).toBeNull();
     });
 
-    it('guarda los datos financieros con costo EPS en 0 si no se envía', async () => {
+    it('Debe guardar los datos financieros con costo EPS en 0 si no se envía', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(crearDto());
       const financiero = dataCreada().dato_financiero.create;
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(financiero).toMatchObject({
         id_regimen: REGIMEN_ID,
         sueldo_basico: 2500,
-        regimen_salud: 'ESSALUD',
+        regimen_salud: 'ESSALUD_REGULAR',
         eps_costo_adicional: 0,
       });
     });
@@ -297,9 +313,11 @@ describe('CrearEmpladoCompletoUseCase', () => {
 
   // ───────────────────────────── Identidad / RENIEC ─────────────────────────────
   describe('identidad', () => {
-    it('delega en encontrarIdentidad con el adaptador, el documento y los nombres recibidos', async () => {
+    it('Debe delegar en encontrarIdentidad con el adaptador, el documento y los nombres recibidos', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(crearDto());
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(encontrarIdentidad).toHaveBeenCalledWith(
         reniecAdapter,
         ' 70112233 ',
@@ -308,7 +326,8 @@ describe('CrearEmpladoCompletoUseCase', () => {
       );
     });
 
-    it('usa el nombre y apellido que devuelve encontrarIdentidad (autocompletado RENIEC)', async () => {
+    it('Debe usar el nombre y apellido que devuelve encontrarIdentidad (autocompletado RENIEC)', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       (encontrarIdentidad as jest.Mock).mockResolvedValue({
         nombre: 'Ana María',
         apellido: 'Quispe Rojas',
@@ -318,6 +337,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
         crearDto({ datosEmpleado: { nombre: '', apellido: '' } })
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(dataCreada().nombre).toBe('Ana María');
       expect(dataCreada().apellido).toBe('Quispe Rojas');
     });
@@ -325,12 +345,14 @@ describe('CrearEmpladoCompletoUseCase', () => {
 
   // ───────────────────────────── Encriptación ─────────────────────────────
   describe('encriptación de datos bancarios', () => {
-    it('encripta las cuentas y CCIs antes de guardarlas', async () => {
+    it('Debe encriptar las cuentas y CCIs antes de guardarlas', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       const encryptSpy = jest.spyOn(CryptoUtil, 'encryptOptional');
       await useCase.execute(crearDto());
       const financiero = dataCreada().dato_financiero.create;
 
       // El caso de uso también llama encryptOptional para el CUSPP (null).
+      // Assert: comprobar el resultado y las interacciones.
       expect(encryptSpy).toHaveBeenCalledTimes(5);
       expect(encryptSpy).toHaveBeenCalledWith(null);
       expect(encryptSpy).toHaveBeenCalledWith('1234567890');
@@ -343,15 +365,18 @@ describe('CrearEmpladoCompletoUseCase', () => {
       expect(financiero.cci_cts).toBe('enc(00209876543210987654)');
     });
 
-    it('nunca guarda los números de cuenta en texto plano', async () => {
+    it('Debe validar que nunca guarda los números de cuenta en texto plano', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(crearDto());
       const serializado = JSON.stringify(dataCreada().dato_financiero.create);
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(serializado).not.toContain('"1234567890"');
       expect(serializado).not.toContain('"00212345678901234567"');
     });
 
-    it('guarda null si no hay cuenta o CCI', async () => {
+    it('Debe guardar null si no hay cuenta o CCI', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(
         crearDto({
           datosFinanciero: {
@@ -364,6 +389,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
       );
       const financiero = dataCreada().dato_financiero.create;
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(financiero.nro_cuenta_cts).toBeNull();
       expect(financiero.cci_cts).toBeNull();
     });
@@ -371,7 +397,8 @@ describe('CrearEmpladoCompletoUseCase', () => {
 
   // ───────────────────────────── Derechohabientes / Asignación familiar ─────────────────────────────
   describe('derechohabientes y asignación familiar', () => {
-    it('crea un derechohabiente por cada elemento, con acreditado_essalud en false y activo', async () => {
+    it('Debe crear un derechohabiente por cada elemento, con acreditado_essalud en false y activo', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(
         crearDto({
           derechosHabientes: [
@@ -382,6 +409,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
       );
       const creados = dataCreada().derechohabientes.create;
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(creados).toHaveLength(2);
       expect(creados[0]).toMatchObject({
         id: 'uuid-generado',
@@ -394,14 +422,16 @@ describe('CrearEmpladoCompletoUseCase', () => {
       });
     });
 
-    it('crea una lista vacía si no se envían derechohabientes', async () => {
+    it('Debe crear una lista vacía si no se envían derechohabientes', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(crearDto({ derechosHabientes: undefined }));
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(dataCreada().derechohabientes.create).toEqual([]);
     });
 
     it.each(['HIJO_MENOR', 'HIJO_MAYOR_ESTUDIANTE'])(
-      'activa la asignación familiar automáticamente si hay un %s',
+      'Debe validar que activa la asignación familiar automáticamente si hay un %s',
       async (vinculo) => {
         await useCase.execute(
           crearDto({ derechosHabientes: [crearDerechohabiente(vinculo)] })
@@ -411,52 +441,62 @@ describe('CrearEmpladoCompletoUseCase', () => {
       }
     );
 
-    it('no activa la asignación familiar si solo hay cónyuge', async () => {
+    it('Debe garantizar que no activa la asignación familiar si solo hay cónyuge', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(
         crearDto({ derechosHabientes: [crearDerechohabiente('CONYUGE')] })
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(dataCreada().asig_familiar).toBe(false);
     });
 
-    it('respeta asig_familiar = true enviado explícitamente aunque no haya hijos', async () => {
+    it('Debe respetar asig_familiar = true enviado explícitamente aunque no haya hijos', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(
         crearDto({ datosEmpleado: { asig_familiar: true } })
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(dataCreada().asig_familiar).toBe(true);
     });
   });
 
   // ───────────────────────────── Validaciones del empleado ─────────────────────────────
   describe('validaciones del empleado', () => {
-    it('propaga ConflictException si el documento ya existe y no crea nada', async () => {
+    it('Debe propagar ConflictException si el documento ya existe y no crea nada', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       (verificarDocumentoUnico as jest.Mock).mockRejectedValue(
         new ConflictException('Documento duplicado')
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
         ConflictException
       );
       expect(prisma.empleados.create).not.toHaveBeenCalled();
     });
 
-    it('propaga NotFoundException si área, cargo o jornada no existen y no crea nada', async () => {
+    it('Debe propagar NotFoundException si área, cargo o jornada no existen y no crea nada', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       (validarEntidadesEmpleado as jest.Mock).mockRejectedValue(
         new NotFoundException('Área no encontrada')
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
         NotFoundException
       );
       expect(prisma.empleados.create).not.toHaveBeenCalled();
     });
 
-    it('propaga BadRequestException de encontrarIdentidad (RENIEC falló y no hay datos manuales)', async () => {
+    it('Debe propagar BadRequestException de encontrarIdentidad (RENIEC falló y no hay datos manuales)', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       (encontrarIdentidad as jest.Mock).mockRejectedValue(
         new BadRequestException('Fallo de verificación')
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
         BadRequestException
       );
@@ -466,46 +506,55 @@ describe('CrearEmpladoCompletoUseCase', () => {
 
   // ───────────────────────────── Validaciones financieras ─────────────────────────────
   describe('validaciones de previsión y bancos', () => {
-    it('lanza NotFoundException si el régimen de pensión no existe', async () => {
+    it('Debe lanzar NotFoundException si el régimen de pensión no existe', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       prisma.regimen_pension.findUnique.mockResolvedValue(null);
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
         'El régimen de pensión especificado no existe.'
       );
       expect(prisma.empleados.create).not.toHaveBeenCalled();
     });
 
-    it('lanza NotFoundException si el tipo de AFP no existe', async () => {
+    it('Debe lanzar NotFoundException si el tipo de AFP no existe', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       prisma.tipo_afp.findUnique.mockResolvedValue(null);
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(
         useCase.execute(crearDto({ datosFinanciero: { id_tipo_afp: AFP_ID } }))
       ).rejects.toThrow('El tipo de AFP especificado no existe.');
     });
 
-    it('lanza NotFoundException si el banco del sueldo no existe', async () => {
+    it('Debe lanzar NotFoundException si el banco del sueldo no existe', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       prisma.bancos.findUnique.mockImplementation(
         ({ where }: { where: { id: string } }) =>
           Promise.resolve(where.id === 'banco-1' ? null : { id: where.id })
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
         'El banco para sueldo no existe.'
       );
     });
 
-    it('lanza NotFoundException si el banco de CTS no existe', async () => {
+    it('Debe lanzar NotFoundException si el banco de CTS no existe', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       prisma.bancos.findUnique.mockImplementation(
         ({ where }: { where: { id: string } }) =>
           Promise.resolve(where.id === 'banco-2' ? null : { id: where.id })
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
         'El banco para CTS no existe.'
       );
     });
 
-    it('no consulta bancos ni AFP si no se envían ids', async () => {
+    it('Debe garantizar que no consulta bancos ni AFP si no se envían ids', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
       await useCase.execute(
         crearDto({
           datosFinanciero: {
@@ -516,6 +565,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
         })
       );
 
+      // Assert: comprobar el resultado y las interacciones.
       expect(prisma.bancos.findUnique).not.toHaveBeenCalled();
       expect(prisma.tipo_afp.findUnique).not.toHaveBeenCalled();
     });
@@ -534,7 +584,9 @@ describe('CrearEmpladoCompletoUseCase', () => {
         });
       });
 
-      it('crea el empleado si trae administradora, CUSPP, comisión y fecha de afiliación', async () => {
+      it('Debe crear el empleado si trae administradora, CUSPP, comisión y fecha de afiliación', async () => {
+        // Arrange: preparar el escenario y los datos de la prueba.
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           useCase.execute(
             crearDto({
@@ -565,7 +617,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
         ],
         ['fecha de afiliación', {}, null],
       ])(
-        'lanza BadRequestException si falta %s',
+        'Debe lanzar BadRequestException si falta %s',
         async (_campo, financieroOverride, fechaFiliacion) => {
           await expect(
             useCase.execute(
@@ -579,12 +631,14 @@ describe('CrearEmpladoCompletoUseCase', () => {
         }
       );
 
-      it('lanza BadRequestException si la AFP no corresponde al régimen', async () => {
+      it('Debe lanzar BadRequestException si la AFP no corresponde al régimen', async () => {
+        // Arrange: preparar el escenario y los datos de la prueba.
         prisma.tipo_afp.findUnique.mockResolvedValue({
           id: AFP_ID,
           id_regimen: 'otro-regimen',
         });
 
+        // Assert: comprobar el resultado y las interacciones.
         await expect(
           useCase.execute(
             crearDto({
@@ -598,28 +652,32 @@ describe('CrearEmpladoCompletoUseCase', () => {
       });
     });
 
-    it('no exige datos de AFP cuando el régimen es ONP', async () => {
+    it('Debe garantizar que no exige datos de AFP cuando el régimen es ONP', async () => {
+      // Arrange: preparar el escenario y los datos de la prueba.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).resolves.toBeDefined();
     });
   });
 
   // ───────────────────────────── Errores inesperados ─────────────────────────────
   describe('errores inesperados', () => {
-    it('propaga el error de Prisma', async () => {
+    it('Debe propagar el error de Prisma', async () => {
       // Arrange
       prisma.empleados.create.mockRejectedValue(new Error('Conexión perdida'));
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toThrow(
-        'Conexión perdida',
+        'Conexión perdida'
       );
     });
 
-    it('propaga un valor de rechazo que no es una instancia de Error', async () => {
+    it('Debe propagar un valor de rechazo que no es una instancia de Error', async () => {
       // Arrange
       prisma.empleados.create.mockRejectedValue('algo raro');
 
-      // Act & Assert
+      // Act: ejecutar la operación del componente.
+      // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(crearDto())).rejects.toBe('algo raro');
     });
   });
