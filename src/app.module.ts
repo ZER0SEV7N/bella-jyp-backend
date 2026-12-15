@@ -23,6 +23,7 @@ import { AsistenciaModule } from './modules/asistencia/asistencia.module';
 import { AfpModule } from './modules/nomina/afp/afp.module';
 import { BancosModule } from './modules/nomina/bancos/bancos.module';
 import { PlanillasModule } from './modules/nomina/planillas/planillas.module';
+import { ParametrosLegalesModule } from './modules/nomina/parametros-legales/parametros-legales.module';
 import { IntegracionesModule } from './modules/integraciones/integraciones.module';
 
 /**
@@ -59,6 +60,7 @@ import { IntegracionesModule } from './modules/integraciones/integraciones.modul
     AfpModule,
     BancosModule,
     PlanillasModule,
+    ParametrosLegalesModule,
     IntegracionesModule,
   ],
   controllers: [AppController],
