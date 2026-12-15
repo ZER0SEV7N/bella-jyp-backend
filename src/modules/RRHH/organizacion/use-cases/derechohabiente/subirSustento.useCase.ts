@@ -10,8 +10,8 @@ import type { SubirSustentoDerechohabienteDto } from '@jyp/shared-contracts';
  * Caso de uso para subir un sustento documental asociado a un derechohabiente.
  * Este caso de uso valida la existencia del derechohabiente,
  * asegura que el archivo proporcionado cumpla con los requisitos de formato y tamaño,
- * y almacena el archivo en el sistema de almacenamiento configurado.
- * Finalmente, actualiza la referencia al sustento en la base de datos.
+ * almacena el archivo y registra el nuevo sustento como vigente.
+ * Dentro de la misma transacción marca como no vigente el sustento previo activo del mismo tipo.
  */
 @Injectable()
 export class SubirSustentoDerechohabienteUseCase {
@@ -43,23 +43,34 @@ export class SubirSustentoDerechohabienteUseCase {
         'derechohabientes'
       );
 
-      //Registrar la referencia del sustento en la base de datos
       const nombreOriginal = fileData.filename
         ? String(fileData.filename).slice(0, 150)
         : 'documento_sustento.pdf';
 
-      //Registrar la referencia del sustento en la base de datos
-      return await this.prisma.derechohabiente_documentos.create({
-        data: {
-          id: IdentityGenerator.generateId(),
-          derechohabiente_id: dto.derechohabiente_id,
-          tipo_documento: dto.tipo_documento,
-          nombre_archivo: nombreOriginal,
-          archivo_url: archivoUrl,
-          fecha_emision: sanitizarFecha(dto.fecha_emision),
-          fecha_vencimiento: sanitizarFecha(dto.fecha_vencimiento),
-          vigente: true,
-        },
+      //DH-F1: dar de baja el sustento previo del mismo tipo y registrar el nuevo en una sola transacción.
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.derechohabiente_documentos.updateMany({
+          where: {
+            derechohabiente_id: dto.derechohabiente_id,
+            tipo_documento: dto.tipo_documento,
+            vigente: true,
+            deleted_at: null,
+          },
+          data: { vigente: false },
+        });
+
+        return await tx.derechohabiente_documentos.create({
+          data: {
+            id: IdentityGenerator.generateId(),
+            derechohabiente_id: dto.derechohabiente_id,
+            tipo_documento: dto.tipo_documento,
+            nombre_archivo: nombreOriginal,
+            archivo_url: archivoUrl,
+            fecha_emision: sanitizarFecha(dto.fecha_emision),
+            fecha_vencimiento: sanitizarFecha(dto.fecha_vencimiento),
+            vigente: true,
+          },
+        });
       });
     } catch (error) {
       //COM-F4: si falla la escritura en la base, el sustento recién guardado se elimina.

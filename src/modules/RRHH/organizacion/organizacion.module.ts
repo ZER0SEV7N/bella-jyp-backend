@@ -40,6 +40,8 @@ import { SubirSustentoDerechohabienteUseCase } from './use-cases/derechohabiente
 import { ListarDerechohabientesUseCase } from './use-cases/derechohabiente/listarDerechohabientes.useCase';
 import { EstadoDerechohabienteUseCase } from './use-cases/derechohabiente/estadoDerechohabiente.useCase';
 import { DescargarSustentoDerechohabienteUseCase } from './use-cases/derechohabiente/descargarSustento.useCase';
+import { ExpirarSustentosVencidosUseCase } from './use-cases/derechohabiente/expirarSustentosVencidos.useCase';
+import { VencimientoSustentosCron } from './cron/vencimiento-sustentos.cron';
 // --- SERVICIOS Y WORKERS ---
 import { ReniecAdapter } from './services/reniec.adapter';
 import { CargaMasivaProcessor } from '@/workers/carga-masiva/carga-masiva.processor';
@@ -97,6 +99,8 @@ import { ObtenerDatosReniecUseCase } from './use-cases/empleado/obtenerDatosReni
     ListarDerechohabientesUseCase,
     EstadoDerechohabienteUseCase,
     DescargarSustentoDerechohabienteUseCase,
+    ExpirarSustentosVencidosUseCase,
+    VencimientoSustentosCron,
     //Adaptadores Externos
     ReniecAdapter
   ],

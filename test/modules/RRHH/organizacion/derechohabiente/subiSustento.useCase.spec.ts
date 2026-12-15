@@ -8,15 +8,19 @@ import { IdentityGenerator } from '@/common/utils/uuid.util';
 import type { SubirSustentoDerechohabienteDto } from '@jyp/shared-contracts';
 
 jest.mock('@/common/utils/fileStorage.util', () => ({
-  FileStorageUtil: { guardarArchivoMultipart: jest.fn() },
+  FileStorageUtil: {
+    guardarArchivoMultipart: jest.fn(),
+    eliminarArchivo: jest.fn().mockResolvedValue(undefined),
+  },
 }));
 
 describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
   let useCase: SubirSustentoDerechohabienteUseCase;
 
   const mockPrisma = {
+    $transaction: jest.fn((cb) => cb(mockPrisma)),
     derechohabientes: { findUnique: jest.fn() },
-    derechohabiente_documentos: { create: jest.fn() },
+    derechohabiente_documentos: { create: jest.fn(), updateMany: jest.fn() },
   };
 
   const payloadDto: SubirSustentoDerechohabienteDto = {
@@ -43,6 +47,10 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
       SubirSustentoDerechohabienteUseCase
     );
 
+    mockPrisma.$transaction.mockImplementation((cb) => cb(mockPrisma));
+    mockPrisma.derechohabiente_documentos.updateMany.mockResolvedValue({
+      count: 1,
+    });
     jest
       .spyOn(IdentityGenerator, 'generateId')
       .mockReturnValue('sustento-uuid-100');
@@ -51,18 +59,16 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
   afterEach(() => jest.clearAllMocks());
 
   describe('Casos de Éxito (Happy Path)', () => {
-    it('Debe procesar el archivo mediante streaming y crear el registro en derechohabiente_documentos', async () => {
+    it('Debe procesar el archivo, dar de baja el sustento previo del mismo tipo y crear el nuevo vigente', async () => {
       // Arrange
       mockPrisma.derechohabientes.findUnique.mockResolvedValue({
         id: payloadDto.derechohabiente_id,
         activo: true,
         deleted_at: null,
       });
-
       (FileStorageUtil.guardarArchivoMultipart as jest.Mock).mockResolvedValue(
         '/archivos/derechohabientes/178520-doc.pdf'
       );
-
       mockPrisma.derechohabiente_documentos.create.mockResolvedValue({
         id: 'sustento-uuid-100',
         derechohabiente_id: payloadDto.derechohabiente_id,
@@ -75,7 +81,23 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
       // Act
       const result = await useCase.execute(payloadDto, fileDataMock);
 
-      // Assert
+      // Assert: primero da de baja el anterior del mismo tipo y luego crea el nuevo.
+      expect(
+        mockPrisma.derechohabiente_documentos.updateMany
+      ).toHaveBeenCalledWith({
+        where: {
+          derechohabiente_id: payloadDto.derechohabiente_id,
+          tipo_documento: 'PARTIDA_NACIMIENTO',
+          vigente: true,
+          deleted_at: null,
+        },
+        data: { vigente: false },
+      });
+      expect(
+        mockPrisma.derechohabiente_documentos.updateMany.mock.invocationCallOrder[0]
+      ).toBeLessThan(
+        mockPrisma.derechohabiente_documentos.create.mock.invocationCallOrder[0]
+      );
       expect(FileStorageUtil.guardarArchivoMultipart).toHaveBeenCalledWith(
         fileDataMock,
         'derechohabientes'
@@ -102,14 +124,16 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
       // Arrange
       mockPrisma.derechohabientes.findUnique.mockResolvedValue(null);
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(useCase.execute(payloadDto, fileDataMock)).rejects.toThrow(
         NotFoundException
       );
       expect(FileStorageUtil.guardarArchivoMultipart).not.toHaveBeenCalled();
       expect(
         mockPrisma.derechohabiente_documentos.create
+      ).not.toHaveBeenCalled();
+      expect(
+        mockPrisma.derechohabiente_documentos.updateMany
       ).not.toHaveBeenCalled();
     });
 
@@ -119,15 +143,13 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
         id: payloadDto.derechohabiente_id,
         deleted_at: null,
       });
-
       (FileStorageUtil.guardarArchivoMultipart as jest.Mock).mockRejectedValue(
         new BadRequestException(
           'Tipo de archivo no permitido. Solo se permiten archivos PDF y Word.'
         )
       );
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(useCase.execute(payloadDto, fileDataMock)).rejects.toThrow(
         BadRequestException
       );
@@ -136,7 +158,7 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
       ).not.toHaveBeenCalled();
     });
 
-    it('Debe envolver errores de BD en InternalServerErrorException', async () => {
+    it('Debe eliminar el archivo nuevo y propagar el error si falla la transacción', async () => {
       // Arrange
       mockPrisma.derechohabientes.findUnique.mockResolvedValue({
         id: payloadDto.derechohabiente_id,
@@ -149,10 +171,12 @@ describe('SubirSustentoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', 
         new Error('Conexión perdida a PostgreSQL')
       );
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(useCase.execute(payloadDto, fileDataMock)).rejects.toThrow(
         Error
+      );
+      expect(FileStorageUtil.eliminarArchivo).toHaveBeenCalledWith(
+        '/archivo.pdf'
       );
     });
   });
