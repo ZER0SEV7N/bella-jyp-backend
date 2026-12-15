@@ -22,7 +22,7 @@ export interface ContextoCatalogosCargaMasiva {
   area: Map<string, area>;
   /** Clave compuesta `${areaId}::${nombre.toLowerCase()}` porque el cargo pertenece a un área. */
   cargo: Map<string, cargo>;
-  jornada: Map<string, Pick<jornada, 'id'>>;
+  jornada: Map<string, Pick<jornada, 'id' | 'activo'>>;
   regimenOnp: regimen_pension | null;
   regimenAfp: regimen_pension | null;
   tipoAfp: Map<string, tipo_afp>;
@@ -122,14 +122,14 @@ export async function prepararCatalogosCargaMasiva(
   }
 
   // 4. Jornadas (solo lectura, sin creación).
-  const jornada = new Map<string, Pick<jornada, 'id'>>();
+  const jornada = new Map<string, Pick<jornada, 'id' | 'activo'>>();
   for (const nombre of nombresUnicos(registros.map((r) => r.jornada))) {
     const encontrada = await prisma.jornada.findFirst({
       where: {
         nombre: { equals: nombre, mode: 'insensitive' },
         deleted_at: null,
       },
-      select: { id: true },
+      select: { id: true, activo: true },
     });
     if (encontrada) jornada.set(nombre.toLowerCase(), encontrada);
   }

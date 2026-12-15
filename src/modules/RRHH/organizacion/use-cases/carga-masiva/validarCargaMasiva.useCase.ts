@@ -5,6 +5,11 @@ import type { CargaMasivaFilaDTO } from '@jyp/shared-contracts';
 import { CargaMasivaFilaSchema } from '@jyp/shared-contracts';
 import { Readable } from 'node:stream';
 import { mapearFilaRaw, mapearCsvBuffer, mapearExcelBuffer } from './helpers/mapeador.helpers';
+import {
+  clasificarEmpleadoCarga,
+  mensajeEmpleadoCesado,
+  type ClasificacionFilaCarga,
+} from './helpers/clasificacion-carga.helper';
 
 /**
  * interfaz de error detectado en una fila durante la pre-validación de la carga masiva.
@@ -14,6 +19,23 @@ export interface ErrorPreValidacionDetalle {
   columna: string; //Nombre de la columna donde ocurrió el error
   valor_recibido: any; //Valor recibido en la fila
   mensaje: string; //Mensaje de error descriptivo
+  clasificacion?: ClasificacionFilaCarga; //Clasificación cuando la fila fue rechazada por estado del colaborador
+}
+
+/**
+ * Fila válida de la carga masiva marcada con su clasificación contra la base de datos.
+ */
+export interface FilaValidaCargaMasiva extends CargaMasivaFilaDTO {
+  clasificacion: Exclude<ClasificacionFilaCarga, 'cesado'>;
+}
+
+/**
+ * Conteo de filas clasificadas durante la pre-validación.
+ */
+export interface ResumenClasificacionCargaMasiva {
+  nuevo: number;
+  existe: number;
+  cesado: number;
 }
 
 /**
@@ -24,7 +46,13 @@ export interface ReportePreValidacion {
   filas_validas: number; //Número de filas que pasaron la validación
   filas_invalidas: number; //Número de filas que fallaron la validación
   errores_detalle: ErrorPreValidacionDetalle[]; //Lista de errores detectados
-  filas_validas_data: CargaMasivaFilaDTO[]; //Lista de filas válidas para procesamiento posterior
+  filas_validas_data: FilaValidaCargaMasiva[]; //Lista de filas válidas clasificadas para procesamiento posterior
+  resumen_clasificacion: ResumenClasificacionCargaMasiva; //Conteo explícito de filas nuevo/existe/cesado
+}
+
+interface FilaFormateada {
+  numeroFila: number;
+  data: CargaMasivaFilaDTO;
 }
 
 /**
@@ -32,6 +60,8 @@ export interface ReportePreValidacion {
  * - No efectúa escrituras en la base de datos.
  * - Detecta automáticamente codificaciones (UTF-8, Windows-1252) y formatos (.xlsx vs .csv).
  * - Sanitiza y mapea alias de columnas.
+ * - Clasifica cada fila válida como `nuevo`, `existe` o `cesado` según el documento en base de datos.
+ * - Rechaza las filas de colaboradores cesados con un motivo claro.
  * - Devuelve el reporte detallado con las filas listas para confirmar.
  */
 @Injectable()
@@ -45,7 +75,7 @@ export class ValidarCargaMasivaUseCase {
    * @param filename - Nombre del archivo.
    * @param mimeType - Tipo MIME del archivo.
    * @param stream - Flujo de datos del archivo.
-   * @returns Reporte de pre-validación.
+   * @returns Reporte de pre-validación con la clasificación de cada fila.
    */
   async execute(filename: string, mimeType: string, stream: Readable): Promise<ReportePreValidacion> {
     this.logger.log(`Iniciando pre-validación de archivo masivo: ${filename} (${mimeType})...`);
@@ -55,7 +85,8 @@ export class ValidarCargaMasivaUseCase {
 
     if (filasSanitizadasRaw.length === 0) throw new BadRequestException('No se encontraron registros de datos en la hoja del archivo.');
 
-    const { errores, filasValidas } = this.validarFilas(filasSanitizadasRaw);
+    const { errores, filasValidas, resumenClasificacion } =
+      await this.validarFilas(filasSanitizadasRaw);
 
     return {
       total_filas: filasSanitizadasRaw.length,
@@ -63,6 +94,7 @@ export class ValidarCargaMasivaUseCase {
       filas_invalidas: new Set(errores.map((error) => error.fila)).size,
       errores_detalle: errores,
       filas_validas_data: filasValidas,
+      resumen_clasificacion: resumenClasificacion,
     };
   }
 
@@ -98,22 +130,22 @@ export class ValidarCargaMasivaUseCase {
   }
 
   /**
-   * metodo para validar las filas de un archivo de carga masiva.
+   * Valida el formato de cada fila y luego las clasifica contra la base de datos.
    * @param filasSanitizadasRaw - Arreglo de objetos representando las filas del archivo.
-   * @returns Un objeto con los errores encontrados y las filas válidas.
+   * @returns Errores, filas válidas clasificadas y resumen por clasificación.
    */
-  private validarFilas(filasSanitizadasRaw: Record<string, any>[]): {
+  private async validarFilas(filasSanitizadasRaw: Record<string, any>[]): Promise<{
     errores: ErrorPreValidacionDetalle[];
-    filasValidas: CargaMasivaFilaDTO[];
-  } {
+    filasValidas: FilaValidaCargaMasiva[];
+    resumenClasificacion: ResumenClasificacionCargaMasiva;
+  }> {
     const errores: ErrorPreValidacionDetalle[] = [];
-    const filasValidas: CargaMasivaFilaDTO[] = [];
+    const formateadas: FilaFormateada[] = [];
     let numeroFila = 1;
 
-    //Iterar sobre cada fila del archivo y validar según el esquema definido
+    //Iterar sobre cada fila del archivo y validar el formato según el esquema compartido
     for (const filaRaw of filasSanitizadasRaw) {
       numeroFila++;
-
       const objetoEstandar = mapearFilaRaw(filaRaw);
       if (!objetoEstandar.nro_documento) {
         errores.push({
@@ -127,14 +159,77 @@ export class ValidarCargaMasivaUseCase {
 
       const validacion = CargaMasivaFilaSchema.safeParse(objetoEstandar);
       if (validacion.success) {
-        filasValidas.push(validacion.data);
+        formateadas.push({ numeroFila, data: validacion.data });
         continue;
       }
 
       this.agregarErroresFila(validacion.error.issues, objetoEstandar, numeroFila, errores);
     }
 
-    return { errores, filasValidas };
+    const { filasValidas, erroresCesados, resumenClasificacion } =
+      await this.clasificarFilas(formateadas);
+    errores.push(...erroresCesados);
+
+    return { errores, filasValidas, resumenClasificacion };
+  }
+
+  /**
+   * Consulta los documentos existentes en una sola consulta y marca cada fila como
+   * `nuevo`, `existe` o `cesado`; los cesados se devuelven como errores rechazados.
+   */
+  private async clasificarFilas(formateadas: FilaFormateada[]): Promise<{
+    filasValidas: FilaValidaCargaMasiva[];
+    erroresCesados: ErrorPreValidacionDetalle[];
+    resumenClasificacion: ResumenClasificacionCargaMasiva;
+  }> {
+    const documentos = [
+      ...new Set(formateadas.map((fila) => fila.data.nro_documento.trim())),
+    ];
+    const existentes =
+      documentos.length === 0
+        ? []
+        : await this.prisma.empleados.findMany({
+            where: { nro_documento: { in: documentos } },
+            select: {
+              nro_documento: true,
+              estado_laboral: true,
+              deleted_at: true,
+              activo: true,
+            },
+          });
+    const porDocumento = new Map(
+      existentes.map((empleado) => [empleado.nro_documento, empleado])
+    );
+    const filasValidas: FilaValidaCargaMasiva[] = [];
+    const erroresCesados: ErrorPreValidacionDetalle[] = [];
+    const resumenClasificacion: ResumenClasificacionCargaMasiva = {
+      nuevo: 0,
+      existe: 0,
+      cesado: 0,
+    };
+
+    for (const { numeroFila, data } of formateadas) {
+      const documento = data.nro_documento.trim();
+      const clasificacion = clasificarEmpleadoCarga(
+        porDocumento.get(documento) ?? null
+      );
+      resumenClasificacion[clasificacion]++;
+
+      if (clasificacion === 'cesado') {
+        erroresCesados.push({
+          fila: numeroFila,
+          columna: 'nro_documento',
+          valor_recibido: data.nro_documento,
+          mensaje: mensajeEmpleadoCesado(documento),
+          clasificacion: 'cesado',
+        });
+        continue;
+      }
+
+      filasValidas.push({ ...data, clasificacion });
+    }
+
+    return { filasValidas, erroresCesados, resumenClasificacion };
   }
 
   /**

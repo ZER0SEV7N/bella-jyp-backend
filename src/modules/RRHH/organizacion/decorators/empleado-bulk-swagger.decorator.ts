@@ -60,7 +60,7 @@ export function ApiSwaggerValidateBulk() {
     ApiOperacionDocumentada({
       summary: 'Paso 1: Pre-validar archivo de carga masiva',
       description:
-        'Lee un archivo `.xlsx` o `.csv` sin escribir en base de datos, normaliza encabezados y valores, y valida cada fila con `CargaMasivaFilaSchema`. Devuelve conteos, errores por fila/columna y las filas válidas listas para confirmar.',
+        'Lee un archivo `.xlsx` o `.csv` sin escribir en base de datos, normaliza encabezados y valores, valida cada fila con `CargaMasivaFilaSchema` y la clasifica según el documento en base de datos como `nuevo`, `existe` o `cesado`. Los cesados se reportan como filas rechazadas con motivo claro; devuelve conteos, resumen de clasificación y las filas válidas listas para confirmar.',
       roles: ROLES_BULK,
       status: 201,
       respuesta: {
@@ -90,9 +90,26 @@ export function ApiSwaggerValidateBulk() {
                   },
                 },
               },
+              resumen_clasificacion: {
+                type: 'object',
+                properties: {
+                  nuevo: { type: 'integer' },
+                  existe: { type: 'integer' },
+                  cesado: { type: 'integer' },
+                },
+              },
               filas_validas_data: {
                 type: 'array',
-                items: esquemaContrato(CargaMasivaFilaSchema),
+                items: {
+                  ...esquemaContrato(CargaMasivaFilaSchema),
+                  properties: {
+                    ...esquemaContrato(CargaMasivaFilaSchema).properties,
+                    clasificacion: {
+                      type: 'string',
+                      enum: ['nuevo', 'existe'],
+                    },
+                  },
+                },
               },
             },
           },

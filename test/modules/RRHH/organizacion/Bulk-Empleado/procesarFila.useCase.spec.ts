@@ -28,9 +28,10 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   const mockPrismaService = {
     $transaction: jest.fn((cb) => cb(mockPrismaService)),
-    empleados: { upsert: jest.fn() },
+    empleados: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    asistencia_jornada: { count: jest.fn() },
     vinculo_laboral: { findFirst: jest.fn(), create: jest.fn() },
-    dato_financiero: { upsert: jest.fn() },
+    dato_financiero: { create: jest.fn() },
   };
 
   // * Construye un contexto de catálogos completo, con claves en minúsculas tal como las consume el caso de uso.
@@ -41,14 +42,21 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       tipoDocumento: new Map([
         ['dni', { id: 'doc-uuid-1', tipo_documento: 'DNI' }],
       ]),
-      area: new Map([['sistemas', { id: 'area-uuid-1', nombre: 'Sistemas' }]]),
+      area: new Map([
+        [
+          'sistemas',
+          { id: 'area-uuid-1', nombre: 'Sistemas', activo: true },
+        ],
+      ]),
       cargo: new Map([
         [
           'area-uuid-1::desarrollador',
-          { id: 'cargo-uuid-1', nombre: 'Desarrollador' },
+          { id: 'cargo-uuid-1', nombre: 'Desarrollador', activo: true },
         ],
       ]),
-      jornada: new Map([['turno mañana', { id: 'jornada-uuid-1' }]]),
+      jornada: new Map([
+        ['turno mañana', { id: 'jornada-uuid-1', activo: true }],
+      ]),
       regimenOnp: { id: 'regimen-uuid-1', nombre: 'ONP' },
       regimenAfp: { id: 'regimen-spp', nombre: 'SPP' },
       tipoAfp: new Map([['integra', { id: 'afp-uuid-1', nombre: 'INTEGRA' }]]),
@@ -96,6 +104,17 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     eps_costo_adicional: 0,
   };
 
+  const empleadoActivoExistente = {
+    id: 'emp-existente',
+    area_id: 'area-uuid-1',
+    cargo_id: 'cargo-uuid-1',
+    jornada_id: 'jornada-uuid-1',
+    estado_laboral: 'ACTIVO',
+    deleted_at: null,
+    activo: true,
+    dato_financiero: { id: 'df-existente', id_tipo_afp: null },
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -111,7 +130,15 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     mockPrismaService.$transaction.mockImplementation((cb) =>
       cb(mockPrismaService)
     );
-    mockPrismaService.dato_financiero.upsert.mockResolvedValue({
+    mockPrismaService.empleados.findUnique.mockResolvedValue(null);
+    mockPrismaService.empleados.create.mockResolvedValue({
+      id: 'emp-uuid-1',
+      nro_documento: '72345678',
+      jornada_id: 'jornada-uuid-1',
+    });
+    mockPrismaService.empleados.update.mockResolvedValue({ id: 'emp-existente' });
+    mockPrismaService.asistencia_jornada.count.mockResolvedValue(0);
+    mockPrismaService.dato_financiero.create.mockResolvedValue({
       id: 'df-uuid-1',
     });
     mockPrismaService.vinculo_laboral.findFirst.mockResolvedValue(null);
@@ -122,23 +149,19 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  describe('execute() - Happy Paths', () => {
-    it('Debe procesar e insertar/actualizar (upsert) un empleado con datos completos desde el contexto', async () => {
+  describe('execute() - Empleados nuevos', () => {
+    it('Debe crear un empleado nuevo con datos completos y su ficha financiera', async () => {
       // Arrange
       const mockFila = { ...mockFilaBase };
-      mockPrismaService.empleados.upsert.mockResolvedValue({
-        id: 'emp-uuid-1',
-        nro_documento: '72345678',
-      });
 
       // Act
       await useCase.execute(mockFila, 'job-uuid-1', crearContexto());
 
       // Assert
-      expect(mockPrismaService.empleados.upsert).toHaveBeenCalledWith(
+      expect(mockPrismaService.empleados.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { nro_documento: '72345678' },
-          update: expect.objectContaining({
+          data: expect.objectContaining({
+            nro_documento: '72345678',
             nombre: 'Carlos',
             apellido: 'Mendoza',
             area_id: 'area-uuid-1',
@@ -146,13 +169,14 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
             jornada_id: 'jornada-uuid-1',
             asig_familiar: true,
             estado_sincronizacion: 'COMPLETO',
+            activo: true,
           }),
         })
       );
-      expect(mockPrismaService.dato_financiero.upsert).toHaveBeenCalledWith(
+      expect(mockPrismaService.dato_financiero.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { empleado_id: 'emp-uuid-1' },
-          update: expect.objectContaining({
+          data: expect.objectContaining({
+            empleado_id: 'emp-uuid-1',
             sueldo_basico: 3500.0,
             regimen_salud: 'ESSALUD_REGULAR',
           }),
@@ -161,13 +185,7 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     });
 
     it('Debe abrir el vínculo laboral inicial del alta masiva con la fecha de ingreso', async () => {
-      // Arrange
-      mockPrismaService.empleados.upsert.mockResolvedValue({
-        id: 'emp-uuid-1',
-        nro_documento: '72345678',
-      });
-
-      // Act
+      // Arrange y Act
       await useCase.execute(mockFilaBase, 'job-vinculo', crearContexto());
 
       // Assert
@@ -180,23 +198,6 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       });
     });
 
-    it('Debe evitar duplicar el vínculo si la carga masiva reprocesa un empleado existente', async () => {
-      // Arrange
-      mockPrismaService.empleados.upsert.mockResolvedValue({
-        id: 'emp-existente',
-        nro_documento: '72345678',
-      });
-      mockPrismaService.vinculo_laboral.findFirst.mockResolvedValue({
-        id: 'vinculo-existente',
-      });
-
-      // Act
-      await useCase.execute(mockFilaBase, 'job-reintento', crearContexto());
-
-      // Assert
-      expect(mockPrismaService.vinculo_laboral.create).not.toHaveBeenCalled();
-    });
-
     it('Debe persistir el documento y el régimen AFP desde el contexto', async () => {
       // Arrange
       const mockFila: CargaMasivaFilaDTO = {
@@ -207,21 +208,115 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         tipo_comision: 'FLUJO',
         afp_fecha_filiacion: '2020-01-01',
       };
-      mockPrismaService.empleados.upsert.mockResolvedValue({
-        id: 'emp-afp',
-        nro_documento: '72345678',
-      });
 
       // Act
       await useCase.execute(mockFila, 'job-afp', crearContexto());
 
       // Assert
-      expect(mockPrismaService.dato_financiero.upsert).toHaveBeenCalledWith(
+      expect(mockPrismaService.dato_financiero.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          update: expect.objectContaining({
+          data: expect.objectContaining({
             id_regimen: 'regimen-spp',
             id_tipo_afp: 'afp-uuid-1',
             tipo_comision: 'FLUJO',
+          }),
+        })
+      );
+    });
+  });
+
+  describe('execute() - Empleados existentes y cesados (CMA-F1)', () => {
+    it('Debe actualizar un empleado existente sin recrear vínculo ni sobrescribir su ficha financiera', async () => {
+      // Arrange: el documento ya pertenece a un colaborador activo con ficha financiera.
+      mockPrismaService.empleados.findUnique.mockResolvedValue(
+        empleadoActivoExistente
+      );
+
+      // Act
+      await useCase.execute(mockFilaBase, 'job-existente', crearContexto());
+
+      // Assert: actualiza al empleado y conserva protegidos vínculo y datos financieros.
+      expect(mockPrismaService.empleados.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'emp-existente' },
+          data: expect.objectContaining({
+            nombre: 'Carlos',
+            area_id: 'area-uuid-1',
+            cargo_id: 'cargo-uuid-1',
+            jornada_id: 'jornada-uuid-1',
+          }),
+        })
+      );
+      expect(mockPrismaService.vinculo_laboral.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.dato_financiero.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.asistencia_jornada.count).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar a un colaborador cesado sin modificarlo ni reactivarlo', async () => {
+      // Arrange: el documento pertenece a un empleado cesado.
+      mockPrismaService.empleados.findUnique.mockResolvedValue({
+        ...empleadoActivoExistente,
+        activo: false,
+        estado_laboral: 'CESADO',
+        deleted_at: new Date('2026-01-31'),
+      });
+
+      // Act y Assert
+      await expect(
+        useCase.execute(mockFilaBase, 'job-cesado', crearContexto())
+      ).rejects.toThrow(/cesado/i);
+      expect(mockPrismaService.empleados.update).not.toHaveBeenCalled();
+      expect(mockPrismaService.empleados.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.dato_financiero.create).not.toHaveBeenCalled();
+    });
+
+    it('Debe impedir el cambio de jornada si el colaborador existente tiene historial de asistencia', async () => {
+      // Arrange: la fila pide otra jornada y el empleado ya tiene registros en asistencia_jornada.
+      mockPrismaService.empleados.findUnique.mockResolvedValue(
+        empleadoActivoExistente
+      );
+      mockPrismaService.asistencia_jornada.count.mockResolvedValue(2);
+      const contexto = crearContexto({
+        jornada: new Map([
+          ['turno mañana', { id: 'jornada-uuid-1', activo: true }],
+          ['turno noche', { id: 'jornada-uuid-2', activo: true }],
+        ]),
+      });
+
+      // Act y Assert
+      await expect(
+        useCase.execute(
+          { ...mockFilaBase, jornada: 'Turno Noche' },
+          'job-jornada',
+          contexto
+        )
+      ).rejects.toThrow(
+        'Asigne la nueva jornada desde gestión de asistencia indicando su fecha de vigencia.'
+      );
+      expect(mockPrismaService.asistencia_jornada.count).toHaveBeenCalledWith({
+        where: { empleado_id: 'emp-existente' },
+      });
+      expect(mockPrismaService.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe crear la ficha financiera de un empleado existente que todavía no la tiene', async () => {
+      // Arrange: el empleado activo existe pero no tiene datos financieros.
+      mockPrismaService.empleados.findUnique.mockResolvedValue({
+        ...empleadoActivoExistente,
+        dato_financiero: null,
+      });
+
+      // Act
+      await useCase.execute(mockFilaBase, 'job-sin-df', crearContexto());
+
+      // Assert
+      expect(mockPrismaService.empleados.update).toHaveBeenCalled();
+      expect(mockPrismaService.dato_financiero.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            empleado_id: 'emp-existente',
+            sueldo_basico: 3500.0,
           }),
         })
       );
@@ -237,8 +332,7 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         nro_documento: '99999999',
       };
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(
         useCase.execute(mockFila, 'job-1', crearContexto())
       ).rejects.toThrow(
@@ -254,8 +348,7 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         apellido: '',
       };
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(
         useCase.execute(mockFila, 'job-1', crearContexto())
       ).rejects.toThrow(
@@ -274,8 +367,7 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         afp_fecha_filiacion: '2020-01-01',
       };
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(
         useCase.execute(mockFilaAfp, 'job-afp', crearContexto())
       ).rejects.toThrow('La AFP indicada no existe.');
