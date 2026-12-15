@@ -251,7 +251,7 @@ export function ApiSwaggerCrearEmpleadoCompleto() {
     ApiOperacionDocumentada({
       summary: 'Crear colaborador completo',
       description:
-        'Registra en una sola operación atómica el legajo, los datos financieros (cuentas y CCI encriptados) y los derechohabientes. Si no se envían nombre y apellido para un DNI de 8 dígitos, se autocompletan vía RENIEC. Responde 404 si no existe el área, cargo, jornada, tipo de documento, régimen, AFP o banco, y 409 si ya hay un colaborador con ese documento.',
+        'Registra en una sola operación atómica el legajo, los datos financieros (cuentas y CCI encriptados), el contrato inicial (opcional; si se envía valida modalidad y fechas como el contrato individual), el vínculo laboral, la jornada y los derechohabientes. Si no se envían nombre y apellido para un DNI de 8 dígitos, se autocompletan vía RENIEC. Valida el rango salarial del cargo y responde 404 si no existe el área, cargo, jornada, tipo de documento, régimen, AFP o banco, y 409 si ya hay un colaborador con ese documento.',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: respuestaEmpleadoMutacion,

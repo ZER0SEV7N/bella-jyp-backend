@@ -14,6 +14,9 @@ import {
   validarEntidadesEmpleado,
 } from './helper/validacionesEmpleado';
 import { validarRegimenSalud } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
+import { validarSueldoCargo } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
+import { prepararContratoInicial } from './helper/contrato-inicial.helper';
+import { estado_contrato_enum } from '@prisma/client';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { CryptoUtil } from '@/common/utils/crypto.util';
 import {
@@ -34,7 +37,8 @@ export class CrearEmpladoCompletoUseCase {
   ) {}
 
   /**
-   * Crea un nuevo empleado con su información financiera, derechohabientes y jornada inicial de asistencia.
+   * Crea un nuevo empleado con su información financiera, contrato inicial opcional,
+   * derechohabientes y jornada inicial de asistencia en una única transacción atómica.
    * @param dto - Objeto que contiene los datos del empleado a crear.
    * @returns El empleado creado con sus datos completos.
    */
@@ -61,12 +65,20 @@ export class CrearEmpladoCompletoUseCase {
       empleado_datos.afp_fecha_filiacion
     );
 
-    // ── Validaciones financieras ──
+    // ── Validaciones financieras y del contrato inicial (si se envía) ──
     await validarPrevisionYBancos(
       this.prisma,
       datos_financiero,
       afpFechaFiliacion
     );
+    await validarSueldoCargo(
+      this.prisma,
+      empleado_datos.cargo_id,
+      datos_financiero.sueldo_basico
+    );
+    const contratoInicial = dto.contrato
+      ? prepararContratoInicial(dto.contrato)
+      : null;
 
     // Activación automática de Asignación Familiar (Ley 25129)
     const generaAsignacionFamiliar = derechos_habientes.some(
@@ -170,6 +182,23 @@ export class CrearEmpladoCompletoUseCase {
 
       // EMP-M4: abrir el vínculo laboral inicial con la fecha de ingreso del alta completa
       await registrarVinculoLaboralInicial(tx, empleado.id, fechaInicio);
+
+      // EMP-F1: el contrato inicial se crea en la misma transacción atómica (todo o nada)
+      if (contratoInicial) {
+        await tx.contratos.create({
+          data: {
+            id: IdentityGenerator.generateId(),
+            empleado_id: empleado.id,
+            estado: estado_contrato_enum.VIGENTE,
+            contrato_origen_id: null,
+            tipo_modalidad: contratoInicial.tipo_modalidad,
+            fecha_inicio: contratoInicial.fecha_inicio,
+            fecha_fin: contratoInicial.fecha_fin,
+            observacion: contratoInicial.observacion,
+            url: null,
+          },
+        });
+      }
 
       return empleado;
     });

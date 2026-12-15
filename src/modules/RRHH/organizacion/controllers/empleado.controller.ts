@@ -99,6 +99,7 @@ export class EmpleadoController {
    * @body CrearSchemaEmpleadoCompletoDto {
    *   - datosEmpleado: datos personales, de contacto, domicilio, ubigeo, cargo, área y jornada,
    *   - datosFinanciero: régimen de pensión, AFP, sueldo, bancos, cuentas, CCI y régimen de salud/EPS,
+   *   - contrato: contrato inicial opcional (modalidad, fecha_inicio, fecha_fin y observación),
    *   - derechosHabientes: lista opcional de derechohabientes
    * }
    * @returns 201 Created - Empleado creado con sus relaciones (área, cargo, jornada).
