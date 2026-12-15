@@ -647,7 +647,8 @@ model usuarios {
   decisiones_asistencia      asistencia_decision[]
   jornadas_asistencia        asistencia_jornada[]
   descansos_asistencia       asistencia_calendario[]
-  desembolsos_registrados    adelanto_desembolso[]
+  desembolsos_registrados    adelanto_desembolso[] @relation("DesembolsoRegistrador")
+  desembolsos_anulados       adelanto_desembolso[] @relation("DesembolsoAnulador")
   incidencias_aprobadas      incidencias_mes[]
   planillas_validadas        historial_planillas[]
   novedades_registradas      novedad_planilla[]       @relation("NovedadAutor")
@@ -898,9 +899,13 @@ model adelanto_desembolso {
   periodo_descuento String    @db.VarChar(7)
   referencia        String    @db.VarChar(200)
   usuario_id        String    @db.Uuid
+  anulado_en        DateTime? @db.Timestamptz(6)
+  anulado_por       String?   @db.Uuid
+  motivo_anulacion  String?   @db.VarChar(1000)
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
   empleado          empleados @relation(fields: [empleado_id], references: [id])
-  usuario           usuarios  @relation(fields: [usuario_id], references: [id])
+  usuario           usuarios  @relation("DesembolsoRegistrador", fields: [usuario_id], references: [id])
+  anulador          usuarios? @relation("DesembolsoAnulador", fields: [anulado_por], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_desembolso_anulador")
   solicitud         solicitud @relation(fields: [solicitud_id], references: [id])
 
   @@index([empleado_id, periodo_descuento])

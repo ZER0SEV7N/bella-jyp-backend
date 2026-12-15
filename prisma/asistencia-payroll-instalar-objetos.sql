@@ -29,6 +29,8 @@ BEGIN
         ('historial_planillas','pago_descanso'), ('historial_planillas','bonos_fijos'),
         ('historial_planillas','variables_regulares'),
         ('novedad_planilla','estado'), ('adelanto_desembolso','solicitud_id'),
+        ('adelanto_desembolso','anulado_en'), ('adelanto_desembolso','anulado_por'),
+        ('adelanto_desembolso','motivo_anulacion'),
         ('comisiones_afp','comision_flujo_mixta'), ('comisiones_afp','remuneracion_maxima_asegurable'),
         ('parametro_legal','vigente_desde'), ('audit_log','direccion_ip'),
         ('regimen_pension','es_afp')) AS esperado(tabla,columna)
@@ -270,14 +272,35 @@ END $$;
 
 -- Entrada: Fila de adelanto_desembolso recibida por el trigger.
 -- Efecto: Admite el alta una sola vez y exige solicitud aprobada, mismo beneficiario y mismo
--- importe; protege períodos cerrados.
+-- importe; protege períodos cerrados y permite únicamente la anulación controlada con motivo.
 CREATE OR REPLACE FUNCTION payroll_proteger_desembolso() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE pedido solicitud;
 BEGIN
-    IF TG_OP <> 'INSERT' THEN RAISE EXCEPTION 'PLANILLA_BLOQUEADA: el desembolso conserva la entrega original.' USING ERRCODE = '23514'; END IF;
+    IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'PLANILLA_BLOQUEADA: el desembolso conserva la entrega original.' USING ERRCODE = '23514'; END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('asistencia:' || NEW.empleado_id::text, 0));
     IF EXISTS (SELECT 1 FROM historial_planillas WHERE empleado_id = NEW.empleado_id AND periodo = NEW.periodo_descuento AND upper(estado::text) <> 'ABIERTO') THEN
+        IF TG_OP = 'UPDATE' THEN
+            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: no puede anularse un desembolso de ese período.' USING ERRCODE = '23514';
+        END IF;
         RAISE EXCEPTION 'PLANILLA_BLOQUEADA: no puede agregarse un desembolso a ese período.' USING ERRCODE = '23514';
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.anulado_en IS NOT NULL THEN
+            RAISE EXCEPTION 'El desembolso ya fue anulado.' USING ERRCODE = '23514';
+        END IF;
+        IF NEW.anulado_en IS NULL OR NEW.anulado_por IS NULL OR NEW.motivo_anulacion IS NULL OR length(trim(NEW.motivo_anulacion)) < 5 THEN
+            RAISE EXCEPTION 'La anulación del desembolso requiere motivo y responsable.' USING ERRCODE = '23514';
+        END IF;
+        IF (to_jsonb(NEW) - ARRAY['anulado_en','anulado_por','motivo_anulacion']) <> (to_jsonb(OLD) - ARRAY['anulado_en','anulado_por','motivo_anulacion']) THEN
+            RAISE EXCEPTION 'El desembolso conserva la entrega original; solo se admite su anulación.' USING ERRCODE = '23514';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM usuarios WHERE id = NEW.anulado_por AND rol::text = 'CONTADOR' AND activo AND deleted_at IS NULL) THEN
+            RAISE EXCEPTION 'La anulación de un desembolso corresponde a un contador activo.' USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NEW.anulado_en IS NOT NULL OR NEW.anulado_por IS NOT NULL OR NEW.motivo_anulacion IS NOT NULL THEN
+        RAISE EXCEPTION 'El desembolso no puede nacer anulado.' USING ERRCODE = '23514';
     END IF;
     SELECT * INTO pedido FROM solicitud WHERE id = NEW.solicitud_id;
     IF pedido.id IS NULL OR pedido.tipo::text <> 'ADELANTO_SUELDO' OR pedido.estado::text <> 'APROBADA' OR pedido.empleado_id <> NEW.empleado_id OR pedido.monto <> NEW.monto THEN
@@ -464,9 +487,9 @@ DROP TRIGGER IF EXISTS trg_asistencia_auditoria ON adelanto_desembolso;
 -- trg_asistencia_auditoria en adelanto_desembolso
 -- ------------------------------------------------------------------------------------------------
 
--- Se ejecuta after insert por fila y llama a asistencia_auditar.
+-- Se ejecuta after insert or update por fila y llama a asistencia_auditar.
 
-CREATE TRIGGER trg_asistencia_auditoria AFTER INSERT ON adelanto_desembolso FOR EACH ROW EXECUTE FUNCTION asistencia_auditar();
+CREATE TRIGGER trg_asistencia_auditoria AFTER INSERT OR UPDATE ON adelanto_desembolso FOR EACH ROW EXECUTE FUNCTION asistencia_auditar();
 
 DROP TRIGGER IF EXISTS trg_asistencia_vinculo ON empleados;
 

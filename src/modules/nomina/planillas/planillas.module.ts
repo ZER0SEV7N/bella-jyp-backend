@@ -23,6 +23,7 @@ import { ListarPlanillasUseCase } from './use-case/planillas/listarPlanilla.useC
 import { ObtenerPlanillaUseCase } from './use-case/planillas/obtenerPlanilla.useCase';
 import { RegistrarDesembolsoUseCase } from './use-case/desembolso/registrarDesembolso.useCase';
 import { ListarAdelantosPendientesDesembolsoUseCase } from './use-case/desembolso/listarAdelantosPendientesDesembolso.useCase';
+import { AnularDesembolsoUseCase } from './use-case/desembolso/anularDesembolso.useCase';
 import { ResolverNovedadPlanillaUseCase } from './use-case/novedades/resolverNovedadPlanilla.useCase';
 import { ListarNovedadesGlobalesUseCase } from './use-case/novedades/listarNovedadesGlobales.useCase';
 import { SolicitarGeneracionPlanillasUseCase } from './use-case/solicitarGeneracionPlanilla.useCase';
@@ -48,6 +49,7 @@ import { BoletasPropiasUseCase } from './use-case/boletasPropias.useCase';
     ObtenerPlanillaUseCase,
     RegistrarDesembolsoUseCase,
     ListarAdelantosPendientesDesembolsoUseCase,
+    AnularDesembolsoUseCase,
     GenerarPlanillaUseCase,
     ResolverNovedadPlanillaUseCase,
     ListarNovedadesGlobalesUseCase,

@@ -17,7 +17,7 @@ export async function cargarNovedadesPlanilla(
 ) {
   //Cargar los pagos de adelantos y las novedades de planilla para el empleado y periodo especificados
   const pagos = await tx.adelanto_desembolso.findMany({
-    where: { empleado_id: empleadoId, periodo_descuento: periodo },
+    where: { empleado_id: empleadoId, periodo_descuento: periodo, anulado_en: null },
     orderBy: { id: 'asc' },
   });
   const novedades = await tx.novedad_planilla.findMany({

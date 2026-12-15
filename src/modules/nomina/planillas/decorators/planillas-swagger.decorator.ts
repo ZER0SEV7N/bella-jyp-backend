@@ -21,6 +21,7 @@ import {
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiExtension,
   ApiOperation,
   ApiProduces,
@@ -199,7 +200,7 @@ export function ApiSwaggerRegistrarDesembolso() {
     ApiOperacionDocumentada({
       summary: 'Registrar desembolso de adelanto',
       description:
-        'Solo CONTADOR. Valida que la fecha no sea futura, que la solicitud sea de ADELANTO_SUELDO en estado APROBADA con monto positivo y que no tenga desembolso previo, registrando el egreso en transacción auditada.',
+        'Solo CONTADOR. Valida que la solicitud sea de ADELANTO_SUELDO en estado APROBADA con monto positivo y sin desembolso previo; exige fecha de entrega no futura y no anterior a la aprobación, período de descuento igual o posterior al mes de entrega, dentro del tope de 3 meses y del vínculo laboral, y planilla del período abierta o inexistente (PLA-F16). Registra el egreso en transacción auditada.',
       roles: contador,
       status: 201,
       respuesta: {
@@ -213,6 +214,55 @@ export function ApiSwaggerRegistrarDesembolso() {
           periodo_descuento: { type: 'string' },
           referencia: { type: 'string' },
           usuario_id: { type: 'string', format: 'uuid' },
+          anulado_en: { type: 'string', format: 'date-time', nullable: true },
+          anulado_por: { type: 'string', format: 'uuid', nullable: true },
+          motivo_anulacion: { type: 'string', nullable: true },
+          created_at: { type: 'string', format: 'date-time' },
+        },
+      },
+    })
+  );
+}
+
+/**
+ * Documenta `POST /api/v1/nomina/planillas/desembolsos/:id/anular`.
+ */
+export function ApiSwaggerAnularDesembolso() {
+  return applyDecorators(
+    ApiIdentificador(),
+    ApiBody({
+      schema: {
+        type: 'object',
+        required: ['motivo'],
+        properties: {
+          motivo: {
+            type: 'string',
+            minLength: 5,
+            maxLength: 1000,
+            example: 'Entrega registrada con período de descuento incorrecto.',
+          },
+        },
+      },
+    }),
+    ApiOperacionDocumentada({
+      summary: 'Anular entrega de adelanto',
+      description:
+        'Solo CONTADOR. Anula una entrega registrada en `adelanto_desembolso` guardando motivo, responsable y fecha de anulación con auditoría. Solo se permite mientras la planilla del `periodo_descuento` siga `ABIERTO` o aún no exista; si está `CONGELADO` o `DECLARADO` responde 409 ConflictException.',
+      roles: contador,
+      respuesta: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          solicitud_id: { type: 'string', format: 'uuid' },
+          empleado_id: { type: 'string', format: 'uuid' },
+          monto: { type: 'string' },
+          fecha: { type: 'string', format: 'date-time' },
+          periodo_descuento: { type: 'string' },
+          referencia: { type: 'string' },
+          usuario_id: { type: 'string', format: 'uuid' },
+          anulado_en: { type: 'string', format: 'date-time' },
+          anulado_por: { type: 'string', format: 'uuid' },
+          motivo_anulacion: { type: 'string' },
           created_at: { type: 'string', format: 'date-time' },
         },
       },
