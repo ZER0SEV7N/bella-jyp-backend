@@ -1,12 +1,6 @@
 //src/modules/RRHH/dashboard/decorators/dashboard-swagger.decorator.ts
 import { applyDecorators } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiQuery,
-  ApiResponse,
-  ApiTags,
-  type SchemaObject,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   ApiErroresOperacion,
   ApiOperacionDocumentada,
@@ -15,38 +9,6 @@ import {
 import { DashboardRrhhResponseSchema } from '@jyp/shared-contracts';
 
 const ROLES_DASHBOARD = ['ADMIN', 'RRHH'];
-
-/**
- * Agrega `semana_inicio` y `semana_fin` al esquema de respuesta mientras el paquete
- * publicado de `@jyp/shared-contracts` no los incluya.
- */
-function respuestaDashboardSemana(): SchemaObject {
-  const base = esquemaContrato(DashboardRrhhResponseSchema);
-  const metadata = (base.properties?.metadata ?? {}) as SchemaObject;
-
-  return {
-    ...base,
-    properties: {
-      ...base.properties,
-      metadata: {
-        ...metadata,
-        properties: {
-          ...metadata.properties,
-          semana_inicio: {
-            type: 'string',
-            format: 'date',
-            description: 'Lunes de la semana consultada (`YYYY-MM-DD`).',
-          },
-          semana_fin: {
-            type: 'string',
-            format: 'date',
-            description: 'Domingo de la semana consultada (`YYYY-MM-DD`).',
-          },
-        },
-      },
-    },
-  };
-}
 
 /**
  * Configura la etiqueta Swagger, la autenticación Bearer y los errores comunes para el dashboard de RRHH.
@@ -99,7 +61,7 @@ export function ApiSwaggerObtenerDashboard() {
         'Devuelve dotación hasta la fecha de corte (activos, altas, ceses, rotación y comparación con el mes anterior en base a `empleados`), asistencia de la semana completa lunes-domingo desde `incidencias_mes` excluyendo descansos y días `NO_EVALUADO`, estado del cierre mensual, cumpleaños del mes, alertas de contratos por vencer en 30 días de empleados activos en `fecha_corte` (solo `VIGENTE` en el mes actual; cualquier estado distinto de `ANULADO` en meses pasados) y solicitudes en trámite (`PENDIENTE` o `EN_REVISION`). `metadata` devuelve `semana_inicio` (lunes) y `semana_fin` (domingo) de la semana consultada. Rechaza períodos futuros con 422.',
       roles: ROLES_DASHBOARD,
       status: 200,
-      respuesta: respuestaDashboardSemana(),
+      respuesta: esquemaContrato(DashboardRrhhResponseSchema),
     }),
     ApiResponse({
       status: 422,

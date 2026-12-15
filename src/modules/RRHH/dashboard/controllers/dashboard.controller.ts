@@ -10,10 +10,10 @@ import {
 } from '../decorators/dashboard-swagger.decorator';
 import { ObtenerDashboardRrhhUseCase } from '../use-cases/obtenerDashboardRrhh.useCase';
 import {
-  DashboardSemanaQuerySchema,
-  type DashboardSemanaQueryDto,
-  type DashboardSemanaResponseDto,
-} from '../dashboard-semana.schema';
+  DashboardRrhhQuerySchema,
+  type DashboardRrhhQueryDto,
+  type DashboardRrhhResponseDto,
+} from '@jyp/shared-contracts';
 
 /**
  * Controlador del dashboard ejecutivo de RRHH.
@@ -38,9 +38,9 @@ export class DashboardController {
   @Roles('ADMIN', 'RRHH')
   @ApiSwaggerObtenerDashboard()
   async obtenerDashboard(
-    @Query(new ZodValidationPipe(DashboardSemanaQuerySchema))
-    query: DashboardSemanaQueryDto
-  ): Promise<DashboardSemanaResponseDto> {
+    @Query(new ZodValidationPipe(DashboardRrhhQuerySchema))
+    query: DashboardRrhhQueryDto
+  ): Promise<DashboardRrhhResponseDto> {
     return await this.obtenerDashboardRrhhUseCase.execute(query);
   }
 }
