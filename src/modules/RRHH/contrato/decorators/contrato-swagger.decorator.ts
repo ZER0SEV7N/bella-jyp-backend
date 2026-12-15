@@ -141,7 +141,7 @@ export function ApiSwaggerEditarContrato() {
     ApiOperacionDocumentada({
       summary: 'Editar contrato sin PDF firmado',
       description:
-        'Actualiza los datos de un contrato no eliminado sin permitir cambiar `empleado_id`. Bloquea la edición con 400 si el contrato ya tiene un PDF adjunto (`url !== null`).',
+        'Actualiza los datos de un contrato no eliminado sin permitir cambiar `empleado_id` ni `estado` (400 si se envía `estado`). Bloquea la edición con 400 si el contrato ya tiene un PDF adjunto (`url !== null`) y valida `fecha_inicio <= fecha_fin` en contratos que no sean `INDEFINIDO`.',
       roles: ROLES_ESCRITURA,
       respuesta: { type: 'object', properties: propiedadesContratoBase },
     })
@@ -158,7 +158,7 @@ export function ApiSwaggerRenovarContrato() {
     ApiOperacionDocumentada({
       summary: 'Renovar contrato',
       description:
-        'Marca el contrato previo como `RENOVADO` y crea en transacción un nuevo contrato `VIGENTE` vinculado por `contrato_origen_id`. Rechaza si el empleado está inactivo, si el contrato ya fue renovado o si `fecha_inicio > fecha_fin` (400).',
+        'Marca el contrato previo como `RENOVADO` y crea en transacción un nuevo contrato `VIGENTE` vinculado por `contrato_origen_id`. Solo permite renovar contratos en estado `VIGENTE` (rechaza `RENOVADO`, `VENCIDO`, `FINALIZADO` y `ANULADO`), exige que la nueva `fecha_inicio` sea estrictamente posterior al `fecha_fin` anterior sin solapamientos y valida la modalidad y el rango de fechas de la prórroga (400).',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: { type: 'object', properties: propiedadesContratoBase },
@@ -175,7 +175,7 @@ export function ApiSwaggerAnularContrato() {
     ApiOperacionDocumentada({
       summary: 'Anular contrato (baja lógica)',
       description:
-        'Cambia el estado del contrato a `ANULADO` y registra `deleted_at`. Responde 404 si no existe o ya fue eliminado y 400 si ya estaba anulado.',
+        'Cambia el estado del contrato `VIGENTE` a `ANULADO` y registra `deleted_at` dentro de una transacción. Rechaza con 400 si ya tiene un PDF firmado adjunto o su estado no permite anulación; si era una prórroga (`contrato_origen_id`), devuelve el contrato origen a `VIGENTE` en la misma transacción. Responde 404 si no existe o ya fue eliminado.',
       roles: ROLES_ESCRITURA,
       respuesta: { type: 'object', properties: propiedadesContratoBase },
     })

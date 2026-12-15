@@ -1,6 +1,3 @@
-// Actualización de esta prueba: Arrange prepara datos y mocks; Act ejecuta la operación; Assert comprueba el resultado y sus efectos. Se conservan los comentarios originales.
-// Actualización AAA: se conserva la condición de negocio y se ajusta el texto vigente de su excepción.
-// Actualización AAA: los mocks y las expectativas usan estado_contrato_enum; se conservan las anotaciones originales.
 //test/modules/RRHH/contrato/renovarContrato.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
@@ -10,30 +7,35 @@ import { RenovarContratoDto } from '@jyp/shared-contracts';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 
 /**
- * Pruebas unitarias para el caso de uso RenovarContratoUseCase
- * Contiene pruebas exhaustivas para verificar el comportamiento del caso de uso de renovación de contratos en el módulo de RRHH.
- * Se encarga de probar la lógica de negocio para renovar un contrato en la base de datos utilizando Prisma.
- * Incluye pruebas para verificar la existencia del contrato, la validez de la renovación según las reglas de negocio, la correcta creación del nuevo contrato y el manejo de errores.
- * En caso de error, lanza una excepción interna del servidor con un mensaje descriptivo.
+ * Pruebas unitarias para el caso de uso RenovarContratoUseCase.
+ * Verifican la renovación transaccional y las reglas CON-F2: solo contratos VIGENTE
+ * y nueva fecha de inicio estrictamente posterior al fin anterior.
  */
 describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
   let useCase: RenovarContratoUseCase;
   let prismaService: PrismaService;
 
-  //Mocks de prueba para los IDs de contrato, empleado y estado
   const mockContratoId = '018f4a3c-7b2a-7123-8901-0123456789ad';
   const mockEmpleadoId = '018f4a3c-7b2a-7123-8901-0123456789ab';
 
-  //DTO de prueba para renovar un contrato
   const dtoRenovar: RenovarContratoDto = {
-    estado: 'VIGENTE',
     fecha_inicio: '2026-07-01',
     fecha_fin: '2026-12-31',
     tipo_modalidad: 'NECESIDAD_DEL_MERCADO',
     observacion: 'Renovación por desempeño',
   };
 
-  //Mock del servicio Prisma para simular la interacción con la base de datos
+  const contratoVigenteBase = {
+    id: mockContratoId,
+    empleado_id: mockEmpleadoId,
+    estado: 'VIGENTE',
+    tipo_modalidad: 'PLAZO_FIJO',
+    fecha_inicio: new Date('2026-01-01'),
+    fecha_fin: new Date('2026-06-30'),
+    deleted_at: null,
+    empleados: { activo: true },
+  };
+
   const mockPrismaService = {
     contratos: {
       findUnique: jest.fn(),
@@ -47,7 +49,6 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
     ),
   };
 
-  //Configuración del módulo de pruebas antes de cada test
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -58,28 +59,23 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
     useCase = module.get<RenovarContratoUseCase>(RenovarContratoUseCase);
     prismaService = module.get<PrismaService>(PrismaService);
+    mockPrismaService.$transaction.mockImplementation((trabajo) =>
+      typeof trabajo === 'function'
+        ? trabajo(mockPrismaService)
+        : Promise.all(trabajo)
+    );
   });
 
   afterEach(() => jest.clearAllMocks());
 
   describe('execute()', () => {
-    it('Debe renovar un contrato en transacción marcar renovado=true y retornar el nuevo contrato', async () => {
-      // Arrange: Simulación de un contrato existente con un empleado activo
-      const mockContratoAnterior = {
-        id: mockContratoId,
-        empleado_id: mockEmpleadoId,
-        tipo_modalidad: 'PLAZO_FIJO',
-        deleted_at: null,
-        empleados: { activo: true },
-      };
-
+    it('Debe renovar un contrato VIGENTE en transacción y retornar el nuevo contrato', async () => {
+      // Arrange
       const nuevoContratoUuid = IdentityGenerator.generateId();
-
-      //Mock de la respuesta de la base de datos para el contrato anterior y la creación del nuevo contrato
       mockPrismaService.contratos.findUnique.mockResolvedValue(
-        mockContratoAnterior
+        contratoVigenteBase
       );
-      mockPrismaService.contratos.update.mockReturnValue({
+      mockPrismaService.contratos.update.mockResolvedValue({
         id: mockContratoId,
         estado: 'RENOVADO',
       });
@@ -89,24 +85,35 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
         estado: 'VIGENTE',
       });
 
-      // Act: Ejecución del caso de uso
+      // Act
       const result = await useCase.execute(mockContratoId, dtoRenovar);
 
-      // Assert: Verificación de que los métodos del servicio Prisma fueron llamados con los parámetros correctos
+      // Assert
       expect(prismaService.$transaction).toHaveBeenCalled();
+      expect(prismaService.contratos.update).toHaveBeenCalledWith({
+        where: { id: mockContratoId },
+        data: { estado: 'RENOVADO' },
+      });
+      expect(prismaService.contratos.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            contrato_origen_id: mockContratoId,
+            fecha_inicio: expect.any(Date),
+            estado: 'VIGENTE',
+          }),
+        })
+      );
       expect(result.id).toBe(nuevoContratoUuid);
     });
 
-    it('Debe rechazar la renovación con BadRequestException si el empleado asociado está cesado (activo === false)', async () => {
-      // Arrange: Simulación de un contrato existente con un empleado cesado
+    it('Debe rechazar la renovación si el empleado asociado está cesado (activo === false)', async () => {
+      // Arrange
       mockPrismaService.contratos.findUnique.mockResolvedValue({
-        id: mockContratoId,
-        deleted_at: null,
-        empleados: { activo: false }, //Empleado cesado, no se puede renovar el contrato
+        ...contratoVigenteBase,
+        empleados: { activo: false },
       });
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(useCase.execute(mockContratoId, dtoRenovar)).rejects.toThrow(
         new BadRequestException(
           'No se puede prorrogar un contrato para un colaborador inactivo o cesado.'
@@ -114,12 +121,74 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       );
     });
 
+    it('Debe rechazar la renovación de un contrato FINALIZADO', async () => {
+      // Arrange
+      mockPrismaService.contratos.findUnique.mockResolvedValue({
+        ...contratoVigenteBase,
+        estado: 'FINALIZADO',
+      });
+
+      // Act y Assert
+      await expect(useCase.execute(mockContratoId, dtoRenovar)).rejects.toThrow(
+        BadRequestException
+      );
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+      expect(prismaService.contratos.create).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar la renovación de un contrato ya RENOVADO con su mensaje de adenda previa', async () => {
+      // Arrange
+      mockPrismaService.contratos.findUnique.mockResolvedValue({
+        ...contratoVigenteBase,
+        estado: 'RENOVADO',
+      });
+
+      // Act y Assert
+      await expect(useCase.execute(mockContratoId, dtoRenovar)).rejects.toThrow(
+        'Este contrato ya fue renovado previamente por otra adenda.'
+      );
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar una renovación solapada cuya nueva fecha_inicio no supera el fin anterior', async () => {
+      // Arrange: el contrato anterior termina el 30-06-2026 y la prórroga empieza el 15-06-2026.
+      mockPrismaService.contratos.findUnique.mockResolvedValue(
+        contratoVigenteBase
+      );
+
+      // Act y Assert
+      await expect(
+        useCase.execute(mockContratoId, {
+          ...dtoRenovar,
+          fecha_inicio: '2026-06-15',
+        })
+      ).rejects.toThrow(
+        'La fecha de inicio de la prórroga debe ser posterior a la fecha de fin del contrato anterior.'
+      );
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar una prórroga que inicia el mismo día del fin anterior', async () => {
+      // Arrange: debe ser estrictamente posterior, no basta igualar la fecha de fin.
+      mockPrismaService.contratos.findUnique.mockResolvedValue(
+        contratoVigenteBase
+      );
+
+      // Act y Assert
+      await expect(
+        useCase.execute(mockContratoId, {
+          ...dtoRenovar,
+          fecha_inicio: '2026-06-30',
+        })
+      ).rejects.toThrow(BadRequestException);
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+    });
+
     it('Debe lanzar NotFoundException si el contrato a renovar no existe o está eliminado', async () => {
-      // Arrange: Simulación de que el contrato a renovar no existe en la base de datos
+      // Arrange
       mockPrismaService.contratos.findUnique.mockResolvedValue(null);
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(useCase.execute(mockContratoId, dtoRenovar)).rejects.toThrow(
         new NotFoundException(
           'El contrato previo a renovar no existe o ha sido eliminado.'
@@ -127,20 +196,16 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       );
     });
 
-    it('Debe abortar la transacción y retornar InternalServerErrorException en caso de fallo transaccional', async () => {
-      // Arrange: Simulación de un contrato existente con un empleado activo
-      mockPrismaService.contratos.findUnique.mockResolvedValue({
-        id: mockContratoId,
-        tipo_modalidad: 'PLAZO_FIJO',
-        deleted_at: null,
-        empleados: { activo: true },
-      });
-      //Simulación de un fallo en la transacción al intentar crear el nuevo contrato
+    it('Debe abortar la transacción y propagar el error en caso de fallo transaccional', async () => {
+      // Arrange
+      mockPrismaService.contratos.findUnique.mockResolvedValue(
+        contratoVigenteBase
+      );
       mockPrismaService.$transaction.mockRejectedValue(
         new Error('Transaction Aborted')
       );
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+
+      // Act y Assert
       await expect(useCase.execute(mockContratoId, dtoRenovar)).rejects.toThrow(
         Error
       );
@@ -148,19 +213,15 @@ describe('RenovarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
 
     it('Debe rechazar la renovación con una modalidad fuera del catálogo', async () => {
       // Arrange
-      mockPrismaService.contratos.findUnique.mockResolvedValue({
-        id: mockContratoId,
-        tipo_modalidad: 'PLAZO_FIJO',
-        deleted_at: null,
-        empleados: { activo: true },
-      });
+      mockPrismaService.contratos.findUnique.mockResolvedValue(
+        contratoVigenteBase
+      );
       const dtoInvalido = {
         ...dtoRenovar,
         tipo_modalidad: 'INDETERMINADO',
       } as RenovarContratoDto;
 
-      // Act: ejecutar la operación del componente.
-      // Assert: comprobar el resultado y las interacciones.
+      // Act y Assert
       await expect(
         useCase.execute(mockContratoId, dtoInvalido)
       ).rejects.toThrow(BadRequestException);
