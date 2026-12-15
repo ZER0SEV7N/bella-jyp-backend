@@ -134,12 +134,12 @@ export async function prepararCatalogosCargaMasiva(
     if (encontrada) jornada.set(nombre.toLowerCase(), encontrada);
   }
 
-  // 5. Regímenes pensionarios: ONP y AFP/SPP se resuelven una vez.
+  // 5. Regímenes pensionarios: se resuelven por la bandera explícita es_afp (CAT-M2).
   const regimenOnp = await prisma.regimen_pension.findFirst({
-    where: { nombre: { in: ['ONP'], mode: 'insensitive' } },
+    where: { es_afp: false },
   });
   const regimenAfp = await prisma.regimen_pension.findFirst({
-    where: { nombre: { in: ['AFP', 'SPP'], mode: 'insensitive' } },
+    where: { es_afp: true },
   });
 
   // 6. AFP (solo lectura).

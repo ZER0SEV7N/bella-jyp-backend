@@ -49,22 +49,31 @@ export async function seedBancosAfpComisiones(prisma: ClienteSeed) {
         }),
     ));
 
-    // Seed de regimen de pensiones y tipo de AFP
-    const nombresRegimen = ['ONP', 'SPP'];
+    // Seed de regimen de pensiones y tipo de AFP (CAT-M2: es_afp explícito)
+    const regimenes = [
+        { nombre: 'ONP', es_afp: false },
+        { nombre: 'SPP', es_afp: true },
+    ];
     const regimenesExistentes = await prisma.regimen_pension.findMany({
-        where: { nombre: { in: nombresRegimen } },
-        select: { nombre: true },
+        where: { nombre: { in: regimenes.map(({ nombre }) => nombre) } },
+        select: { id: true, nombre: true, es_afp: true },
     });
-    const nombresRegimenExistentes = new Set(regimenesExistentes.map(({ nombre }) => nombre));
-    const regimenesNuevos = nombresRegimen
-        .filter((nombre) => !nombresRegimenExistentes.has(nombre))
-        .map((nombre) => ({ id: IdentityGenerator.generateId(), nombre }));
-    if (regimenesNuevos.length > 0) {
-        await prisma.regimen_pension.createMany({ data: regimenesNuevos });
+    for (const regimen of regimenes) {
+        const actual = regimenesExistentes.find(({ nombre }) => nombre === regimen.nombre);
+        if (!actual) {
+            await prisma.regimen_pension.create({
+                data: { id: IdentityGenerator.generateId(), ...regimen },
+            });
+        } else if (actual.es_afp !== regimen.es_afp) {
+            await prisma.regimen_pension.update({
+                where: { id: actual.id },
+                data: { es_afp: regimen.es_afp },
+            });
+        }
     }
 
     // Seed de tipo de AFP
-    const spp = await prisma.regimen_pension.findFirstOrThrow({ where: { nombre: 'SPP' } });
+    const spp = await prisma.regimen_pension.findFirstOrThrow({ where: { nombre: 'SPP', es_afp: true } });
     await Promise.all(['INTEGRA', 'PRIMA', 'PROFUTURO', 'HABITAT'].map(async (nombre) => {
         const afp = await prisma.tipo_afp.findFirst({ where: { nombre, id_regimen: spp.id } });
         if (!afp) {

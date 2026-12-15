@@ -59,11 +59,12 @@ export function ApiSwaggerListarRegimenesPension() {
     ApiOperacionDocumentada({
       summary: 'Listar regímenes pensionarios',
       description:
-        'Devuelve los regímenes de pensión (ONP, SPP/AFP) con su `id` para los datos financieros.',
+        'Devuelve los regímenes de pensión (ONP, SPP/AFP) con su `id` y la bandera explícita `es_afp` para los datos financieros.',
       roles: ['ADMIN', 'CONTADOR', 'RRHH', 'ASISTENTE'],
       respuesta: esquemaLista({
         id: { type: 'string', format: 'uuid' },
         nombre: { type: 'string' },
+        es_afp: { type: 'boolean' },
       }),
     })
   );

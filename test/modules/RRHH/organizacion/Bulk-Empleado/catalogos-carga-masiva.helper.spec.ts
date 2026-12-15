@@ -129,8 +129,8 @@ describe('prepararCatalogosCargaMasiva', () => {
   it('Debe resolver el régimen AFP/SPP y el ONP por separado', async () => {
     // Arrange
     prismaMock.regimen_pension.findFirst
-      .mockResolvedValueOnce({ id: 'reg-onp', nombre: 'ONP' })
-      .mockResolvedValueOnce({ id: 'reg-spp', nombre: 'SPP' });
+      .mockResolvedValueOnce({ id: 'reg-onp', nombre: 'ONP', es_afp: false })
+      .mockResolvedValueOnce({ id: 'reg-spp', nombre: 'SPP', es_afp: true });
 
     // Act
     const contexto = await prepararCatalogosCargaMasiva(
@@ -138,14 +138,22 @@ describe('prepararCatalogosCargaMasiva', () => {
       [fila({ regimen_pension: 'ONP' })]
     );
 
-    // Assert
-    expect(contexto.regimenOnp).toEqual({ id: 'reg-onp', nombre: 'ONP' });
-    expect(contexto.regimenAfp).toEqual({ id: 'reg-spp', nombre: 'SPP' });
+    // Assert: la consulta usa la bandera explícita es_afp y no el texto del nombre.
+    expect(contexto.regimenOnp).toEqual({
+      id: 'reg-onp',
+      nombre: 'ONP',
+      es_afp: false,
+    });
+    expect(contexto.regimenAfp).toEqual({
+      id: 'reg-spp',
+      nombre: 'SPP',
+      es_afp: true,
+    });
     expect(prismaMock.regimen_pension.findFirst).toHaveBeenNthCalledWith(1, {
-      where: { nombre: { in: ['ONP'], mode: 'insensitive' } },
+      where: { es_afp: false },
     });
     expect(prismaMock.regimen_pension.findFirst).toHaveBeenNthCalledWith(2, {
-      where: { nombre: { in: ['AFP', 'SPP'], mode: 'insensitive' } },
+      where: { es_afp: true },
     });
   });
 });

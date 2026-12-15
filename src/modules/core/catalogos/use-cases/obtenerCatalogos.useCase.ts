@@ -17,11 +17,11 @@ export { MODALIDADES_CONTRATO };
 export class ObtenerCatalogosUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Regímenes pensionarios (ONP, SPP/AFP). */
+  /** Regímenes pensionarios (ONP, SPP/AFP) con la bandera explícita `es_afp`. */
   async listarRegimenesPension() {
     return this.prisma.regimen_pension.findMany({
       orderBy: { nombre: 'asc' },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, es_afp: true },
     });
   }
 

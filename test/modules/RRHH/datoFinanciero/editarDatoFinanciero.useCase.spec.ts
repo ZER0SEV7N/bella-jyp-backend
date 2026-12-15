@@ -55,7 +55,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
     regimen_pension: {
       findUnique: jest
         .fn()
-        .mockResolvedValue({ id: 'regimen-onp', nombre: 'ONP' }),
+        .mockResolvedValue({ id: 'regimen-onp', nombre: 'ONP', es_afp: false }),
     },
     tipo_afp: { findUnique: jest.fn() },
     bancos: { findUnique: jest.fn() },
@@ -209,6 +209,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       mockPrismaService.regimen_pension.findUnique.mockResolvedValueOnce({
         id: 'regimen-afp',
         nombre: 'AFP',
+        es_afp: true,
       });
       mockPrismaService.tipo_afp.findUnique.mockResolvedValueOnce({
         id: 'afp-uuid',

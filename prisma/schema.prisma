@@ -126,6 +126,7 @@ model bancos {
 model regimen_pension {
   id              String            @id @db.Uuid
   nombre          String            @db.VarChar(100) // 'ONP', 'SPP / AFP'
+  es_afp          Boolean           @default(false)
   dato_financiero dato_financiero[]
   tipo_afp        tipo_afp[]
 

@@ -227,9 +227,9 @@ export class EditarDatoFinancieroUseCase {
     if (!regimen)
       throw new BadRequestException('Régimen pensionario no encontrado.');
 
-    //Validar que si el régimen es AFP, se proporcionen todos los datos requeridos
+    //Validar que si el régimen es AFP (bandera explícita CAT-M2), se proporcionen todos los datos requeridos
     if (
-      /AFP|SPP/i.test(regimen.nombre) &&
+      regimen.es_afp &&
       (!afp ||
         !datos.cuspp ||
         !datos.tipo_comision ||

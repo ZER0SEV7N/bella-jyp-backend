@@ -110,6 +110,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
       mockPrismaService.regimen_pension.findUnique.mockResolvedValue({
         id: mockRegimenId,
         nombre: 'AFP',
+        es_afp: true,
       });
       mockPrismaService.tipo_afp.findUnique.mockResolvedValue({
         id: mockAfpId,
@@ -251,6 +252,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
       mockPrismaService.regimen_pension.findUnique.mockResolvedValue({
         id: mockRegimenId,
         nombre: 'AFP',
+        es_afp: true,
       });
       mockPrismaService.tipo_afp.findUnique.mockResolvedValue({
         id: mockAfpId,
@@ -281,6 +283,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
       mockPrismaService.regimen_pension.findUnique.mockResolvedValue({
         id: mockRegimenId,
         nombre: 'AFP',
+        es_afp: true,
       });
       mockPrismaService.tipo_afp.findUnique.mockResolvedValue({
         id: mockAfpId,
@@ -314,6 +317,7 @@ describe('AgregarDatoFinancieroUseCase - Pruebas Unitarias de Cifrado y Registro
       mockPrismaService.regimen_pension.findUnique.mockResolvedValue({
         id: mockRegimenId,
         nombre: 'AFP',
+        es_afp: true,
       });
       mockPrismaService.tipo_afp.findUnique.mockResolvedValue({
         id: mockAfpId,

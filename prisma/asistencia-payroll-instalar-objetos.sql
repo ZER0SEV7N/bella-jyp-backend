@@ -30,7 +30,8 @@ BEGIN
         ('historial_planillas','variables_regulares'),
         ('novedad_planilla','estado'), ('adelanto_desembolso','solicitud_id'),
         ('comisiones_afp','comision_flujo_mixta'), ('comisiones_afp','remuneracion_maxima_asegurable'),
-        ('parametro_legal','vigente_desde'), ('audit_log','direccion_ip')) AS esperado(tabla,columna)
+        ('parametro_legal','vigente_desde'), ('audit_log','direccion_ip'),
+        ('regimen_pension','es_afp')) AS esperado(tabla,columna)
     WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema=current_schema()
         AND c.table_name=esperado.tabla AND c.column_name=esperado.columna) LIMIT 1;
     IF FOUND THEN

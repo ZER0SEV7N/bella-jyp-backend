@@ -18,7 +18,7 @@ export interface DatosPrevisionBancos {
  * Entidades resueltas para validar la ficha financiera.
  */
 interface EntidadesPrevisionBancos {
-  regimen: { id: string; nombre: string } | null;
+  regimen: { id: string; nombre: string; es_afp: boolean } | null;
   tipoAfp: { id: string; id_regimen: string } | null;
   bancoSueldo: { id: string } | null;
   bancoCts: { id: string } | null;
@@ -77,7 +77,7 @@ function validarAfp(
 ): void {
   if (!entidades.regimen) return;
 
-  const esAfp = /AFP|SPP/i.test(entidades.regimen.nombre);
+  const esAfp = entidades.regimen.es_afp;
   const datosCompletos =
     entidades.tipoAfp && dto.cuspp && dto.tipo_comision && afiliacion;
 

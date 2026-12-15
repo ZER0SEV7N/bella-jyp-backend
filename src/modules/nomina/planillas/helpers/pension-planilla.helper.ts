@@ -1,5 +1,5 @@
 //src/modules/nomina/planillas/helpers/pension-planilla.helper.ts
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { ComisionAfp } from './comunes-planilla.helper';
 import type { cargarFuentesPlanilla } from './fuentes-planilla.helper';
@@ -22,13 +22,9 @@ export async function cargarPensionPlanilla(
   referencia: Date,
   comisionesPrevias?: ComisionAfp[]
 ) {
-  //Obtener el régimen previsional del empleado y verificar su validez
+  //Obtener el régimen previsional del empleado; la AFP se decide por la bandera explícita es_afp (CAT-M2).
   const pension = financiero.regimen_pension.nombre.trim().toUpperCase();
-
-  //Verificar si el régimen previsional es ONP o AFP/SPP y cargar las comisiones correspondientes
-  const esOnp = pension === 'ONP';
-  if (!esOnp && !['AFP', 'SPP', 'SPP / AFP'].includes(pension))
-    throw new BadRequestException('El régimen previsional no está soportado.');
+  const esOnp = !financiero.regimen_pension.es_afp;
   if (!esOnp && !financiero.id_tipo_afp)
     throw new ConflictException('Se requiere una sola comisión AFP vigente para el período.');
 

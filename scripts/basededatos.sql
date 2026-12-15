@@ -255,10 +255,12 @@ COMMENT ON TABLE "bancos" IS 'Catálogo referenciado por las cuentas de sueldo y
 CREATE TABLE "regimen_pension" (
     "id" UUID NOT NULL,
     "nombre" VARCHAR(100) NOT NULL,
+    "es_afp" BOOLEAN NOT NULL DEFAULT false,
     CONSTRAINT "regimen_pension_pkey" PRIMARY KEY ("id")
 );
 
 COMMENT ON TABLE "regimen_pension" IS 'Catálogo que identifica ONP o SPP para seleccionar la regla previsional del cálculo.';
+COMMENT ON COLUMN "regimen_pension"."es_afp" IS 'Indica si el régimen pertenece al Sistema Privado de Pensiones (AFP/SPP).';
 
 -- ================================================================================================
 -- 3. ORGANIZACIÓN Y HORARIOS

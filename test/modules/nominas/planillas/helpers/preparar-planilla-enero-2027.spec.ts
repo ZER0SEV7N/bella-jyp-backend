@@ -72,7 +72,7 @@ describe('prepararPlanilla - enero 2027 con parámetros abiertos (4.10)', () => 
         regimen_salud: 'ESSALUD_REGULAR',
         eps_costo_adicional: null,
         id_tipo_afp: null,
-        regimen_pension: { nombre: 'ONP' },
+        regimen_pension: { nombre: 'ONP', es_afp: false },
       },
       contexto: {
         periodo: '2027-01',

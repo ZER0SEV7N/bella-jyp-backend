@@ -3,12 +3,12 @@ import { cargarPensionPlanilla } from '@/modules/nomina/planillas/helpers/pensio
 
 const financieroAfp = {
   id_tipo_afp: 'afp-integra',
-  regimen_pension: { nombre: 'AFP' },
+  regimen_pension: { nombre: 'AFP', es_afp: true },
 } as never;
 
 const financieroOnp = {
   id_tipo_afp: null,
-  regimen_pension: { nombre: 'ONP' },
+  regimen_pension: { nombre: 'ONP', es_afp: false },
 } as never;
 
 describe('cargarPensionPlanilla - comisiones abiertas y respaldo controlado (4.10)', () => {
@@ -141,6 +141,29 @@ describe('cargarPensionPlanilla - comisiones abiertas y respaldo controlado (4.1
     // Assert: responde ONP sin consultar comisiones.
     expect(resultado.esOnp).toBe(true);
     expect(resultado.pension).toBe('ONP');
+    expect(resultado.comisiones).toEqual([]);
+    expect((tx as any).comisiones_afp.findMany).not.toHaveBeenCalled();
+  });
+
+  it('Debe decidir ONP/AFP por es_afp y no por el texto del nombre del régimen (CAT-M2)', async () => {
+    // Arrange: el nombre dice AFP/SPP pero la bandera explícita indica ONP.
+    const financieroNombreEngañoso = {
+      id_tipo_afp: 'afp-integra',
+      regimen_pension: { nombre: 'SPP (AFP)', es_afp: false },
+    } as never;
+    const tx = {
+      comisiones_afp: { findMany: jest.fn() },
+    } as never;
+
+    // Act
+    const resultado = await cargarPensionPlanilla(
+      tx,
+      financieroNombreEngañoso,
+      new Date('2027-01-31')
+    );
+
+    // Assert: se trata como ONP y no consulta comisiones AFP.
+    expect(resultado.esOnp).toBe(true);
     expect(resultado.comisiones).toEqual([]);
     expect((tx as any).comisiones_afp.findMany).not.toHaveBeenCalled();
   });
