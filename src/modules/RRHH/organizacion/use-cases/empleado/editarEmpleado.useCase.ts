@@ -1,9 +1,11 @@
 //src/modules/RRHH/use-cases/empleado/editarEmpleado.useCase.ts
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { estado_planilla_enum } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { EditarEmpleadoDto } from '@jyp/shared-contracts';
 import {
@@ -55,6 +57,37 @@ export class EditarEmpleadoUseCase {
         throw new BadRequestException(
           'Asigne la nueva jornada desde gestión de asistencia indicando su fecha de vigencia.'
         );
+    }
+
+    //EMP-F7: la fecha de ingreso no puede moverse si ya existen planillas cerradas o declaradas.
+    const fechaInicioPayload =
+      payload.fecha_inicio !== undefined
+        ? sanitizarFecha(payload.fecha_inicio)
+        : undefined;
+    if (
+      fechaInicioPayload &&
+      (!empleado.fecha_inicio ||
+        fechaInicioPayload.toISOString().slice(0, 10) !==
+          empleado.fecha_inicio.toISOString().slice(0, 10))
+    ) {
+      const planillasCerradas = await this.prisma.historial_planillas.count({
+        where: {
+          empleado_id: id,
+          estado: {
+            in: [
+              estado_planilla_enum.CONGELADO,
+              estado_planilla_enum.DECLARADO,
+            ],
+          },
+        },
+      });
+      if (planillasCerradas > 0)
+        throw new ConflictException({
+          title: 'Fecha de ingreso bloqueada',
+          detail:
+            'No se puede modificar la fecha de ingreso porque el colaborador ya tiene planillas congeladas o declaradas.',
+          campo: 'fecha_inicio',
+        });
     }
 
     if (payload.afp_fecha_filiacion === null) {
@@ -113,7 +146,7 @@ export class EditarEmpleadoUseCase {
         provincia: sanitizarTexto(payload.provincia),
         departamento: sanitizarTexto(payload.departamento),
         fecha_nacimiento: sanitizarFecha(payload.fecha_nacimiento),
-        fecha_inicio: sanitizarFecha(payload.fecha_inicio),
+        fecha_inicio: fechaInicioPayload,
         afp_fecha_filiacion: sanitizarFecha(payload.afp_fecha_filiacion),
         asig_familiar: payload.asig_familiar,
       },

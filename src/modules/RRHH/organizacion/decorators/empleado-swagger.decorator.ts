@@ -137,7 +137,7 @@ export function ApiSwaggerActualizarEmpleado() {
     ApiOperacionDocumentada({
       summary: 'Actualizar colaborador',
       description:
-        'Actualiza parcialmente un legajo no eliminado. Impide cambiar `jornada_id` si existe historial en `asistencia_jornada` (400), impide anular `afp_fecha_filiacion` si tiene AFP registrada (400) y valida documento único y entidades activas.',
+        'Actualiza parcialmente un legajo no eliminado. Impide cambiar `jornada_id` si existe historial en `asistencia_jornada` (400), impide anular `afp_fecha_filiacion` si tiene AFP registrada (400), bloquea cambiar `fecha_inicio` si hay planillas `CONGELADO` o `DECLARADO` (409), valida documento único (409) y entidades activas, y verifica que el cargo pertenezca al área resultante usando el valor actual en BD cuando solo se envía uno de los dos.',
       roles: ROLES_ESCRITURA,
       respuesta: respuestaEmpleadoMutacion,
     })
@@ -170,7 +170,7 @@ export function ApiSwaggerReactivarEmpleado() {
     ApiOperacionDocumentada({
       summary: 'Reactivar colaborador',
       description:
-        'Restaura un legajo dado de baja estableciendo `activo: true`, `estado_laboral: ACTIVO`, `fecha_cese: null` y `deleted_at: null`. Responde 400 si el colaborador ya se encuentra activo.',
+        'Restaura un legajo dado de baja estableciendo `activo: true`, `estado_laboral: ACTIVO`, `fecha_cese: null` y `deleted_at: null`, y abre un vínculo laboral nuevo si no existe uno abierto. Valida que el área, el cargo y la jornada asignados sigan activos (EMP-F7) y responde 400 si el colaborador ya se encuentra activo.',
       roles: ROLES_ESCRITURA,
       respuesta: {
         type: 'object',

@@ -313,6 +313,54 @@ describe('EstadoEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         expect(mockPrisma.$transaction).not.toHaveBeenCalled();
       });
 
+      it('Debe impedir el reingreso si el cargo asignado está inactivo (EMP-F7)', async () => {
+        // Arrange: el cargo fue desactivado mientras el colaborador estaba cesado.
+        mockPrisma.empleados.findUnique.mockResolvedValue(empleadoCesado);
+        mockPrisma.area.findUnique.mockResolvedValue({
+          id: 'area-1',
+          activo: true,
+        });
+        mockPrisma.cargo.findUnique.mockResolvedValue({
+          id: 'cargo-1',
+          activo: false,
+        });
+        mockPrisma.jornada.findUnique.mockResolvedValue({
+          id: 'jornada-1',
+          activo: true,
+        });
+
+        // Act
+        const operacion = useCase.reactivar(idEmpleado);
+
+        // Assert
+        await expect(operacion).rejects.toThrow(NotFoundException);
+        expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      });
+
+      it('Debe impedir el reingreso si la jornada asignada está inactiva (EMP-F7)', async () => {
+        // Arrange: la jornada fue desactivada mientras el colaborador estaba cesado.
+        mockPrisma.empleados.findUnique.mockResolvedValue(empleadoCesado);
+        mockPrisma.area.findUnique.mockResolvedValue({
+          id: 'area-1',
+          activo: true,
+        });
+        mockPrisma.cargo.findUnique.mockResolvedValue({
+          id: 'cargo-1',
+          activo: true,
+        });
+        mockPrisma.jornada.findUnique.mockResolvedValue({
+          id: 'jornada-1',
+          activo: false,
+        });
+
+        // Act
+        const operacion = useCase.reactivar(idEmpleado);
+
+        // Assert
+        await expect(operacion).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      });
+
       it('Debe propagar el fallo de la transacción al crear el vínculo laboral', async () => {
         // Arrange: los maestros están activos, pero la transacción falla.
         mockPrisma.empleados.findUnique.mockResolvedValue(empleadoCesado);

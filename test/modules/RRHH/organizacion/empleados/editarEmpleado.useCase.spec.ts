@@ -257,6 +257,55 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
     });
 
+    it('Debe bloquear el cambio de fecha_inicio si existen planillas congeladas o declaradas (EMP-F7)', async () => {
+      // Arrange: el empleado ya tiene una planilla cerrada/declarada.
+      mockPrisma.empleados.findUnique.mockResolvedValue({
+        ...empleadoActual,
+        fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+      });
+      mockPrisma.historial_planillas.count.mockResolvedValue(1);
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        fecha_inicio: '2026-08-01',
+      });
+
+      // Assert: no se actualiza y se comproban los estados cerrados.
+      await expect(operacion).rejects.toThrow(ConflictException);
+      expect(mockPrisma.historial_planillas.count).toHaveBeenCalledWith({
+        where: {
+          empleado_id: idEmpleado,
+          estado: { in: ['CONGELADO', 'DECLARADO'] },
+        },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe permitir editar fecha_inicio cuando no hay planillas cerradas', async () => {
+      // Arrange
+      mockPrisma.empleados.findUnique.mockResolvedValue({
+        ...empleadoActual,
+        fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+      });
+      mockPrisma.empleados.update.mockResolvedValue({
+        ...empleadoActual,
+        fecha_inicio: new Date('2026-08-01T00:00:00.000Z'),
+      });
+
+      // Act
+      await useCase.execute(idEmpleado, { fecha_inicio: '2026-08-01' });
+
+      // Assert
+      expect(mockPrisma.historial_planillas.count).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            fecha_inicio: expect.any(Date),
+          }) as unknown,
+        })
+      );
+    });
+
     it('Debe capturar errores inesperados y lanzar InternalServerErrorException', async () => {
       // Arrange: Simulamos fallo de red o timeout en PostgreSQL
       mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
