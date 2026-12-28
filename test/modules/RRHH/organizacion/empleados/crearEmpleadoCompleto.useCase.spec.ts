@@ -260,6 +260,8 @@ describe('CrearEmpladoCompletoUseCase', () => {
         nro_documento: '70112233',
         nombre: 'Carlos',
         apellido: 'Mendoza Pérez',
+        apellido_paterno: 'Mendoza',
+        apellido_materno: 'Pérez',
         email: 'cmendoza@empresa.pe',
         telefono: '998877665',
         direccion: 'Av. Arriola 1234',
@@ -276,6 +278,23 @@ describe('CrearEmpladoCompletoUseCase', () => {
         new Date('1995-05-15T00:00:00.000Z')
       );
       expect(data.fecha_inicio).toEqual(new Date('2026-09-01T00:00:00.000Z'));
+    });
+
+    it('Debe poblar apellidos separados en el alta completa a partir del legajo', async () => {
+      // Arrange: el mock de identidad devuelve el apellido compuesto del colaborador.
+      (encontrarIdentidad as jest.Mock).mockResolvedValue({
+        nombre: 'Carlos',
+        apellido: 'Mendoza Pérez',
+      });
+
+      // Act: ejecutar el alta completa.
+      await useCase.execute(crearDto());
+      const data = dataCreada() as unknown as Record<string, unknown>;
+
+      // Assert: apellido_paterno y apellido_materno quedan listos para AFPnet.
+      expect(data.apellido_paterno).toBe('Mendoza');
+      expect(data.apellido_materno).toBe('Pérez');
+      expect(data.apellido).toBe('Mendoza Pérez');
     });
 
     it('Debe incluir área, cargo y jornada en la respuesta', async () => {

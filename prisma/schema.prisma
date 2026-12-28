@@ -188,9 +188,12 @@ model empleados {
   documento_id   String               @db.Uuid
   jornada_id     String?              @db.Uuid
   estado_laboral estado_empleado_enum @default(ACTIVO)
-  nombre         String               @db.VarChar(100)
-  apellido       String               @db.VarChar(100)
-  nro_documento  String               @unique @db.VarChar(20)
+  nombre           String               @db.VarChar(100)
+  apellido         String               @db.VarChar(100)
+  // Apellidos separados para AFPnet; `apellido` se conserva sincronizado por compatibilidad.
+  apellido_paterno String?              @db.VarChar(100)
+  apellido_materno String?              @db.VarChar(100)
+  nro_documento    String               @unique @db.VarChar(20)
   email          String               @db.VarChar(150)
   telefono       String               @db.VarChar(20)
 

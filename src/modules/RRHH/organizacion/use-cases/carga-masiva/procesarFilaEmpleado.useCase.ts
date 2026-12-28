@@ -20,10 +20,13 @@ import {
   type DatosActualizacionExistente,
   type EmpleadoExistenteCarga,
 } from './helpers/actualizar-empleado-carga.helper';
+import { resolverApellidos } from '@/modules/RRHH/common/apellidos.helper';
 
 interface CamposEmpleadoCarga {
   nombre: string;
   apellido: string;
+  apellido_paterno: string;
+  apellido_materno: string;
   email: string;
   telefono: string;
   sexo: CargaMasivaFilaDTO['sexo'];
@@ -70,8 +73,13 @@ export class ProcesarFilaEmpleadoUseCase {
     contexto: ContextoCatalogosCargaMasiva
   ): Promise<void> {
     const nroDoc = fila.nro_documento.trim();
+    const apellidos = resolverApellidos({
+      apellido: fila.apellido,
+      apellido_paterno: fila.apellido_paterno,
+      apellido_materno: fila.apellido_materno,
+    });
     //También protege los trabajos antiguos que quedaron en cola antes del contrato obligatorio.
-    if (!fila.nombre?.trim() || !fila.apellido?.trim())
+    if (!fila.nombre?.trim() || !apellidos.apellido.trim())
       throw new Error(
         `La fila del trabajo ${jobId} requiere nombre y apellido completos.`
       );
@@ -112,7 +120,9 @@ export class ProcesarFilaEmpleadoUseCase {
 
     const camposEmpleado: CamposEmpleadoCarga = {
       nombre: fila.nombre.trim(),
-      apellido: fila.apellido.trim(),
+      apellido: apellidos.apellido,
+      apellido_paterno: apellidos.apellido_paterno,
+      apellido_materno: apellidos.apellido_materno,
       email: fila.email.trim(),
       telefono: fila.telefono.trim(),
       sexo: fila.sexo,

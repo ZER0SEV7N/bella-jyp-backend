@@ -149,6 +149,51 @@ describe('CrearEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       );
     });
 
+    it('Debe poblar apellido_paterno y apellido_materno derivados del apellido completo', async () => {
+      // Arrange: el alta envía el apellido completo como lo hace el frontend actual.
+      mockPrisma.empleados.findFirst.mockResolvedValue(null);
+      mockPrisma.empleados.create.mockResolvedValue({ id: 'uuid-emp-123' });
+
+      // Act: crear el empleado con apellido compuesto.
+      await useCase.execute({ ...payloadValido, apellido: 'Perez Gomez' });
+
+      // Assert: se conserva apellido y se llenan los componentes separados para AFPnet.
+      expect(mockPrisma.empleados.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            apellido: 'Perez Gomez',
+            apellido_paterno: 'Perez',
+            apellido_materno: 'Gomez',
+          }) as unknown,
+        })
+      );
+    });
+
+    it('Debe componer apellido cuando el alta llega con apellidos separados', async () => {
+      // Arrange: el formulario envía paterno y materno sin el campo apellido completo.
+      mockPrisma.empleados.findFirst.mockResolvedValue(null);
+      mockPrisma.empleados.create.mockResolvedValue({ id: 'uuid-emp-123' });
+
+      // Act: crear el empleado con apellidos separados.
+      await useCase.execute({
+        ...payloadValido,
+        apellido: undefined,
+        apellido_paterno: 'Perez',
+        apellido_materno: 'Gomez',
+      });
+
+      // Assert: apellido queda sincronizado con la composición.
+      expect(mockPrisma.empleados.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            apellido: 'Perez Gomez',
+            apellido_paterno: 'Perez',
+            apellido_materno: 'Gomez',
+          }) as unknown,
+        })
+      );
+    });
+
     it('Debe abrir el vínculo laboral inicial con la fecha de ingreso del alta', async () => {
       // Arrange: simular un alta sin vínculo previo y una creación exitosa
       mockPrisma.empleados.findFirst.mockResolvedValue(null);
@@ -200,6 +245,8 @@ describe('CrearEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
           data: expect.objectContaining({
             nombre: 'Carlos',
             apellido: 'Lopez Gomez',
+            apellido_paterno: 'Lopez',
+            apellido_materno: 'Gomez',
           }) as unknown,
         })
       );

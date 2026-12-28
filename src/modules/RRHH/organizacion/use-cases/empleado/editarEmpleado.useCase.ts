@@ -11,6 +11,7 @@ import {
   sanitizarFecha,
 } from '@/common/utils/transformacion.util';
 import { verificarDocumentoUnico } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
+import { resolverApellidosEdicion } from '@/modules/RRHH/common/apellidos.helper';
 import { validarEntidadesEmpleado } from './helper/validacionesEmpleado';
 
 /**
@@ -81,6 +82,12 @@ export class EditarEmpleadoUseCase {
       jornada_id: empleado.jornada_id,
     });
 
+    const apellidos = resolverApellidosEdicion(payload, {
+      apellido: empleado.apellido,
+      apellido_paterno: empleado.apellido_paterno,
+      apellido_materno: empleado.apellido_materno,
+    });
+
     //Devolver el empleado actualizado con los datos sanitizados
     return await this.prisma.empleados.update({
       where: { id },
@@ -91,7 +98,9 @@ export class EditarEmpleadoUseCase {
         jornada_id: payload.jornada_id,
         nro_documento: sanitizarTexto(payload.nro_documento),
         nombre: sanitizarTexto(payload.nombre),
-        apellido: sanitizarTexto(payload.apellido),
+        apellido: apellidos.apellido,
+        apellido_paterno: apellidos.apellido_paterno,
+        apellido_materno: apellidos.apellido_materno,
         email: sanitizarTexto(payload.email),
         telefono: sanitizarTexto(payload.telefono),
         sexo: payload.sexo,

@@ -16,14 +16,34 @@ describe('AFPnet de 141 posiciones', () => {
     expect(r.slice(102, 111)).toBe('000060020');
     expect(r.slice(38, 58).trim()).toBe('RAMOS');
   });
+  it('Debe usar los apellidos separados del empleado sin exigir mapa manual', () => {
+    // Arrange: la fila trae apellido_paterno y apellido_materno desde dato del empleado.
+    const config = {
+      ...configuracionExportacion(),
+      apellidos_afpnet: undefined,
+      aportes_voluntarios: undefined,
+    };
+    // Act: generar la línea sin mapa manual de apellidos ni aportes.
+    const linea = lineaAFPNET(filaExportacion(), 1, config);
+    // Assert: los apellidos salen del legajo y los aportes voluntarios quedan en cero.
+    expect(linea.slice(38, 58).trim()).toBe('RAMOS');
+    expect(linea.slice(58, 78).trim()).toBe('DEMO');
+    expect(linea.length).toBe(141);
+  });
+
   it('Debe garantizar que no intenta adivinar el apellido materno', () => {
-    // Arrange: apellido conjunto sin confirmación de sus dos componentes.
+    // Arrange: apellido conjunto sin componentes separados en la fila ni en el mapa.
+    const fila = {
+      ...filaExportacion(),
+      apellido_paterno: null,
+      apellido_materno: null,
+    };
     const config = {
       ...configuracionExportacion(),
       apellidos_afpnet: undefined,
     };
     // Act: generar la línea.
-    const operar = () => lineaAFPNET(filaExportacion(), 1, config);
+    const operar = () => lineaAFPNET(fila, 1, config);
     // Assert: dato faltante explícito.
     expect(operar).toThrow('separados');
   });
@@ -50,17 +70,19 @@ describe('AFPnet: validaciones de datos y movimientos del período', () => {
     // Assert: no producir un registro que aparente estar completo.
     expect(actuar).toThrow(mensaje);
   });
-  it.each(['apellidos_afpnet', 'aportes_voluntarios'])(
-    'Debe requerir confirmar %s',
-    (campo) => {
-      // Arrange: falta una decisión de origen que no puede inferirse.
-      const config = { ...configuracionExportacion(), [campo]: undefined };
-      // Act: construir la línea sin el dato requerido.
-      const actuar = () => lineaAFPNET(filaExportacion(), 1, config);
-      // Assert: no dividir apellidos ni asumir aportes voluntarios silenciosamente.
-      expect(actuar).toThrow();
-    }
-  );
+  it('Debe asumir aportes voluntarios en 0.00 cuando no se envían explícitamente', () => {
+    // Arrange: dos configuraciones equivalentes, una sin aportes y otra con ceros explícitos.
+    const sinAportes = {
+      ...configuracionExportacion(),
+      aportes_voluntarios: undefined,
+    };
+    const conCeros = configuracionExportacion();
+    // Act: generar ambas líneas AFPnet.
+    const lineaSin = lineaAFPNET(filaExportacion(), 1, sinAportes);
+    const lineaCeros = lineaAFPNET(filaExportacion(), 1, conCeros);
+    // Assert: los tres importes voluntarios se escriben como ceros.
+    expect(lineaSin).toBe(lineaCeros);
+  });
   it('Debe distinguir ingreso anterior y cese en el mes, admitiendo CUSPP vacío', () => {
     // Arrange: trabajador cesado en septiembre cuyo ingreso fue meses antes.
     const fila = {

@@ -5,6 +5,40 @@ import { importeDos, numeroFijo, textoFijo, tipoDocumento } from './campos-forma
 
 // Funciones de dominio que formatean las estructuras de texto plano de AFPnet garantizando longitudes fijas (141 caracteres) y validaciones de datos.
 const montoAFPNET = (valor: string) => numeroFijo(importeDos(valor).replace('.', ''), 9);
+const APORTES_VOLUNTARIOS_CERO = {
+    con_fin: '0.00',
+    sin_fin: '0.00',
+    empleador: '0.00',
+};
+
+function resolverApellidosAfpnet(
+    fila: FilaExportacionDto,
+    config: ConfiguracionExportacionDto
+) {
+    const paternoFila = fila.apellido_paterno?.trim();
+    if (paternoFila)
+        return {
+            paterno: paternoFila,
+            materno: fila.apellido_materno?.trim() ?? '',
+        };
+    const configurados = config.apellidos_afpnet?.[fila.empleado_id];
+    if (configurados) return configurados;
+    throw new RangeError(
+        'AFPnet requiere apellido paterno y materno separados y confirmados; no se divide el apellido por espacios.'
+    );
+}
+
+function resolverAportesVoluntarios(
+    fila: FilaExportacionDto,
+    config: ConfiguracionExportacionDto
+) {
+    const configurados = config.aportes_voluntarios?.[fila.empleado_id];
+    return {
+        con_fin: configurados?.con_fin ?? APORTES_VOLUNTARIOS_CERO.con_fin,
+        sin_fin: configurados?.sin_fin ?? APORTES_VOLUNTARIOS_CERO.sin_fin,
+        empleador: configurados?.empleador ?? APORTES_VOLUNTARIOS_CERO.empleador,
+    };
+}
 
 /**
  * Función que genera una línea de texto plano para el archivo de exportación a AFPnet, formateando los campos según las especificaciones requeridas.
@@ -19,15 +53,10 @@ export function lineaAFPNET(fila: FilaExportacionDto, secuencia: number, config:
     if (fila.regimen !== 'AFP')
         throw new RangeError('AFPnet solo recibe trabajadores afiliados al SPP.');
 
-    // Obtiene los apellidos del trabajador desde la configuración, asegurando que estén presentes y correctamente separados.
-    const apellidos = config.apellidos_afpnet?.[fila.empleado_id];
-    if (!apellidos)
-        throw new RangeError('AFPnet requiere apellido paterno y materno separados y confirmados; no se divide el apellido por espacios.');
-
-    // Obtiene los aportes voluntarios del trabajador desde la configuración, asegurando que estén presentes y correctamente definidos.
-    const voluntarios = config.aportes_voluntarios?.[fila.empleado_id];
-    if (!voluntarios)
-        throw new RangeError('Confirme expresamente los tres aportes voluntarios, aunque sus importes sean cero.');
+    // Usa los apellidos separados del empleado y mantiene el mapa explícito solo como respaldo.
+    const apellidos = resolverApellidosAfpnet(fila, config);
+    // Los aportes voluntarios se asumen en cero cuando no se envían explícitamente (INT-F5).
+    const voluntarios = resolverAportesVoluntarios(fila, config);
 
     // Valida que la remuneración base no sea cero, ya que AFPnet requiere declarar la excepción de aportar en caso de remuneración cero.
     const base = importeDos(fila.resultado.base_previsional);

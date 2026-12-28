@@ -164,6 +164,8 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
             nro_documento: '72345678',
             nombre: 'Carlos',
             apellido: 'Mendoza',
+            apellido_paterno: 'Mendoza',
+            apellido_materno: '',
             area_id: 'area-uuid-1',
             cargo_id: 'cargo-uuid-1',
             jornada_id: 'jornada-uuid-1',
@@ -179,6 +181,30 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
             empleado_id: 'emp-uuid-1',
             sueldo_basico: 3500.0,
             regimen_salud: 'ESSALUD_REGULAR',
+          }),
+        })
+      );
+    });
+
+    it('Debe componer apellido y separar apellidos en carga masiva con columnas separadas', async () => {
+      // Arrange: la fila trae primer y segundo apellido sin el campo apellido.
+      const mockFila = {
+        ...mockFilaBase,
+        apellido: undefined,
+        apellido_paterno: 'Mendoza',
+        apellido_materno: 'Rojas',
+      } as CargaMasivaFilaDTO;
+
+      // Act
+      await useCase.execute(mockFila, 'job-apellidos', crearContexto());
+
+      // Assert
+      expect(mockPrismaService.empleados.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            apellido: 'Mendoza Rojas',
+            apellido_paterno: 'Mendoza',
+            apellido_materno: 'Rojas',
           }),
         })
       );

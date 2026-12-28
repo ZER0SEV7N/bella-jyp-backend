@@ -37,6 +37,8 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     nro_documento: '70112233',
     nombre: 'Juan',
     apellido: 'Perez',
+    apellido_paterno: 'Perez',
+    apellido_materno: '',
     area_id: 'area-uuid-1',
     cargo_id: 'cargo-uuid-1',
     jornada_id: 'jornada-uuid-1',
@@ -114,6 +116,30 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         })
       );
       expect(result.nro_documento).toBe('99887766');
+    });
+
+    it('Debe componer apellido y sincronizar apellidos separados al editar', async () => {
+      // Arrange: la edición envía paterno y materno separados.
+      const payload: EditarEmpleadoDto = {
+        apellido_paterno: 'Gomez',
+        apellido_materno: 'Rojas',
+      };
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.empleados.update.mockResolvedValue(empleadoActual);
+
+      // Act: ejecutar la edición de apellidos.
+      await useCase.execute(idEmpleado, payload);
+
+      // Assert: el apellido completo queda compuesto y los campos separados actualizados.
+      expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            apellido: 'Gomez Rojas',
+            apellido_paterno: 'Gomez',
+            apellido_materno: 'Rojas',
+          }) as unknown,
+        })
+      );
     });
   });
 

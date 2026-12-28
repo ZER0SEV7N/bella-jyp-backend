@@ -16,7 +16,8 @@ DECLARE faltante record;
 BEGIN
     SELECT esperado.tabla, esperado.columna INTO faltante
     FROM (VALUES
-        ('empleados','fecha_inicio'), ('empleados','fecha_cese'), ('usuarios','rol'),
+        ('empleados','fecha_inicio'), ('empleados','fecha_cese'),
+        ('empleados','apellido_paterno'), ('empleados','apellido_materno'), ('usuarios','rol'),
         ('solicitud','hora_inicio'), ('solicitud','efecto_asistencia'),
         ('asistencia_jornada','minutos_semana'), ('asistencia_decision','datos'), ('asistencia_calendario','activo'),
         ('incidencias_mes','fuente_hash'), ('incidencias_mes','version'), ('incidencias_mes','completo'),

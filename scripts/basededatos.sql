@@ -547,6 +547,9 @@ CREATE TABLE "empleados" (
     "estado_laboral" "estado_empleado_enum" NOT NULL DEFAULT 'ACTIVO',
     "nombre" VARCHAR(100) NOT NULL,
     "apellido" VARCHAR(100) NOT NULL,
+    -- Apellidos separados para AFPnet; `apellido` se conserva sincronizado.
+    "apellido_paterno" VARCHAR(100),
+    "apellido_materno" VARCHAR(100),
     "nro_documento" VARCHAR(20) NOT NULL,
     "email" VARCHAR(150) NOT NULL,
     "telefono" VARCHAR(20) NOT NULL,
@@ -577,6 +580,10 @@ CREATE TABLE "empleados" (
 );
 
 COMMENT ON TABLE "empleados" IS 'Identidad, datos de contacto y vínculo con área, cargo y referencias laborales. fecha_inicio y fecha_cese delimitan los días que se pueden evaluar.';
+
+COMMENT ON COLUMN "empleados"."apellido_paterno" IS 'Apellido paterno separado para AFPnet; se sincroniza con apellido.';
+
+COMMENT ON COLUMN "empleados"."apellido_materno" IS 'Apellido materno separado para AFPnet; se sincroniza con apellido.';
 
 COMMENT ON COLUMN "empleados"."jornada_id" IS 'Referencia del legajo; la asistencia por fecha consulta asistencia_jornada.';
 

@@ -8,6 +8,7 @@ import { ReniecAdapter } from '../../services/reniec.adapter';
 import { verificarDocumentoUnico } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
 import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
+import { resolverApellidos } from '@/modules/RRHH/common/apellidos.helper';
 import { validarPrevisionYBancos } from '@/modules/RRHH/common/validar-prevision-bancos.helper';
 import {
   encontrarIdentidad,
@@ -54,12 +55,22 @@ export class CrearEmpladoCompletoUseCase {
     // ── Validaciones del empleado ──
     await verificarDocumentoUnico(this.prisma, empleado_datos.nro_documento);
     await validarEntidadesEmpleado(this.prisma, empleado_datos);
+    const apellidoBase = resolverApellidos({
+      apellido: empleado_datos.apellido,
+      apellido_paterno: empleado_datos.apellido_paterno,
+      apellido_materno: empleado_datos.apellido_materno,
+    });
     const { nombre, apellido } = await encontrarIdentidad(
       this.reniecAdapter,
       empleado_datos.nro_documento,
       empleado_datos.nombre,
-      empleado_datos.apellido
+      apellidoBase.apellido
     );
+    const apellidos = resolverApellidos({
+      apellido: apellido ?? apellidoBase.apellido,
+      apellido_paterno: apellidoBase.apellido_paterno || undefined,
+      apellido_materno: apellidoBase.apellido_materno || undefined,
+    });
 
     const afpFechaFiliacion = sanitizarFecha(
       empleado_datos.afp_fecha_filiacion
@@ -118,7 +129,9 @@ export class CrearEmpladoCompletoUseCase {
           estado_laboral: 'ACTIVO',
           nro_documento: empleado_datos.nro_documento.trim(),
           nombre,
-          apellido,
+          apellido: apellidos.apellido,
+          apellido_paterno: apellidos.apellido_paterno,
+          apellido_materno: apellidos.apellido_materno,
           email: empleado_datos.email.trim(),
           telefono: empleado_datos.telefono.trim(),
           sexo: empleado_datos.sexo,

@@ -168,6 +168,8 @@ export class DatosExportacionService {
       resultado: snapshot.resultado,
       nombres: empleado.nombre,
       apellidos: empleado.apellido,
+      apellido_paterno: empleado.apellido_paterno ?? null,
+      apellido_materno: empleado.apellido_materno ?? null,
       tipo_documento: empleado.tipo_documento.tipo_documento,
       email: empleado.email,
       fecha_inicio: empleado.fecha_inicio.toISOString().slice(0, 10),
@@ -176,6 +178,7 @@ export class DatosExportacionService {
       cuenta: CryptoUtil.decrypt(financiero?.nro_cuenta_sueldo),
       cci: CryptoUtil.decrypt(financiero?.cci_sueldo),
       cuspp: CryptoUtil.decrypt(financiero?.cuspp),
+      tipo_cuenta_sueldo: financiero?.tipo_cuenta_sueldo ?? null,
       regimen: entrada.regimen,
       minutos_ordinarios: detalle.dias.reduce(
         (suma, dia) =>
