@@ -10,11 +10,13 @@ import { DesembolsosPlanillaController } from './controller/desembolsos-planilla
 import { BoletasPropiasController } from './controller/boletas-propias.controller';
 import { NovedadesPlanillaController } from './controller/novedades-planilla.controller';
 import { PlanillasController } from './controller/planillas.controller';
+import { DashboardNominaController } from './controller/dashboard-nomina.controller';
 import { ColaPayrollService } from './services/cola-payroll.service';
 import { ProcesamientoMasivoPlanillasService } from './services/procesamiento-masivo-planilla.service';
 import { CongelarPlanillaUseCase } from './use-case/planillas/congelarPlanilla.useCase';
 import { DeclararPlanillaUseCase } from './use-case/planillas/declararPlanilla.useCase';
 import { DeclararPeriodoPlanillasUseCase } from './use-case/planillas/declararPeriodoPlanillas.useCase';
+import { ObtenerDashboardNominaUseCase } from './use-case/planillas/obtenerDashboardNomina.useCase';
 import { ConsultarTrabajoPlanillasUseCase } from './use-case/planillas/consultarJobPlanillas.useCase';
 import { CrearNovedadPlanillaUseCase } from './use-case/novedades/crearNovedadPlanilla.useCase';
 import { DescargarBoletaUseCase } from './use-case/descargarBoleta.useCase';
@@ -39,6 +41,7 @@ import { BoletasPropiasUseCase } from './use-case/boletasPropias.useCase';
   imports: [BullModule.registerQueue({ name: COLA_PAYROLL })],
   controllers: [
     PlanillasController,
+    DashboardNominaController,
     NovedadesPlanillaController,
     DesembolsosPlanillaController,
     BoletasPropiasController,
@@ -58,6 +61,7 @@ import { BoletasPropiasUseCase } from './use-case/boletasPropias.useCase';
     CongelarPlanillaUseCase,
     DeclararPlanillaUseCase,
     DeclararPeriodoPlanillasUseCase,
+    ObtenerDashboardNominaUseCase,
     CrearNovedadPlanillaUseCase,
     ListarPlanillasUseCase,
     ListarNovedadesPlanillaUseCase,
