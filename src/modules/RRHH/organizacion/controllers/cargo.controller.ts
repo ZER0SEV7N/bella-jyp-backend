@@ -55,8 +55,9 @@ export class CargoController {
    *    "sueldo_maximo"?: number | null (tope de banda salarial)
    * }
    * @returns: 201 Created - El cargo ha sido creado exitosamente.
-   *           400 Bad Request - Datos inválidos, nombre duplicado en el área o banda salarial inconsistente.
+   *           400 Bad Request - Datos inválidos o banda salarial inconsistente.
    *           404 Not Found - El área especificada no existe o está inactiva.
+   *           409 Conflict - Ya existe un cargo con el mismo nombre en el área.
    */
   @ApiSwaggerCrearCargo()
   @Post('crear')
@@ -80,7 +81,8 @@ export class CargoController {
    * }
    * @returns: 200 OK - El cargo ha sido actualizado exitosamente.
    *           404 Not Found - El cargo con el ID proporcionado no existe o fue eliminado.
-   *           400 Bad Request - Datos inválidos, nombre duplicado en el área destino o banda salarial inconsistente.
+   *           400 Bad Request - Datos inválidos o banda salarial inconsistente.
+   *           409 Conflict - Ya existe un cargo con el mismo nombre en el área destino.
    */
   @ApiSwaggerActualizarCargo()
   @Put(':id')

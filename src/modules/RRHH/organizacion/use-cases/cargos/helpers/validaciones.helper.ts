@@ -28,7 +28,7 @@ export async function obtenerCargo(prisma: PrismaService, id: string) {
  * @param nombre - Nombre del cargo a validar.
  * @param idArea - ID del área a la que pertenece el cargo.
  * @param idCargoExcluir - ID del cargo a excluir de la validación (opcional).
- * @throws BadRequestException si ya existe otro cargo con el mismo nombre en el área especificada.
+ * @throws ConflictException si ya existe otro cargo con el mismo nombre en el área especificada.
  */
 export async function validarNombreCargoUnico(prisma: PrismaService, nombre: string, idArea: string, idCargoExcluir?: string ): Promise<void> {
   //Buscar un cargo con el mismo nombre en el área especificada, excluyendo el cargo actual si se proporciona su ID
@@ -42,8 +42,8 @@ export async function validarNombreCargoUnico(prisma: PrismaService, nombre: str
     select: { id: true }
   });
 
-  //Si se encuentra un cargo con el mismo nombre, lanzar una excepción de solicitud incorrecta
-  if (colision) throw new BadRequestException({
+  //EMP-F4: un nombre duplicado es un conflicto de unicidad (409), igual que área y documento.
+  if (colision) throw new ConflictException({
     title: 'Nombre de cargo duplicado',
     detail: `Ya existe otro cargo llamado '${nombre.trim()}' en el área de destino.`
   });

@@ -56,7 +56,7 @@ export function ApiSwaggerCrearCargo() {
     ApiOperacionDocumentada({
       summary: 'Crear cargo',
       description:
-        'Registra un cargo en un área activa (404 si no existe o está inactiva). Valida nombre único dentro del área, asigna sueldo mínimo 1130.0 por defecto y exige que el sueldo máximo no sea menor al mínimo.',
+        'Registra un cargo en un área activa (404 si no existe o está inactiva). Valida nombre único dentro del área (409 si está duplicado), asigna sueldo mínimo 1130.0 por defecto y exige que el sueldo máximo no sea menor al mínimo (400).',
       roles: ROLES_CARGO,
       status: 201,
       respuesta: respuestaCargoDetalle,
@@ -74,7 +74,7 @@ export function ApiSwaggerActualizarCargo() {
     ApiOperacionDocumentada({
       summary: 'Actualizar cargo',
       description:
-        'Actualiza parcialmente un cargo existente. Si cambia de área valida que el destino esté activo (404), comprueba unicidad de nombre en el área destino y valida la consistencia de la banda salarial.',
+        'Actualiza parcialmente un cargo existente. Si cambia de área valida que el destino esté activo (404), comprueba unicidad de nombre en el área destino (409 si está duplicado) y valida la consistencia de la banda salarial (400).',
       roles: ROLES_CARGO,
       respuesta: respuestaCargoDetalle,
     })
