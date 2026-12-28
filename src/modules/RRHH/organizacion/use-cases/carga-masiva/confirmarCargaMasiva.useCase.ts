@@ -5,6 +5,7 @@ import { Queue } from 'bullmq';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { CargaMasivaFilaSchema, type CargaMasivaFilaDTO } from '@jyp/shared-contracts';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
+import { MAX_FILAS_CARGA_MASIVA } from './helpers/limites-carga-masiva.constants';
 
 /**
  * DTO de entrada para confirmar el procesamiento de las filas pre-validadas.
@@ -40,6 +41,10 @@ export class ConfirmarCargaMasivaUseCase {
 
     if (!Array.isArray(filasAProcesar) || filasAProcesar.length === 0)
       throw new BadRequestException('No hay filas válidas proporcionadas para procesar.');
+    if (filasAProcesar.length > MAX_FILAS_CARGA_MASIVA)
+      throw new BadRequestException(
+        `La carga supera el máximo de ${MAX_FILAS_CARGA_MASIVA} filas permitidas.`
+      );
 
     if (!usuarioId) throw new BadRequestException('No se pudo identificar al usuario de la carga.');
     filasAProcesar = filasAProcesar.map((fila, index) => {
@@ -52,6 +57,15 @@ export class ConfirmarCargaMasivaUseCase {
         });
       return parsed.data;
     });
+    const documentos = new Set<string>();
+    for (const fila of filasAProcesar) {
+      const documento = fila.nro_documento.trim();
+      if (documentos.has(documento))
+        throw new BadRequestException(
+          `El documento '${documento}' está duplicado en la carga.`
+        );
+      documentos.add(documento);
+    }
 
     const jobId = IdentityGenerator.generateId();
     const totalRegistros = filasAProcesar.length;

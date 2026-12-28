@@ -10,6 +10,10 @@ import {
   mensajeEmpleadoCesado,
   type ClasificacionFilaCarga,
 } from './helpers/clasificacion-carga.helper';
+import { prepararCatalogosCargaMasiva } from './helpers/catalogos-carga-masiva.helper';
+import { validarCatalogosFilaCarga } from './helpers/validar-catalogos-carga-masiva.helper';
+import { MAX_FILAS_CARGA_MASIVA } from './helpers/limites-carga-masiva.constants';
+import { agregarErroresFilaCarga } from './helpers/errores-prevalidacion-carga.helper';
 
 /**
  * interfaz de error detectado en una fila durante la pre-validación de la carga masiva.
@@ -84,6 +88,10 @@ export class ValidarCargaMasivaUseCase {
     const filasSanitizadasRaw = await this.mapearArchivo(filename, mimeType, bufferCompleto);
 
     if (filasSanitizadasRaw.length === 0) throw new BadRequestException('No se encontraron registros de datos en la hoja del archivo.');
+    if (filasSanitizadasRaw.length > MAX_FILAS_CARGA_MASIVA)
+      throw new BadRequestException(
+        `El archivo supera el máximo de ${MAX_FILAS_CARGA_MASIVA} filas permitidas para la carga masiva.`
+      );
 
     const { errores, filasValidas, resumenClasificacion } =
       await this.validarFilas(filasSanitizadasRaw);
@@ -141,6 +149,7 @@ export class ValidarCargaMasivaUseCase {
   }> {
     const errores: ErrorPreValidacionDetalle[] = [];
     const formateadas: FilaFormateada[] = [];
+    const documentosVistos = new Map<string, number>();
     let numeroFila = 1;
 
     //Iterar sobre cada fila del archivo y validar el formato según el esquema compartido
@@ -158,19 +167,61 @@ export class ValidarCargaMasivaUseCase {
       }
 
       const validacion = CargaMasivaFilaSchema.safeParse(objetoEstandar);
-      if (validacion.success) {
-        formateadas.push({ numeroFila, data: validacion.data });
+      if (!validacion.success) {
+        agregarErroresFilaCarga(
+          validacion.error.issues,
+          objetoEstandar,
+          numeroFila,
+          errores
+        );
         continue;
       }
 
-      this.agregarErroresFila(validacion.error.issues, objetoEstandar, numeroFila, errores);
+      //CMA-F4: un documento repetido dentro del archivo se rechaza desde la segunda aparición.
+      const documento = validacion.data.nro_documento.trim();
+      const filaPrevia = documentosVistos.get(documento);
+      if (filaPrevia !== undefined) {
+        errores.push({
+          fila: numeroFila,
+          columna: 'nro_documento',
+          valor_recibido: documento,
+          mensaje: `El documento '${documento}' está duplicado en el archivo; ya aparece en la fila ${filaPrevia}.`,
+        });
+        continue;
+      }
+      documentosVistos.set(documento, numeroFila);
+      formateadas.push({ numeroFila, data: validacion.data });
     }
 
+    const formateadasValidas = await this.filtrarCatalogos(formateadas, errores);
     const { filasValidas, erroresCesados, resumenClasificacion } =
-      await this.clasificarFilas(formateadas);
+      await this.clasificarFilas(formateadasValidas);
     errores.push(...erroresCesados);
 
     return { errores, filasValidas, resumenClasificacion };
+  }
+
+  /**
+   * Valida áreas, cargos, jornadas, AFP y bancos existentes contra los catálogos (CMA-F2/F3).
+   * Las filas con catálogos inexistentes se reportan como errores y no pasan a clasificación.
+   */
+  private async filtrarCatalogos(
+    formateadas: FilaFormateada[],
+    errores: ErrorPreValidacionDetalle[]
+  ): Promise<FilaFormateada[]> {
+    if (formateadas.length === 0) return [];
+    const contexto = await prepararCatalogosCargaMasiva(
+      this.prisma,
+      formateadas.map((fila) => fila.data)
+    );
+    return formateadas.filter(({ numeroFila, data }) => {
+      const erroresCatalogo = validarCatalogosFilaCarga(data, contexto);
+      if (erroresCatalogo.length === 0) return true;
+      errores.push(
+        ...erroresCatalogo.map((error) => ({ ...error, fila: numeroFila }))
+      );
+      return false;
+    });
   }
 
   /**
@@ -232,30 +283,4 @@ export class ValidarCargaMasivaUseCase {
     return { filasValidas, erroresCesados, resumenClasificacion };
   }
 
-  /**
-   * metodo para agregar errores de validación de una fila.
-   * @param issues - Arreglo de errores de validación.
-   * @param objetoEstandar - Objeto con los datos de la fila.
-   * @param numeroFila - Número de la fila.
-   * @param errores - Arreglo de errores pre-validación.
-   */
-  private agregarErroresFila(
-    issues: { path: PropertyKey[]; message: string }[],
-    objetoEstandar: Record<string, any>,
-    numeroFila: number,
-    errores: ErrorPreValidacionDetalle[]
-  ): void {
-    //Iterar sobre cada issue de validación y agregarlo al arreglo de errores
-    for (const issue of issues) {
-      const columna = issue.path.length > 0 ? issue.path.map(String).join('.') : 'general';
-      const valorRecibido = issue.path.length > 0 ? (objetoEstandar as any)[issue.path[0]] : undefined;
-
-      errores.push({
-        fila: numeroFila,
-        columna,
-        valor_recibido: valorRecibido,
-        mensaje: issue.message,
-      });
-    }
-  }
 }

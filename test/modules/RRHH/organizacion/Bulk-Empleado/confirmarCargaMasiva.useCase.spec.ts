@@ -97,5 +97,52 @@ describe('ConfirmarCargaMasivaUseCase - Pruebas Unitarias', () => {
         BadRequestException
       );
     });
+
+    it('Debe rechazar documentos duplicados en la confirmación (CMA-F4)', async () => {
+      // Arrange: dos filas con el mismo documento.
+      const fila = {
+        tipo_documento: 'DNI',
+        nro_documento: '70998877',
+        nombre: 'Roberto',
+        apellido: 'Flores Gomez',
+        sexo: 'MASCULINO',
+        estado_civil: 'SOLTERO',
+        fecha_nacimiento: '1992-04-10',
+        nacionalidad: 'PERUANA',
+        referencia_direccion: 'Cerca al parque',
+        email: 'roberto@empresa.com',
+        telefono: '987654321',
+        direccion: 'Av. Central 123',
+        departamento: 'LIMA',
+        provincia: 'LIMA',
+        distrito: 'SAN ISIDRO',
+        ubigeo: '150131',
+        fecha_inicio: '2026-01-15',
+        asig_familiar: true,
+        area: 'Oficina Central',
+        cargo: 'Contador Principal',
+        sueldo_basico: 3500,
+        regimen_pension: 'ONP',
+        regimen_salud: 'ESSALUD_REGULAR',
+        eps_costo_adicional: 0,
+      };
+
+      // Act y Assert
+      await expect(
+        useCase.execute('usr-uuid-123', { filas_validas_data: [fila, fila] })
+      ).rejects.toThrow('duplicado');
+      expect(mockPrismaService.cargaMasivaJob.create).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar una carga con más de 2000 filas al confirmar (CMA-F4)', async () => {
+      // Arrange: 2001 filas; el tope se valida antes de encolar.
+      const filas = Array.from({ length: 2001 }, () => ({}));
+
+      // Act y Assert
+      await expect(
+        useCase.execute('usr-uuid-123', { filas_validas_data: filas })
+      ).rejects.toThrow('2000');
+      expect(mockPrismaService.cargaMasivaJob.create).not.toHaveBeenCalled();
+    });
   });
 });
