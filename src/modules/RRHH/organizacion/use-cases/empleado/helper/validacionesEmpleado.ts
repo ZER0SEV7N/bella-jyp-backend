@@ -34,8 +34,14 @@ export async function validarEntidadesEmpleado(
     verificarAreaActiva(prisma, ids.area_id, idsActuales?.area_id),
     verificarCargoActivo(prisma, ids.cargo_id, idsActuales?.cargo_id),
     verificarJornadaActiva(prisma, ids.jornada_id, idsActuales?.jornada_id),
-    verificarCargoArea(prisma, ids.cargo_id, ids.area_id)
   ];
+
+  //EMP-F6: si la edición envía solo cargo o solo área, se completa el otro valor con el actual en BD.
+  if (ids.area_id !== undefined || ids.cargo_id !== undefined) {
+    const areaEfectiva = ids.area_id ?? idsActuales?.area_id;
+    const cargoEfectivo = ids.cargo_id ?? idsActuales?.cargo_id;
+    promesas.push(verificarCargoArea(prisma, cargoEfectivo, areaEfectiva));
+  }
 
   //Validación de tipo de documento y estado del empleado directamente con consultas a la base de datos.
   if (ids.documento_id)

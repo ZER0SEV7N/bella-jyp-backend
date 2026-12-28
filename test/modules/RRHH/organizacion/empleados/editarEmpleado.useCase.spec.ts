@@ -1,6 +1,10 @@
 //test/modules/RRHH/organizacion/empleados/editarEmpleado.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { EditarEmpleadoUseCase } from '@/modules/RRHH/organizacion/use-cases/empleado/editarEmpleado.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { EditarEmpleadoDto } from '@jyp/shared-contracts';
@@ -22,10 +26,12 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       update: jest.fn(),
     },
     area: { findUnique: jest.fn() },
-    cargo: { findUnique: jest.fn() },
+    cargo: { findUnique: jest.fn(), findFirst: jest.fn() },
     jornada: { findUnique: jest.fn() },
     tipo_documento: { findUnique: jest.fn() },
     estado_empleado: { findUnique: jest.fn() },
+    asistencia_jornada: { count: jest.fn() },
+    historial_planillas: { count: jest.fn() },
   };
 
   //Identificador mockeado de un empleado para las pruebas
@@ -56,6 +62,12 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     }).compile();
 
     useCase = module.get<EditarEmpleadoUseCase>(EditarEmpleadoUseCase);
+    mockPrisma.cargo.findFirst.mockResolvedValue({
+      id: 'cargo-uuid-1',
+      id_area: 'area-uuid-1',
+    });
+    mockPrisma.historial_planillas.count.mockResolvedValue(0);
+    mockPrisma.asistencia_jornada.count.mockResolvedValue(0);
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -190,6 +202,58 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       await expect(useCase.execute(idEmpleado, payload)).rejects.toThrow(
         NotFoundException
       );
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe validar el cargo actual contra la nueva área cuando solo se envía area_id (EMP-F6)', async () => {
+      // Arrange: solo cambia el área; el cargo actual es de otra área.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.area.findUnique.mockResolvedValue({
+        id: 'area-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockResolvedValue(null);
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        area_id: 'area-uuid-2',
+      });
+
+      // Assert: se consulta el cargo actual contra el área efectiva y se rechaza.
+      await expect(operacion).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.cargo.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'cargo-uuid-1',
+          id_area: 'area-uuid-2',
+          deleted_at: null,
+        },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe validar el nuevo cargo contra el área actual cuando solo se envía cargo_id (EMP-F6)', async () => {
+      // Arrange: solo cambia el cargo; el nuevo cargo pertenece a otra área.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.cargo.findUnique.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockResolvedValue(null);
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        cargo_id: 'cargo-uuid-2',
+      });
+
+      // Assert: se consulta el cargo nuevo contra el área actual y se rechaza.
+      await expect(operacion).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.cargo.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'cargo-uuid-2',
+          id_area: 'area-uuid-1',
+          deleted_at: null,
+        },
+      });
       expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
     });
 
