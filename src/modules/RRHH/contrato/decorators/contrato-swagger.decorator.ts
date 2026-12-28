@@ -11,9 +11,9 @@ import {
   ContratoDetalleSchema,
   CrearContratoSchema,
   EditarContratoSchema,
-  ListarContratosQuerySchema,
   RenovarContratoSchema,
 } from '@jyp/shared-contracts';
+import { ListarContratosLocalQuerySchema } from '../schemas/listar-contratos.schema';
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -204,7 +204,7 @@ export function ApiSwaggerAnularContrato() {
  */
 export function ApiSwaggerListarContratos() {
   return applyDecorators(
-    ApiContratoQuery(ListarContratosQuerySchema),
+    ApiContratoQuery(ListarContratosLocalQuerySchema),
     ApiOperacionDocumentada({
       summary: 'Listar contratos',
       description:
@@ -222,7 +222,7 @@ export function ApiSwaggerListarContratos() {
 export function ApiSwaggerListarContratosEmpleado() {
   return applyDecorators(
     ApiIdentificador('empleadoId'),
-    ApiContratoQuery(ListarContratosQuerySchema),
+    ApiContratoQuery(ListarContratosLocalQuerySchema),
     ApiOperacionDocumentada({
       summary: 'Listar contratos de un empleado',
       description:

@@ -220,10 +220,111 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
           where: expect.objectContaining({
             empleados: {
               deleted_at: null,
-              activo: true,
               id: { in: ['emp-busca'] },
             },
           }) as unknown,
+        })
+      );
+    });
+
+    it('Debe incluir cesados al buscar o filtrar por área salvo que empleado_activo lo restrinja (CON-F7)', async () => {
+      // Arrange
+      mockPrismaService.$queryRaw.mockResolvedValue([{ id: 'emp-busca' }]);
+      mockPrismaService.contratos.count.mockResolvedValue(0);
+      mockPrismaService.contratos.findMany.mockResolvedValue([]);
+
+      // Act: búsqueda por texto sin filtro de activo.
+      await useCase.execute({
+        page: 1,
+        limit: 10,
+        search: 'Pérez',
+        area_id: 'area-1',
+      });
+
+      // Assert: el where no fuerza activo=true.
+      expect(mockPrismaService.contratos.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            empleados: {
+              deleted_at: null,
+              area_id: 'area-1',
+              id: { in: ['emp-busca'] },
+            },
+          }) as unknown,
+        })
+      );
+
+      // Arrange y Act: el cliente pide explícitamente solo inactivos.
+      await useCase.execute({ page: 1, limit: 10, empleado_activo: false });
+
+      // Assert: el filtro explícito se aplica.
+      expect(mockPrismaService.contratos.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            empleados: { deleted_at: null, activo: false },
+          }) as unknown,
+        })
+      );
+    });
+
+    it('Debe permitir ordenar por fecha de creación y devolver created_at y archivo_nombre (CON-M2)', async () => {
+      // Arrange
+      const creadoEn = new Date('2026-12-01T10:00:00.000Z');
+      mockPrismaService.contratos.count.mockResolvedValue(1);
+      mockPrismaService.contratos.findMany.mockResolvedValue([
+        {
+          id: 'contrato-1',
+          empleado_id: mockEmpleadoId,
+          tipo_modalidad: 'PLAZO_FIJO',
+          fecha_inicio: new Date('2026-01-01'),
+          fecha_fin: new Date('2026-12-31'),
+          url: '/archivos/contratos/contrato-firmado.pdf',
+          archivo_subido_at: null,
+          estado: 'VIGENTE',
+          created_at: creadoEn,
+          deleted_at: null,
+          contrato_origen_id: null,
+          empleados: {
+            id: mockEmpleadoId,
+            nombre: 'Carlos',
+            apellido: 'Mendoza',
+            nro_documento: '72345678',
+            activo: true,
+            area: { id: 'area-1', nombre: 'Tecnología' },
+            cargo: { id: 'cargo-1', nombre: 'Desarrollador' },
+          },
+        },
+      ]);
+
+      // Act
+      const resultado = await useCase.execute({
+        page: 1,
+        limit: 10,
+        orden: 'created_at_desc',
+      });
+
+      // Assert
+      expect(mockPrismaService.contratos.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ orderBy: { created_at: 'desc' } })
+      );
+      expect(resultado.data[0].created_at).toEqual(creadoEn);
+      expect(resultado.data[0].archivo_nombre).toBe('contrato-firmado.pdf');
+    });
+
+    it('Debe incluir contratos anulados solo cuando se solicita incluir_anulados (CON-M3)', async () => {
+      // Arrange
+      mockPrismaService.contratos.count.mockResolvedValue(0);
+      mockPrismaService.contratos.findMany.mockResolvedValue([]);
+
+      // Act
+      await useCase.execute({ page: 1, limit: 10, incluir_anulados: true });
+
+      // Assert
+      expect(mockPrismaService.contratos.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [{ deleted_at: null }, { estado: 'ANULADO' }],
+          },
         })
       );
     });
