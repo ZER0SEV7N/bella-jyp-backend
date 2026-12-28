@@ -18,6 +18,7 @@ import {
   transaccionAuditada,
 } from '@/common/utils/transaccion-auditada.util';
 import { validarPeriodoEditable } from '@/modules/asistencia/helpers/periodo-editable.helper';
+import { invalidarResumenAsistencia } from '@/modules/asistencia/helpers/invalidar-resumen-asistencia.helper';
 import {
   limpiarEvidenciaMarcacion,
   type EvidenciaMarcacionAdjunta,
@@ -109,7 +110,7 @@ export class CrearMarcacionManualUseCase {
           });
 
         //Inserción con casteo estricto al enum de Prisma
-        return await tx.asistencia_marcacion.create({
+        const marcacion = await tx.asistencia_marcacion.create({
           data: {
             id: IdentityGenerator.generateId(),
             fecha_hora: fecha,
@@ -124,6 +125,12 @@ export class CrearMarcacionManualUseCase {
             usuario_id: actor.id,
           },
         });
+        await invalidarResumenAsistencia(
+          tx,
+          empleado.id,
+          ServerTime.periodoDeInstante(fecha)
+        );
+        return marcacion;
       });
     } catch (error) {
       //COM-F4: la evidencia ya está en disco; si cualquier validación o la transacción falla, se elimina.

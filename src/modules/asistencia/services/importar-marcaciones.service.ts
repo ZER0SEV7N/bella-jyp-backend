@@ -7,6 +7,7 @@ import { Injectable } from '@nestjs/common';
 import type { ImportacionPreparada } from '../helpers/preparar-importacion.helper';
 import { bloquearEmpleado, transaccionAuditada } from '@/common/utils/transaccion-auditada.util';
 import { validarPeriodoEditable } from '@/modules/asistencia/helpers/periodo-editable.helper';
+import { invalidarResumenAsistencia } from '@/modules/asistencia/helpers/invalidar-resumen-asistencia.helper';
 
 /**
  * Servicio para importar marcaciones de asistencia desde un archivo Excel.
@@ -91,13 +92,16 @@ export class ImportarMarcacionesService {
       });
 
       //Se validan los períodos editables de los empleados involucrados en la importación.
+      const empleadosConNuevas = [...new Set(nuevas.map((f) => f.empleado_id))];
       await Promise.all(
-        [...new Set(nuevas.map((f) => f.empleado_id))].map((id) =>
+        empleadosConNuevas.map((id) =>
           validarPeriodoEditable(tx, id, vista.periodo),
         ),
       );
       //La restricción única es la defensa final; la transacción evita importaciones parciales.
       if (nuevas.length) await tx.asistencia_marcacion.createMany({ data: nuevas });
+      for (const id of empleadosConNuevas)
+        await invalidarResumenAsistencia(tx, id, vista.periodo);
       return { ...vista, insertadas: nuevas.length, duplicadas_omitidas: filas.length - nuevas.length };
     });
   }

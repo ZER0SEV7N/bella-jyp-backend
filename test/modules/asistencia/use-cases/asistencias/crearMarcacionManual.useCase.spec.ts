@@ -18,9 +18,15 @@ describe('CrearMarcacionManualUseCase', () => {
     id: '019a0000-0002-7000-8000-000000000003',
     ip: '127.0.0.1',
   };
-  const prisma = { asistencia_marcacion: { create: jest.fn() } };
+  const prisma = {
+    asistencia_marcacion: { create: jest.fn() },
+    incidencias_mes: { updateMany: jest.fn() },
+  };
   const caso = new CrearMarcacionManualUseCase(prisma as never);
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.incidencias_mes.updateMany.mockResolvedValue({ count: 1 });
+  });
   afterEach(() => jest.restoreAllMocks());
   it('Debe rechazar una marcación duplicada sin insertar', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
@@ -64,6 +70,15 @@ describe('CrearMarcacionManualUseCase', () => {
         metodo: 'MANUAL',
         usuario_id: actor.id,
       }),
+    });
+    expect(prisma.incidencias_mes.updateMany).toHaveBeenCalledWith({
+      where: {
+        empleado_id: 'e',
+        periodo: '2026-09',
+        estado: 'PENDIENTE',
+        vigente: true,
+      },
+      data: { vigente: false, version: { increment: 1 } },
     });
   });
 
