@@ -13,12 +13,17 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
   const mockPrisma = {
     empleados: {
       findUnique: jest.fn(),
+      update: jest.fn(),
     },
     derechohabientes: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
     },
+    $transaction: jest.fn((cb: (tx: typeof mockPrisma) => unknown) =>
+      cb(mockPrisma)
+    ),
   };
 
   const idFamiliar = '018f4a7c-dh-0000-0000-000000000001';
@@ -35,6 +40,7 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
     useCase = module.get<EstadoDerechohabienteUseCase>(
       EstadoDerechohabienteUseCase
     );
+    mockPrisma.derechohabientes.findMany.mockResolvedValue([]);
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -48,8 +54,13 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Arrange
         mockPrisma.derechohabientes.findUnique.mockResolvedValue({
           id: idFamiliar,
+          empleado_id: idTitular,
           activo: true,
           deleted_at: null,
+        });
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          asig_familiar: true,
         });
 
         mockPrisma.derechohabientes.update.mockResolvedValue({
@@ -63,10 +74,49 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
 
         // Assert
         expect(result.activo).toBe(false);
+        expect(result.asig_familiar).toBe(false);
         expect(mockPrisma.derechohabientes.update).toHaveBeenCalledWith({
           where: { id: idFamiliar },
           data: { activo: false, deleted_at: expect.any(Date) },
         });
+        expect(mockPrisma.empleados.update).toHaveBeenCalledWith({
+          where: { id: idTitular },
+          data: { asig_familiar: false },
+        });
+      });
+
+      it('Debe conservar la asignación familiar si queda otro hijo calificado activo', async () => {
+        // Arrange: el titular tiene otro hijo menor activo.
+        mockPrisma.derechohabientes.findUnique.mockResolvedValue({
+          id: idFamiliar,
+          empleado_id: idTitular,
+          activo: true,
+          deleted_at: null,
+        });
+        mockPrisma.derechohabientes.findMany.mockResolvedValue([
+          {
+            vinculo: 'HIJO_MENOR',
+            fecha_nacimiento: new Date('2015-01-01T00:00:00.000Z'),
+            activo: true,
+            deleted_at: null,
+            documentos: [],
+          },
+        ]);
+        mockPrisma.empleados.findUnique.mockResolvedValue({
+          id: idTitular,
+          asig_familiar: true,
+        });
+        mockPrisma.derechohabientes.update.mockResolvedValue({
+          id: idFamiliar,
+          activo: false,
+        });
+
+        // Act
+        const result = await useCase.desactivar(idFamiliar);
+
+        // Assert
+        expect(result.asig_familiar).toBe(true);
+        expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
       });
     });
 
@@ -87,6 +137,7 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
         // Arrange
         mockPrisma.derechohabientes.findUnique.mockResolvedValue({
           id: idFamiliar,
+          empleado_id: idTitular,
           activo: true,
           deleted_at: null,
         });
@@ -127,6 +178,15 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
           asig_familiar: false,
         });
         mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
+        mockPrisma.derechohabientes.findMany.mockResolvedValue([
+          {
+            vinculo: 'HIJO_MENOR',
+            fecha_nacimiento: new Date('2015-01-01T00:00:00.000Z'),
+            activo: true,
+            deleted_at: null,
+            documentos: [],
+          },
+        ]);
         mockPrisma.derechohabientes.update.mockResolvedValue({
           id: idFamiliar,
           activo: true,
@@ -151,9 +211,14 @@ describe('EstadoDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () => {
           select: { id: true },
         });
         expect(result.activo).toBe(true);
+        expect(result.asig_familiar).toBe(true);
         expect(mockPrisma.derechohabientes.update).toHaveBeenCalledWith({
           where: { id: idFamiliar },
           data: { activo: true, deleted_at: null },
+        });
+        expect(mockPrisma.empleados.update).toHaveBeenCalledWith({
+          where: { id: idTitular },
+          data: { asig_familiar: true },
         });
       });
     });
