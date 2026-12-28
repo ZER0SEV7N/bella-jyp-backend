@@ -21,6 +21,8 @@ export interface UsuarioSolicitanteAuditoria {
  */
 export interface FiltrosAuditoria {
   tabla_afectada?: string;
+  /** Lista explícita de tablas permitidas (por ejemplo los módulos de AUD-M4). */
+  tablas_afectadas?: string[];
   accion?: string;
   usuario_id?: string;
   registro_id?: string;
@@ -99,8 +101,13 @@ function construirFiltrosConsulta(
   filtros: FiltrosAuditoria,
   opciones: OpcionesFiltroAuditoria
 ): Prisma.audit_logWhereInput {
+  const filtroTabla = filtros.tabla_afectada
+    ? { tabla_afectada: filtros.tabla_afectada }
+    : filtros.tablas_afectadas !== undefined
+      ? { tabla_afectada: { in: filtros.tablas_afectadas } }
+      : {};
   return {
-    ...(filtros.tabla_afectada && { tabla_afectada: filtros.tabla_afectada }),
+    ...filtroTabla,
     ...(filtros.accion && { accion: filtros.accion }),
     ...(filtros.usuario_id && { usuario_id: filtros.usuario_id }),
     ...(filtros.registro_id && { registro_id: filtros.registro_id }),
@@ -111,29 +118,40 @@ function construirFiltrosConsulta(
 }
 
 /**
- * Aplica restricciones de visibilidad para el rol de RRHH, limitando las tablas que puede auditar.
+ * Aplica la lista permitida del rol sobre una tabla explícita o un grupo de tablas.
+ * Un grupo se intersecta con las tablas que el rol puede ver; si no queda ninguna, rechaza.
+ *
  * @param where - Filtro base de `audit_log`.
- * @param tablaAfectada - Tabla afectada, si se especifica.
- * @returns El filtro de Prisma con las restricciones aplicadas.
- * @throws {ForbiddenException} Si el rol no puede auditar la tabla pedida.
+ * @param permitidas - Tablas visibles para el rol.
+ * @param tablaAfectada - Tabla única solicitada, si existe.
+ * @param tablasAfectadas - Grupo de tablas solicitado, si existe.
+ * @returns El filtro con las restricciones aplicadas.
+ * @throws {ForbiddenException} Si ninguna de las tablas solicitadas es visible para el rol.
  */
-function aplicarRestriccionRrhh(
+function aplicarTablasPermitidas(
   where: Prisma.audit_logWhereInput,
-  tablaAfectada?: string
+  permitidas: readonly string[],
+  tablaAfectada?: string,
+  tablasAfectadas?: string[]
 ): Prisma.audit_logWhereInput {
-  // Se verifica si la tabla afectada está permitida para el rol de RRHH. Si no lo está, se lanza una excepción ForbiddenException.
-  if (
-    tablaAfectada &&
-    !(TABLAS_PERMITIDAS_RRHH as readonly string[]).includes(tablaAfectada)
-  )
-    throw new ForbiddenException(
-      'Su rol no tiene permiso para auditar la tabla solicitada.'
+  if (tablaAfectada) {
+    if (!permitidas.includes(tablaAfectada))
+      throw new ForbiddenException(
+        'Su rol no tiene permiso para auditar la tabla solicitada.'
+      );
+    return where;
+  }
+  if (tablasAfectadas !== undefined) {
+    const interseccion = tablasAfectadas.filter((tabla) =>
+      permitidas.includes(tabla)
     );
-
-  // Se construye el filtro final, agregando la restricción de tablas permitidas si no se especifica una tabla afectada.
-  return tablaAfectada
-    ? where
-    : { ...where, tabla_afectada: { in: [...TABLAS_PERMITIDAS_RRHH] } };
+    if (interseccion.length === 0)
+      throw new ForbiddenException(
+        'Su rol no tiene permiso para auditar la tabla solicitada.'
+      );
+    return { ...where, tabla_afectada: { in: interseccion } };
+  }
+  return { ...where, tabla_afectada: { in: [...permitidas] } };
 }
 
 /**
@@ -142,34 +160,36 @@ function aplicarRestriccionRrhh(
  * @param where - Filtro base de `audit_log`.
  * @param usuario - Usuario autenticado; su rol limita las tablas visibles.
  * @param tablaAfectada - Tabla afectada, si se especifica.
+ * @param tablasAfectadas - Grupo de tablas solicitado, si se especifica.
  * @returns El filtro de Prisma con las restricciones aplicadas.
  */
 function aplicarRestriccionRol(
   where: Prisma.audit_logWhereInput,
   usuario: UsuarioSolicitanteAuditoria,
-  tablaAfectada?: string
+  tablaAfectada?: string,
+  tablasAfectadas?: string[]
 ): Prisma.audit_logWhereInput {
-  // Se aplican restricciones según el rol del usuario. Los administradores pueden ver todo, RRHH tiene acceso limitado a ciertas tablas, y los contadores solo pueden ver sus propias acciones y las de asistentes.
+  // Los administradores pueden ver todo; el grupo solicitado ya quedó acotado en el filtro base.
   if (usuario.rol === 'ADMIN') return where;
 
-  // Se aplican restricciones según el rol del usuario. Los administradores pueden ver todo, RRHH tiene acceso limitado a ciertas tablas, y los contadores solo pueden ver sus propias acciones y las de asistentes.
+  // RRHH solo ve las tablas de su ámbito funcional (AUD-F4).
   if (usuario.rol === 'RRHH')
-    return aplicarRestriccionRrhh(where, tablaAfectada);
+    return aplicarTablasPermitidas(
+      where,
+      TABLAS_PERMITIDAS_RRHH,
+      tablaAfectada,
+      tablasAfectadas
+    );
 
-  // Se aplican restricciones según el rol del usuario. Los administradores pueden ver todo, RRHH tiene acceso limitado a ciertas tablas, y los contadores solo pueden ver sus propias acciones y las de asistentes.
   //Los contadores ven una lista fija de tablas de nómina, aunque la acción la haya hecho RRHH
   //o el cálculo masivo (AUD-M3). Reemplaza la regla anterior "sus logs y los de ASISTENTE".
-  if (usuario.rol === 'CONTADOR') {
-    const permitidas = TABLAS_PERMITIDAS_CONTADOR as readonly string[];
-    if (tablaAfectada && !permitidas.includes(tablaAfectada))
-      throw new ForbiddenException(
-        'Su rol no tiene permiso para auditar la tabla solicitada.'
-      );
-
-    return tablaAfectada
-      ? where
-      : { ...where, tabla_afectada: { in: [...permitidas] } };
-  }
+  if (usuario.rol === 'CONTADOR')
+    return aplicarTablasPermitidas(
+      where,
+      TABLAS_PERMITIDAS_CONTADOR,
+      tablaAfectada,
+      tablasAfectadas
+    );
 
   throw new ForbiddenException(
     'No tiene los privilegios para auditar el sistema.'
@@ -191,5 +211,10 @@ export function construirFiltroBase(
   opciones: OpcionesFiltroAuditoria = {}
 ): Prisma.audit_logWhereInput {
   const where = construirFiltrosConsulta(filtros, opciones);
-  return aplicarRestriccionRol(where, usuario, filtros.tabla_afectada);
+  return aplicarRestriccionRol(
+    where,
+    usuario,
+    filtros.tabla_afectada,
+    filtros.tablas_afectadas
+  );
 }

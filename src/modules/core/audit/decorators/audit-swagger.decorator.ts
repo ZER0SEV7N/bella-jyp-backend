@@ -10,10 +10,10 @@ import {
   AuditResumenSchema,
   DetalleActividadAuditoriaSchema,
   FilaActividadAuditoriaSchema,
-  LineaTiempoAfectadoQuerySchema,
   ObtenerAuditQuerySchema,
   TIPOS_AFECTADO_CON_ID_AUDITORIA,
 } from '@jyp/shared-contracts';
+import { LineaTiempoAfectadoFiltrosQuerySchema } from '../schemas/linea-tiempo-afectado.schema';
 import { applyDecorators } from '@nestjs/common';
 import type { SchemaObject } from '@nestjs/swagger';
 import {
@@ -228,11 +228,11 @@ export function ApiSwaggerLineaTiempoAfectado() {
       schema: { type: 'string', enum: [...TIPOS_AFECTADO_CON_ID_AUDITORIA] },
     }),
     ApiIdentificador('id', true),
-    ApiContratoQuery(LineaTiempoAfectadoQuerySchema),
+    ApiContratoQuery(LineaTiempoAfectadoFiltrosQuerySchema),
     ApiOperacionDocumentada({
       summary: 'Línea de tiempo de un afectado',
       description:
-        'Cambios de todas las tablas relacionadas con un empleado, área, cargo o jornada, del más reciente al más antiguo, con el mismo formato de fila que `/actividad` y rango de fechas en hora Lima.',
+        'Cambios de todas las tablas relacionadas con un empleado, área, cargo o jornada, del más reciente al más antiguo, con el mismo formato de fila que `/actividad` y rango de fechas en hora Lima. Acepta filtros opcionales `modulo` (`FICHA`, `CONTRATOS`, `FAMILIARES`, `DATOS_PAGO`, `SOLICITUDES`, `ASISTENCIA`), `excluir_marcaciones` (booleano) y `accion` (acción de negocio como `CREACION`, `EDICION`, `BAJA`, `REACTIVACION`, `ELIMINACION` o acción técnica como `CREATE`, `UPDATE`). Los módulos y tablas se intersectan con las tablas visibles para el rol.',
       roles: ['ADMIN', 'RRHH', 'CONTADOR'],
       paginada: true,
       respuesta: {

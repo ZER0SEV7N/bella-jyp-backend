@@ -75,6 +75,67 @@ describe('construirFiltroBase - rango de fechas', () => {
   });
 });
 
+describe('construirFiltroBase - grupos de tablas y permisos (AUD-M4)', () => {
+  it('Debe conservar el grupo explícito para ADMIN', () => {
+    // Arrange y Act
+    const where = construirFiltroBase(ADMIN, {
+      tablas_afectadas: ['contratos', 'derechohabientes'],
+    });
+
+    // Assert
+    expect(where.tabla_afectada).toEqual({
+      in: ['contratos', 'derechohabientes'],
+    });
+  });
+
+  it('Debe intersectar el grupo con las tablas permitidas de RRHH', () => {
+    // Arrange y Act
+    const where = construirFiltroBase(
+      { id: 'r1', rol: 'RRHH' },
+      { tablas_afectadas: ['contratos', 'solicitud', 'usuarios'] }
+    );
+
+    // Assert
+    expect(where.tabla_afectada).toEqual({
+      in: ['contratos', 'solicitud'],
+    });
+  });
+
+  it('Debe intersectar el módulo Asistencia con las tablas de nómina del CONTADOR', () => {
+    // Arrange y Act
+    const where = construirFiltroBase(CONTADOR, {
+      tablas_afectadas: [
+        'asistencia_marcacion',
+        'asistencia_decision',
+        'asistencia_jornada',
+        'incidencias_mes',
+      ],
+    });
+
+    // Assert
+    expect(where.tabla_afectada).toEqual({ in: ['incidencias_mes'] });
+  });
+
+  it('Debe rechazar un grupo sin ninguna tabla visible para el rol', () => {
+    // Arrange y Act
+    const sinPermiso = () =>
+      construirFiltroBase({ id: 'r1', rol: 'RRHH' }, {
+        tablas_afectadas: ['usuarios', 'tokens_seguridad'],
+      });
+    const contadorSinNomina = () =>
+      construirFiltroBase(CONTADOR, { tablas_afectadas: ['empleados'] });
+    const rrhhSinMarcacion = () =>
+      construirFiltroBase({ id: 'r1', rol: 'RRHH' }, {
+        tablas_afectadas: [],
+      });
+
+    // Assert
+    expect(sinPermiso).toThrow(ForbiddenException);
+    expect(contadorSinNomina).toThrow(ForbiddenException);
+    expect(rrhhSinMarcacion).toThrow(ForbiddenException);
+  });
+});
+
 describe('construirFiltroBase - visibilidad del contador (AUD-M3)', () => {
   it('Debe limitar al contador a la lista fija de tablas de nómina', () => {
     // Arrange: preparar el escenario y los datos de la prueba.

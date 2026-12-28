@@ -25,15 +25,17 @@ import {
   ActividadAuditoriaQuerySchema,
   ActividadIdParamsSchema,
   AfectadoParamsSchema,
-  LineaTiempoAfectadoQuerySchema,
 } from '@jyp/shared-contracts';
 import type {
   ObtenerAuditQueryDto,
   ActividadAuditoriaQueryDto,
   ActividadIdParamsDto,
   AfectadoParamsDto,
-  LineaTiempoAfectadoQueryDto,
 } from '@jyp/shared-contracts';
+import {
+  LineaTiempoAfectadoFiltrosQuerySchema,
+  type LineaTiempoAfectadoFiltrosQueryDto,
+} from '../schemas/linea-tiempo-afectado.schema';
 import {
   ApiSwaggerAuditoriaController,
   ApiSwaggerListarAuditoria,
@@ -192,7 +194,7 @@ export class AuditController {
    * que `/actividad`.
    *
    * @param params - Tipo e ID del afectado, validados con Zod.
-   * @param query - Paginación y rango de fechas validados con Zod.
+   * @param query - Paginación, rango de fechas y filtros de módulo, marcaciones y acción.
    * @param req - Solicitud con el usuario autenticado.
    * @returns La página de actividad y sus metadatos.
    */
@@ -202,8 +204,8 @@ export class AuditController {
   async listarLineaTiempoAfectado(
     @Param(new ZodValidationPipe(AfectadoParamsSchema, false, true))
     params: AfectadoParamsDto,
-    @Query(new ZodValidationPipe(LineaTiempoAfectadoQuerySchema))
-    query: LineaTiempoAfectadoQueryDto,
+    @Query(new ZodValidationPipe(LineaTiempoAfectadoFiltrosQuerySchema))
+    query: LineaTiempoAfectadoFiltrosQueryDto,
     @Req() req: FastifyRequest & { user: { id: string; rol: string } }
   ) {
     return this.listarLineaTiempoAfectadoUseCase.execute(
