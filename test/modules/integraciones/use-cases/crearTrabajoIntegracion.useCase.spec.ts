@@ -16,6 +16,7 @@ describe('CrearTrabajoIntegracionUseCase', () => {
   const actor = { id: 'contador', ip: '127.0.0.1' };
   beforeEach(() => {
     jest.clearAllMocks();
+    delete process.env.EMPRESA_CUENTA_CARGO;
     process.env.FINANCIAL_DATA_ENCRYPTION_KEY = 'clave-ficticia-solo-unitarias';
     tx.historial_planillas.findMany.mockResolvedValue([
       { id: 'planilla', estado: 'CONGELADO' },
@@ -100,6 +101,7 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
   const actor = { id: 'contador', ip: '127.0.0.1' };
   beforeEach(() => {
     jest.clearAllMocks();
+    delete process.env.EMPRESA_CUENTA_CARGO;
     jest.useFakeTimers().setSystemTime(new Date('2026-10-30T17:00:00Z'));
     process.env.FINANCIAL_DATA_ENCRYPTION_KEY = 'clave-ficticia-solo-unitarias';
     tx.historial_planillas.findMany.mockResolvedValue([
@@ -111,7 +113,10 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
       estado: 'PENDIENTE',
     }));
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    delete process.env.EMPRESA_CUENTA_CARGO;
+    jest.useRealTimers();
+  });
   it.each([
     ['sin planillas', []],
     [
@@ -173,6 +178,50 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
       expect(prisma.$transaction).not.toHaveBeenCalled();
     }
   );
+  it('Debe exportar a todos los colaboradores del período aunque el mapa de tipos sea parcial', async () => {
+    // Arrange: el request trae el mapa de un solo empleado, sin filtro explícito de empleado.
+    const datos = {
+      ...dto,
+      tipo: 'BCP_HABERES',
+      configuracion: {
+        cuenta_cargo: '1910000000001',
+        tipo_cuenta_cargo: 'C',
+        fecha_pago: '2026-10-30',
+        referencia: 'PRUEBA',
+        tipos_cuenta_abono: { 'empleado-parcial': 'A' },
+      },
+    };
+    // Act: solicitar la exportación BCP.
+    await caso.execute(datos as never, actor);
+    // Assert: la consulta no restringe a los empleados del mapa parcial.
+    expect(tx.historial_planillas.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { periodo: '2026-09' },
+      })
+    );
+  });
+
+  it('Debe usar EMPRESA_CUENTA_CARGO como respaldo cuando el cuerpo no envía cuenta de cargo', async () => {
+    // Arrange: la cuenta de cargo está configurada en el entorno de la empresa.
+    process.env.EMPRESA_CUENTA_CARGO = '1910000000099';
+    const datos = {
+      ...dto,
+      tipo: 'BCP_HABERES',
+      configuracion: {
+        tipo_cuenta_cargo: 'C',
+        fecha_pago: '2026-10-30',
+        referencia: 'PRUEBA',
+      },
+    };
+    // Act: solicitar la exportación sin cuenta_cargo en el cuerpo.
+    const resultado = await caso.execute(datos as never, actor);
+    // Assert: el trabajo se crea con la cuenta de cargo de la configuración de empresa.
+    expect(resultado.estado).toBe('PENDIENTE');
+    const guardada = tx.integracionTrabajo.create.mock.calls[0][0].data;
+    const solicitud = JSON.parse(CryptoUtil.decrypt(guardada.solicitud_cifrada)!);
+    expect(solicitud.configuracion.cuenta_cargo).toBe('1910000000099');
+  });
+
   it('Debe admitir la fecha de pago BCP de hoy', async () => {
     // Arrange: la fecha está justo en el límite permitido, calculado en Lima.
     const datos = {

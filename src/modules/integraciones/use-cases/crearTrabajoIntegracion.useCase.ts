@@ -2,7 +2,10 @@
 import { BadRequestException, ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { IntegracionTrabajo } from '@prisma/client';
-import type { SolicitarExportacionDto } from '@jyp/shared-contracts';
+import type {
+    ConfiguracionExportacionDto,
+    SolicitarExportacionDto,
+} from '@jyp/shared-contracts';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
@@ -11,6 +14,41 @@ import { ServerTime } from '@/common/utils/server-time';
 import { jsonCanonicalize } from '@/common/utils/firma-m2m.util';
 
 type TipoTrabajoIntegracion = SolicitarExportacionDto['tipo'] | 'RESET_PASSWORD';
+
+// Toma la cuenta de cargo de la configuración de empresa cuando el request no la envía (INT-F4).
+function resolverConfiguracion(dto: SolicitarExportacionDto): ConfiguracionExportacionDto {
+    const configuracion: ConfiguracionExportacionDto = { ...dto.configuracion };
+    if (dto.tipo === 'BCP_HABERES' && !configuracion.cuenta_cargo) {
+        const respaldo = process.env.EMPRESA_CUENTA_CARGO?.trim();
+        if (respaldo && /^\d{13}$/.test(respaldo)) configuracion.cuenta_cargo = respaldo;
+    }
+    return configuracion;
+}
+
+function validarConfiguracionBcp(configuracion: ConfiguracionExportacionDto): void {
+    if (
+        !configuracion.cuenta_cargo ||
+        !configuracion.tipo_cuenta_cargo ||
+        !configuracion.fecha_pago ||
+        !configuracion.referencia
+    )
+        throw new BadRequestException(
+            'BCP requiere cuenta y tipo de cargo, fecha de pago y referencia.'
+        );
+
+    // Valida que la fecha de pago exista en el calendario y sea hoy o posterior en Lima.
+    try {
+        ServerTime.desdeFechaSimple(configuracion.fecha_pago);
+    } catch {
+        throw new BadRequestException(
+            'La fecha de pago BCP no existe en el calendario.'
+        );
+    }
+    if (configuracion.fecha_pago < ServerTime.fechaPeru(new Date()))
+        throw new BadRequestException(
+            'BCP requiere una fecha de pago de hoy o posterior.'
+        );
+}
 
 /**
  * Caso de uso para crear un trabajo de integración con el servicio externo de N8N.
@@ -31,6 +69,7 @@ export class CrearTrabajoIntegracionUseCase {
      */
     async execute(dto: SolicitarExportacionDto, actor: ActorOperacion) {
         ServerTime.validarPeriodo(dto.periodo);
+        const configuracion = resolverConfiguracion(dto);
         
         // Validaciones específicas según el tipo de integración
         // TODO: BBVA_HABERES e INTERBANK_HABERES requieren homologación de diseño de registros, no se permite sustituir por el formato BCP.
@@ -38,43 +77,21 @@ export class CrearTrabajoIntegracionUseCase {
             throw new UnprocessableEntityException('El diseño de registros de este canal bancario requiere homologación. No se sustituye por el formato BCP.');
 
         // Validaciones específicas para BCP_HABERES
-        if (dto.tipo === 'BCP_HABERES' && (!dto.configuracion.cuenta_cargo || !dto.configuracion.tipo_cuenta_cargo || !dto.configuracion.fecha_pago || !dto.configuracion.referencia))
-            throw new BadRequestException( 'BCP requiere cuenta y tipo de cargo, fecha de pago y referencia.');
-        if (dto.tipo === 'BCP_HABERES') {
-            // Validar que la fecha de pago exista en el calendario y sea hoy o posterior
-            try {
-                ServerTime.desdeFechaSimple(dto.configuracion.fecha_pago);
-            } catch {
-                throw new BadRequestException('La fecha de pago BCP no existe en el calendario.');
-            }
-
-            // Validar que la fecha de pago sea hoy o posterior
-            if (dto.configuracion.fecha_pago! < ServerTime.fechaPeru(new Date()))
-                throw new BadRequestException('BCP requiere una fecha de pago de hoy o posterior.');
-        }
+        if (dto.tipo === 'BCP_HABERES') validarConfiguracionBcp(configuracion);
 
         // Validaciones específicas para PLAME
         if (dto.tipo === 'PLAME' && dto.configuracion.confirmar_montos_pagados !== true)
             throw new BadRequestException('El contador debe confirmar los montos pagados/descontados para exportar .rem. Cerrar una planilla no confirma su pago.');
         
-        // Si en BCP_HABERES se especifica el mapa `tipos_cuenta_abono` y no se filtró por `empleado_id`,
-        // se restringe la selección a los colaboradores declarados en dicho mapa para evitar colisiones
-        // cuando coexisten los empleados demo de Postman y los empleados demo de n8n en la misma base.
-        const empleadosAbono =
-            dto.tipo === 'BCP_HABERES' &&
-            !dto.empleado_id &&
-            dto.configuracion.tipos_cuenta_abono &&
-            Object.keys(dto.configuracion.tipos_cuenta_abono).length > 0
-                ? Object.keys(dto.configuracion.tipos_cuenta_abono)
-                : null;
+        // Se exportan todos los colaboradores válidos del período: el mapa de tipos de cuenta
+        // ya no restringe ni filtra la selección (INT-F4).
+        const solicitud: SolicitarExportacionDto = { ...dto, configuracion };
 
-        // Validaciones específicas para SUNAT
         return this.prisma.$transaction(async (tx) => {
             const planillas = await tx.historial_planillas.findMany({
                 where: {
                     periodo: dto.periodo,
                     ...(dto.empleado_id ? { empleado_id: dto.empleado_id } : {}),
-                    ...(!dto.empleado_id && empleadosAbono ? { empleado_id: { in: empleadosAbono } } : {}),
                     ...(dto.area_id ? { empleados: { area_id: dto.area_id } } : {})
                 },
                 select: { id: true, estado: true },
@@ -102,7 +119,7 @@ export class CrearTrabajoIntegracionUseCase {
                 dto.periodo,
                 actor.id,
                 planillas.map((p) => p.id),
-                dto
+                solicitud
             );
             return this.resumen(trabajo);
         });

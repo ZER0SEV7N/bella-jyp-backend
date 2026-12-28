@@ -43,7 +43,7 @@ export function ApiSwaggerSolicitarExportacion() {
     ApiOperacionDocumentada({
       summary: 'Solicitar exportación o emisión de archivos',
       description:
-        'Crea un trabajo asíncrono en la bandeja de salida para n8n con clave de idempotencia por actor (`idempotencia`). Exige planillas cerradas (CONGELADO o DECLARADO) hasta un máximo de 1000 por trabajo, confirmación explícita para PLAME y datos bancarios de cargo para BCP_HABERES.',
+        'Crea un trabajo asíncrono en la bandeja de salida para n8n con clave de idempotencia por actor (`idempotencia`). Exige planillas cerradas (CONGELADO o DECLARADO) hasta un máximo de 1000 por trabajo, confirmación explícita para PLAME y datos bancarios de cargo para BCP_HABERES. Para BCP_HABERES deduce el tipo de cuenta desde el dato financiero (`SUELDO`/`AHORROS` → A, `CORRIENTE` → C, solo CCI → B) si no se envía el mapa, usa `EMPRESA_CUENTA_CARGO` como respaldo de la cuenta de cargo y exporta a todos los colaboradores válidos del período. Para AFPNET usa los apellidos separados del empleado y asume aportes voluntarios en cero si no se envían.',
       roles: rolesExportacion,
       status: 202,
       respuesta: esquemaContrato(ResumenTrabajoIntegracionSchema),

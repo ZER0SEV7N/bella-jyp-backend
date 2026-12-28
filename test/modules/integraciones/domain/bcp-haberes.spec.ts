@@ -39,16 +39,61 @@ describe('Nuevo Telecrédito BCP', () => {
     // Assert: el archivo inválido no se presenta como exitoso.
     expect(operar).toThrow('14 dígitos');
   });
-  it('Debe garantizar que no infiere el tipo de cuenta a partir de SUELDO', () => {
-    // Arrange: configuración sin el tipo bancario por persona.
+  it.each([
+    ['SUELDO', 'A'],
+    ['AHORROS', 'A'],
+  ])('Debe deducir el tipo A para %s cuando no llega el mapa manual', (tipo, esperado) => {
+    // Arrange: el dato financiero es de ahorros o cuenta sueldo y el request no envía el mapa.
+    const fila = { ...filaExportacion(), tipo_cuenta_sueldo: tipo as never };
     const config = {
       ...configuracionExportacion(),
       tipos_cuenta_abono: undefined,
     };
-    // Act: intentar generar el abono.
-    const operar = () => detalleBcp(filaExportacion(), config);
-    // Assert: se exige la clasificación explícita.
-    expect(operar).toThrow('tipo de cuenta');
+    // Act: serializar el abono sin mapa explícito.
+    const resultado = detalleBcp(fila, config);
+    // Assert: SUELDO y AHORROS se exportan como cuenta de ahorros A.
+    expect(resultado.linea[1]).toBe(esperado);
+    expect(resultado.linea.slice(2, 16)).toBe(fila.cuenta!.slice(0, 14));
+    expect(resultado.control).toBe(BigInt(fila.cuenta!.slice(3)));
+  });
+
+  it('Debe deducir el tipo C desde CORRIENTE cuando no llega el mapa manual', () => {
+    // Arrange: cuenta corriente de 13 dígitos.
+    const fila = {
+      ...filaExportacion(),
+      cuenta: '1910000000099',
+      tipo_cuenta_sueldo: 'CORRIENTE' as const,
+    };
+    const config = {
+      ...configuracionExportacion(),
+      tipos_cuenta_abono: undefined,
+    };
+    // Act: serializar el abono.
+    const resultado = detalleBcp(fila, config);
+    // Assert: CORRIENTE se exporta como C y conserva el ancho de 13 dígitos.
+    expect(resultado.linea[1]).toBe('C');
+    expect(resultado.linea.slice(2, 15)).toBe(fila.cuenta);
+    expect(resultado.linea).toHaveLength(195);
+  });
+
+  it('Debe deducir el tipo B cuando el colaborador solo tiene CCI', () => {
+    // Arrange: no hay cuenta local, solo CCI de 20 dígitos.
+    const fila = {
+      ...filaExportacion(),
+      cuenta: null,
+      cci: '00219100000000000001',
+      tipo_cuenta_sueldo: 'AHORROS' as const,
+    };
+    const config = {
+      ...configuracionExportacion(),
+      tipos_cuenta_abono: undefined,
+    };
+    // Act: serializar el abono interbancario.
+    const resultado = detalleBcp(fila, config);
+    // Assert: sin cuenta local se usa B con el CCI y su control desde la posición 10.
+    expect(resultado.linea[1]).toBe('B');
+    expect(resultado.linea.slice(2, 18)).toBe(fila.cci.slice(0, 16));
+    expect(resultado.control).toBe(BigInt(fila.cci.slice(10)));
   });
 });
 
