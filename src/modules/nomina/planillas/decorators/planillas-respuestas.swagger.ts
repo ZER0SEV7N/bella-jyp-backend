@@ -1,6 +1,8 @@
 //src/modules/nomina/planillas/decorators/planillas-respuestas.swagger.ts
 import type { SchemaObject } from '@nestjs/swagger';
 import { estado_planilla_enum } from '@prisma/client';
+import { ColaboradorPlanillaSchema } from '@jyp/shared-contracts';
+import { esquemaContrato } from '@/common/decorators/api-contrato.decorator';
 
 const monto: SchemaObject = {
   type: 'string',
@@ -71,6 +73,19 @@ export const respuestaPlanilla: SchemaObject = {
     created_at: { type: 'string', format: 'date-time' },
     updated_at: { type: 'string', format: 'date-time' },
     deleted_at: { type: 'string', format: 'date-time', nullable: true },
+  },
+};
+
+//Detalle de planilla (PLA-M2): oculta snapshot_calculo y fuente_hash crudos y expone colaborador.
+export const respuestaPlanillaDetalle: SchemaObject = {
+  type: 'object',
+  properties: {
+    ...Object.fromEntries(
+      Object.entries(respuestaPlanilla.properties ?? {}).filter(
+        ([campo]) => !['snapshot_calculo', 'fuente_hash'].includes(campo)
+      )
+    ),
+    colaborador: esquemaContrato(ColaboradorPlanillaSchema),
   },
 };
 

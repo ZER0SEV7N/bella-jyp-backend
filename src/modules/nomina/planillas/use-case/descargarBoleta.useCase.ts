@@ -27,8 +27,8 @@ export class DescargarBoletaUseCase {
      * @throws NotFoundException si la planilla no existe.
      */
     async execute(id: string) {
-        //Se obtiene la planilla y se valida que esté en estado "CONGELADO" o "DECLARADO" y que tenga una instantánea de cálculo.
-        const planilla = await this.obtenerPlanilla.execute(id);
+        //Se obtiene la planilla completa (incluido snapshot_calculo) para reconstruir la boleta PDF.
+        const planilla = await this.obtenerPlanilla.execute(id, true);
 
         //Valida que la planilla esté en estado "CONGELADO" o "DECLARADO" y que tenga una instantánea de cálculo antes de generar el PDF de la boleta.
         if (!['CONGELADO', 'DECLARADO'].includes(planilla.estado) || !planilla.snapshot_calculo)

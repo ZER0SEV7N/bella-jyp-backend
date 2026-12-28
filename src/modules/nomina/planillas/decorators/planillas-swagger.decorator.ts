@@ -32,6 +32,7 @@ import {
   respuestaConsultaTrabajo,
   respuestaNovedad,
   respuestaPlanilla,
+  respuestaPlanillaDetalle,
   respuestaTrabajo,
 } from './planillas-respuestas.swagger';
 import { ListarNovedadesGlobalesQuerySchema } from '../schemas/listar-novedades-globales.schema';
@@ -124,9 +125,9 @@ export function ApiSwaggerObtenerPlanilla() {
     ApiOperacionDocumentada({
       summary: 'Obtener detalle de planilla',
       description:
-        'Recupera todos los conceptos calculados, versión, estado, metadatos de validación y la instantánea de cálculo de una planilla no eliminada.',
+        'Recupera todos los conceptos calculados, versión, estado, metadatos de validación y el objeto explícito colaborador (nombre_completo, nro_documento, cargo, area, regimen_pension, asignacion_familiar). No expone snapshot_calculo ni fuente_hash crudos.',
       roles: operadores,
-      respuesta: respuestaPlanilla,
+      respuesta: respuestaPlanillaDetalle,
     })
   );
 }
