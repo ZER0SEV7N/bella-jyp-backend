@@ -12,8 +12,8 @@ import {
   CrearJornadaSchema,
   JornadaDetalleSchema,
   JornadaResumenSchema,
-  ListarJornadasQuerySchema,
 } from '@jyp/shared-contracts';
+import { ListarJornadasLocalQuerySchema } from '../schemas/listar-jornadas.schema';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger';
@@ -90,15 +90,25 @@ export function ApiSwaggerCrearJornada() {
  */
 export function ApiSwaggerListarJornada() {
   return applyDecorators(
-    ApiContratoQuery(ListarJornadasQuerySchema),
+    ApiContratoQuery(ListarJornadasLocalQuerySchema),
     ApiOperacionDocumentada({
       summary: 'Listar jornadas laborales',
       description:
-        'Lista jornadas no eliminadas ordenadas por fecha de creación descendente, con filtros por búsqueda, área, turno, modalidad, duración y estado activo, e incluye conteo de empleados activos y áreas vinculadas.',
+        'Lista jornadas no eliminadas ordenadas por fecha de creación descendente, con filtros por búsqueda, área, turno, modalidad, duración, estado activo y `admitida_por_asistencia` (`true`/`false`). Cada fila incluye `admitida_por_asistencia` y `motivos_no_admitida` calculados con la misma regla del motor de asistencia (JOR-M1), además del conteo de empleados activos y áreas vinculadas.',
       roles: ROLES_LECTURA,
       respuesta: {
         type: 'array',
-        items: esquemaContrato(JornadaResumenSchema),
+        items: {
+          ...esquemaContrato(JornadaResumenSchema),
+          properties: {
+            ...(esquemaContrato(JornadaResumenSchema).properties ?? {}),
+            admitida_por_asistencia: { type: 'boolean' },
+            motivos_no_admitida: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+          },
+        },
       },
       paginada: true,
     })
