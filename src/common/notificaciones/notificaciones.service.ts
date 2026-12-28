@@ -4,8 +4,9 @@ import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '@/common/cls/redis.constants';
 import type { AlertaGlobal } from './gateways/notificaciones.gateway';
-import { ListarNotificacionesUseCase } from './use-cases/listarNotificaciones.useCase';
+import { ListarNotificacionesUseCase, type NotificacionConLectura } from './use-cases/listarNotificaciones.useCase';
 import { PublicarAlertaGlobalUseCase } from './use-cases/publicarAlertaGlobal.useCase';
+import { MarcarNotificacionesLeidasUseCase, type ResultadoLecturaNotificaciones } from './use-cases/marcarNotificacionesLeidas.useCase';
 
 /**
  * Servicio fachada de notificaciones que coordina los casos de uso de listado y publicación de alertas globales.
@@ -19,23 +20,41 @@ export type Notificacion = AlertaGlobal & { id: string; timestamp: string };
 export class NotificacionesService {
     private readonly listarUseCase: ListarNotificacionesUseCase;
     private readonly publicarUseCase: PublicarAlertaGlobalUseCase;
+    private readonly marcarLeidasUseCase: MarcarNotificacionesLeidasUseCase;
 
     constructor(
         @Inject(REDIS_CLIENT) private readonly redis: Redis,
         private readonly eventos: EventEmitter2,
         @Optional() listarUseCase?: ListarNotificacionesUseCase,
         @Optional() publicarUseCase?: PublicarAlertaGlobalUseCase,
+        @Optional() marcarLeidasUseCase?: MarcarNotificacionesLeidasUseCase,
     ) {
         this.listarUseCase = listarUseCase ?? new ListarNotificacionesUseCase(this.redis);
         this.publicarUseCase = publicarUseCase ?? new PublicarAlertaGlobalUseCase(this.redis, this.eventos);
+        this.marcarLeidasUseCase = marcarLeidasUseCase ?? new MarcarNotificacionesLeidasUseCase(this.redis);
     }
 
     /**
      * Lista las notificaciones recientes para un rol específico (últimas 50 dentro de 90 días).
      * @param rol - Rol de usuario para el cual se desean listar las notificaciones.
+     * @param usuarioId - Usuario autenticado para calcular `leida` (COM-M6).
      */
-    async listar(rol: string): Promise<Notificacion[]> {
-        return this.listarUseCase.execute(rol);
+    async listar(rol: string, usuarioId?: string | null): Promise<NotificacionConLectura[]> {
+        return this.listarUseCase.execute(rol, usuarioId);
+    }
+
+    /**
+     * Marca como leídas las notificaciones del usuario hasta la fecha indicada (COM-M6).
+     * @param usuarioId - Usuario autenticado dueño de la marca de lectura.
+     * @param hasta - Fecha ISO límite; por defecto ahora.
+     * @param rol - Rol del usuario para contar las notificaciones marcadas.
+     */
+    async marcarLeidas(
+        usuarioId: string,
+        hasta?: string | null,
+        rol?: string | null,
+    ): Promise<ResultadoLecturaNotificaciones> {
+        return this.marcarLeidasUseCase.execute(usuarioId, hasta, rol);
     }
 
     /**
