@@ -11,6 +11,7 @@ describe('PlanillasController', () => {
   const descargarBoleta = { execute: jest.fn() };
   const congelarPlanilla = { execute: jest.fn() };
   const declararPlanilla = { execute: jest.fn() };
+  const declararPeriodoPlanillas = { execute: jest.fn() };
   const controller = new PlanillasController(
     solicitarGeneracionPlanillas as never,
     consultarTrabajoPlanillas as never,
@@ -18,7 +19,8 @@ describe('PlanillasController', () => {
     obtenerPlanilla as never,
     descargarBoleta as never,
     congelarPlanilla as never,
-    declararPlanilla as never
+    declararPlanilla as never,
+    declararPeriodoPlanillas as never
   );
   beforeEach(() => jest.clearAllMocks());
   it('Debe validar generar: conserva los parámetros y el resultado del caso de uso', async () => {
@@ -312,5 +314,43 @@ describe('PlanillasController', () => {
     );
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
+  });
+
+  it('Debe validar declararPeriodo: delega el período y el actor al caso de uso (PLA-M9)', async () => {
+    // Arrange: cuerpo con período y actor autenticado.
+    const dto = { periodo: '2026-09' };
+    const req = {
+      user: {
+        id: '019a0000-0002-7000-8000-000000000003',
+        rol: 'CONTADOR',
+      },
+      ip: '127.0.0.1',
+    };
+    const esperado = { periodo: '2026-09', declaradas: 2, fallidas: [] };
+    declararPeriodoPlanillas.execute.mockResolvedValue(esperado);
+
+    // Act: ejecutar el método público del controlador.
+    const resultado = await controller.declararPeriodo(
+      dto as never,
+      req as never
+    );
+
+    // Assert: se delegan el período y el actor de la solicitud.
+    expect(declararPeriodoPlanillas.execute).toHaveBeenCalledWith(
+      dto,
+      actorSolicitud(req)
+    );
+    expect(resultado).toEqual(esperado);
+  });
+
+  it('Debe exponer declarar período solo a CONTADOR y ADMIN (PLA-M9)', () => {
+    // Arrange: metadatos del decorador @Roles del método.
+    const roles = Reflect.getMetadata(
+      'roles',
+      PlanillasController.prototype.declararPeriodo
+    );
+
+    // Act y Assert: los dos roles autorizados quedan declarados en el handler.
+    expect(roles).toEqual(['CONTADOR', 'ADMIN']);
   });
 });

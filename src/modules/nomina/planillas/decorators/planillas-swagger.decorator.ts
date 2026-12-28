@@ -10,6 +10,8 @@ import {
 import {
   CongelarPlanillaSchema,
   CrearNovedadPlanillaSchema,
+  DeclaracionPeriodoPlanillasResponseSchema,
+  DeclararPeriodoPlanillasSchema,
   DetalleAsistenciaQuerySchema,
   GenerarPlanillasSchema,
   ListarPlanillasSchema,
@@ -105,13 +107,30 @@ export function ApiSwaggerListarPlanillas() {
     ApiOperacionDocumentada({
       summary: 'Listar planillas por período',
       description:
-        'Devuelve el resumen paginado de planillas activas del período ordenado por colaborador, con totales monetarios y nombre completo.',
+        'Devuelve el resumen paginado de planillas activas del período ordenado por apellido y nombre del colaborador, con totales monetarios, versión y fecha de actualización. Filtra por búsqueda en nombre, apellido o documento, estado y empleado.',
       roles: operadores,
       respuesta: {
         type: 'array',
         items: esquemaContrato(PlanillaResumenSchema),
       },
       paginada: true,
+    })
+  );
+}
+
+/**
+ * Documenta `POST /api/v1/nomina/planillas/declarar-periodo`.
+ */
+export function ApiSwaggerDeclararPeriodoPlanillas() {
+  return applyDecorators(
+    ApiContratoBody(DeclararPeriodoPlanillasSchema),
+    ApiOperacionDocumentada({
+      summary: 'Declarar planillas congeladas del período',
+      description:
+        'Declara en una sola transacción auditada todas las planillas CONGELADO del período. Cada planilla se diagnostica con PLA-F11 (VALIDADOR_INACTIVO, SNAPSHOT_FALTANTE o ASISTENCIA_MODIFICADA) y los cambios concurrentes de versión (PLANILLA_VERSION); las fallidas se devuelven con su código sin abortar el lote.',
+      roles: ['CONTADOR', 'ADMIN'],
+      status: 200,
+      respuesta: esquemaContrato(DeclaracionPeriodoPlanillasResponseSchema),
     })
   );
 }
