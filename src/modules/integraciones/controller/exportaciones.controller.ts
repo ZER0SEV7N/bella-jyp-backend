@@ -27,10 +27,12 @@ import {
 } from '@/common/utils/actor-operacion.util';
 import { CrearTrabajoIntegracionUseCase } from '../use-cases/crearTrabajoIntegracion.useCase';
 import { ConsultarTrabajoIntegracionUseCase } from '../use-cases/consultarTrabajoIntegracion.useCase';
+import { ReintentarTrabajoIntegracionUseCase } from '../use-cases/reintentarTrabajoIntegracion.useCase';
 import {
   ApiSwaggerDescargarArchivoExportacion,
   ApiSwaggerEstadoTrabajoExportacion,
   ApiSwaggerExportacionesController,
+  ApiSwaggerReintentarTrabajoExportacion,
   ApiSwaggerSolicitarExportacion,
 } from '../decorators/exportaciones-swagger.decorator';
 
@@ -46,7 +48,8 @@ import {
 export class ExportacionesController {
   constructor(
     private readonly crear: CrearTrabajoIntegracionUseCase,
-    private readonly consultar: ConsultarTrabajoIntegracionUseCase
+    private readonly consultar: ConsultarTrabajoIntegracionUseCase,
+    private readonly reintentarTrabajo: ReintentarTrabajoIntegracionUseCase
   ) {}
 
   /**
@@ -103,6 +106,21 @@ export class ExportacionesController {
   @Get('trabajos/:id')
   estado(@Param('id', ParseUUIDPipe) id: string) {
     return this.consultar.execute(id);
+  }
+
+  /**
+   * Endpoint de reintento manual de un trabajo FALLIDO o colgado en PROCESANDO (INT-F1).
+   * @Post /api/v1/integraciones/trabajos/:id/reintentar
+   * @roles ADMIN
+   * @param id - ID del trabajo de integración a reintentar.
+   * @returns Resumen del trabajo reiniciado en estado PENDIENTE.
+   */
+  @ApiSwaggerReintentarTrabajoExportacion()
+  @Post('trabajos/:id/reintentar')
+  @HttpCode(200)
+  @Roles('ADMIN')
+  reintentar(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reintentarTrabajo.execute(id);
   }
 
   /**

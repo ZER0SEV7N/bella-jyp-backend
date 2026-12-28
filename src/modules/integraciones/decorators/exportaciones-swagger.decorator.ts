@@ -73,6 +73,27 @@ export function ApiSwaggerEstadoTrabajoExportacion() {
 }
 
 /**
+ * Documenta `POST /api/v1/integraciones/trabajos/:id/reintentar` (INT-F1).
+ */
+export function ApiSwaggerReintentarTrabajoExportacion() {
+  return applyDecorators(
+    ApiIdentificador(),
+    ApiOperacionDocumentada({
+      summary: 'Reintentar un trabajo de integración',
+      description:
+        'Solo ADMIN. Reintenta un trabajo en estado FALLIDO o colgado en PROCESANDO: lo devuelve a PENDIENTE, limpia la ejecución previa y reinicia `intentos` a 0 para que el despachador lo envíe de nuevo a n8n. Responde 404 si no existe y 409 si su estado no admite reintento.',
+      roles: ['ADMIN'],
+      respuesta: esquemaContrato(ResumenTrabajoIntegracionSchema),
+    }),
+    ApiResponse({
+      status: 409,
+      description:
+        'El trabajo no está FALLIDO ni PROCESANDO o cambió de estado antes del reintento.',
+    })
+  );
+}
+
+/**
  * Documenta `GET /api/v1/integraciones/trabajos/:id/archivos/:nombre`.
  */
 export function ApiSwaggerDescargarArchivoExportacion() {

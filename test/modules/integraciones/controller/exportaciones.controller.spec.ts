@@ -6,9 +6,11 @@ import 'reflect-metadata';
 describe('ExportacionesController', () => {
   const crear = { execute: jest.fn() };
   const consultar = { execute: jest.fn(), archivo: jest.fn() };
+  const reintentar = { execute: jest.fn() };
   const controller = new ExportacionesController(
     crear as never,
-    consultar as never
+    consultar as never,
+    reintentar as never
   );
   beforeEach(() => jest.clearAllMocks());
   it('Debe validar solicitar: conserva los parámetros y el resultado del caso de uso', async () => {
@@ -81,6 +83,20 @@ describe('ExportacionesController', () => {
     // Assert: conservar el error para que el filtro HTTP lo traduzca.
     await expect(operacion).rejects.toBe(error);
   });
+  it('Debe delegar el reintento manual de un trabajo al caso de uso (INT-F1)', async () => {
+    // Arrange
+    const id = '019a0000-0001-7000-8000-000000000001';
+    const esperado = { id, estado: 'PENDIENTE' };
+    reintentar.execute.mockResolvedValue(esperado);
+
+    // Act
+    const resultado = await controller.reintentar(id);
+
+    // Assert
+    expect(reintentar.execute).toHaveBeenCalledWith(id);
+    expect(resultado).toEqual(esperado);
+  });
+
   it('Debe validar archivo: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const id = '019a0000-0001-7000-8000-000000000001';
