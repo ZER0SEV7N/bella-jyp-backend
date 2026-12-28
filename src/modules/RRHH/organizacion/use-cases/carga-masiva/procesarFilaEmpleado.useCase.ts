@@ -21,6 +21,8 @@ import {
   type EmpleadoExistenteCarga,
 } from './helpers/actualizar-empleado-carga.helper';
 import { resolverApellidos } from '@/modules/RRHH/common/apellidos.helper';
+import { obtenerErrorRangoSalarial } from '@/modules/RRHH/common/validar-rango-salarial.helper';
+import type { cargo } from '@prisma/client';
 
 interface CamposEmpleadoCarga {
   nombre: string;
@@ -43,6 +45,29 @@ interface CamposEmpleadoCarga {
   jornada_id: string | null;
   fecha_inicio: Date;
   asig_familiar: boolean;
+}
+
+/**
+ * Valida el sueldo de la fila contra el rango del cargo (ORG-M1): en altas nuevas usa el sueldo
+ * de la fila; en existentes sin ficha financiera también, y si ya tiene ficha solo cuando cambia
+ * el cargo (se valida el sueldo vigente del legajo contra el cargo nuevo).
+ *
+ * @param existente - Empleado existente con su ficha financiera mínima, o `null` si es alta.
+ * @param fila - Fila de carga masiva pre-validada.
+ * @param cargo - Cargo resuelto del contexto.
+ */
+function validarSueldoCargaMasiva(
+  existente: EmpleadoExistenteCarga | null,
+  fila: CargaMasivaFilaDTO,
+  cargo: cargo
+): void {
+  const sueldoExistente = existente?.dato_financiero?.sueldo_basico;
+  if (existente && existente.cargo_id === cargo.id && sueldoExistente != null)
+    return;
+  const sueldoAValidar =
+    sueldoExistente != null ? Number(sueldoExistente) : fila.sueldo_basico;
+  const errorRango = obtenerErrorRangoSalarial(sueldoAValidar, cargo);
+  if (errorRango) throw new Error(errorRango);
 }
 
 /**
@@ -153,12 +178,15 @@ export class ProcesarFilaEmpleadoUseCase {
           estado_laboral: true,
           deleted_at: true,
           activo: true,
-          dato_financiero: { select: { id: true, id_tipo_afp: true } },
+          dato_financiero: {
+            select: { id: true, id_tipo_afp: true, sueldo_basico: true },
+          },
         },
       });
       const clasificacion = clasificarEmpleadoCarga(existente);
       if (clasificacion === 'cesado')
         throw new Error(mensajeEmpleadoCesado(nroDoc));
+      validarSueldoCargaMasiva(existente, fila, cargo);
 
       if (!existente) {
         await this.crearEmpleado(tx, fila, contexto, {

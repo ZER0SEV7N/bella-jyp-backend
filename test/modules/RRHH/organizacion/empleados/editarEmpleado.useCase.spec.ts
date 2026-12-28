@@ -32,6 +32,7 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     estado_empleado: { findUnique: jest.fn() },
     asistencia_jornada: { count: jest.fn() },
     historial_planillas: { count: jest.fn() },
+    dato_financiero: { findUnique: jest.fn() },
   };
 
   //Identificador mockeado de un empleado para las pruebas
@@ -255,6 +256,76 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         },
       });
       expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar el cambio de cargo si el sueldo vigente queda fuera del rango nuevo (ORG-M1)', async () => {
+      // Arrange: el empleado cambia a un cargo con rango 2000-3000 y su sueldo es 1500.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.cargo.findUnique.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve(
+            where.id === 'cargo-uuid-2'
+              ? {
+                  id: 'cargo-uuid-2',
+                  id_area: 'area-uuid-1',
+                  sueldo_minimo: 2000,
+                  sueldo_maximo: 3000,
+                }
+              : { id: 'cargo-uuid-1', id_area: 'area-uuid-1' }
+          )
+      );
+      mockPrisma.dato_financiero.findUnique.mockResolvedValue({
+        sueldo_basico: 1500,
+      });
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        cargo_id: 'cargo-uuid-2',
+      });
+
+      // Assert
+      await expect(operacion).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.dato_financiero.findUnique).toHaveBeenCalledWith({
+        where: { empleado_id: idEmpleado },
+        select: { sueldo_basico: true },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe permitir el cambio de cargo si el sueldo vigente está dentro del rango nuevo (ORG-M1)', async () => {
+      // Arrange: el empleado cambia a un cargo con rango 2000-3000 y su sueldo es 2500.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.cargo.findUnique.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        id_area: 'area-uuid-1',
+        sueldo_minimo: 2000,
+        sueldo_maximo: 3000,
+      });
+      mockPrisma.dato_financiero.findUnique.mockResolvedValue({
+        sueldo_basico: 2500,
+      });
+      mockPrisma.empleados.update.mockResolvedValue({
+        ...empleadoActual,
+        cargo_id: 'cargo-uuid-2',
+      });
+
+      // Act
+      await useCase.execute(idEmpleado, { cargo_id: 'cargo-uuid-2' });
+
+      // Assert
+      expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ cargo_id: 'cargo-uuid-2' }),
+        })
+      );
     });
 
     it('Debe bloquear el cambio de fecha_inicio si existen planillas congeladas o declaradas (EMP-F7)', async () => {

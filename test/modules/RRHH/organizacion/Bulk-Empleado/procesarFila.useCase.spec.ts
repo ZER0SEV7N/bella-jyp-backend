@@ -366,6 +366,75 @@ describe('ProcesarFilaEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       );
     });
 
+    it('Debe rechazar el alta masiva si el sueldo está fuera del rango del cargo (ORG-M1)', async () => {
+      // Arrange: el cargo del contexto tiene rango 1130-3000 y la fila envía 5000.
+      const contexto = crearContexto({
+        cargo: new Map([
+          [
+            'area-uuid-1::desarrollador',
+            {
+              id: 'cargo-uuid-1',
+              nombre: 'Desarrollador',
+              activo: true,
+              sueldo_minimo: 1130,
+              sueldo_maximo: 3000,
+            },
+          ],
+        ]),
+      });
+
+      // Act y Assert
+      await expect(
+        useCase.execute(
+          { ...mockFilaBase, sueldo_basico: 5000 },
+          'job-rango',
+          contexto
+        )
+      ).rejects.toThrow('El sueldo debe estar entre S/ 1130 y S/ 3000');
+      expect(mockPrismaService.empleados.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.dato_financiero.create).not.toHaveBeenCalled();
+    });
+
+    it('Debe validar el sueldo vigente contra el cargo nuevo al cambiar de cargo en carga masiva (ORG-M1)', async () => {
+      // Arrange: el empleado cambia a un cargo con rango 4000-6000 y su sueldo vigente es 3500.
+      mockPrismaService.empleados.findUnique.mockResolvedValue({
+        ...empleadoActivoExistente,
+        dato_financiero: {
+          id: 'df-existente',
+          id_tipo_afp: null,
+          sueldo_basico: 3500,
+        },
+      });
+      const contexto = crearContexto({
+        cargo: new Map([
+          [
+            'area-uuid-1::desarrollador',
+            { id: 'cargo-uuid-1', nombre: 'Desarrollador', activo: true },
+          ],
+          [
+            'area-uuid-1::gerente',
+            {
+              id: 'cargo-uuid-2',
+              nombre: 'Gerente',
+              activo: true,
+              sueldo_minimo: 4000,
+              sueldo_maximo: 6000,
+            },
+          ],
+        ]),
+      });
+
+      // Act y Assert
+      await expect(
+        useCase.execute(
+          { ...mockFilaBase, cargo: 'Gerente' },
+          'job-cargo-rango',
+          contexto
+        )
+      ).rejects.toThrow('El sueldo debe estar entre S/ 4000 y S/ 6000');
+      expect(mockPrismaService.empleados.update).not.toHaveBeenCalled();
+    });
+
     it('Debe rechazar la fila si faltan nombre o apellido requeridos por el contrato', async () => {
       // Arrange
       const mockFila: CargaMasivaFilaDTO = {

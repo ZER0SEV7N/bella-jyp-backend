@@ -61,6 +61,38 @@ describe('validarCatalogosFilaCarga - CMA-F2/F3', () => {
     ]);
   });
 
+  it('Debe rechazar sueldo_basico fuera del rango salarial del cargo (ORG-M1)', () => {
+    // Arrange: el cargo existe con rango 1130-3000 y la fila paga menos del mínimo.
+    const contexto = {
+      ...contextoBase,
+      cargo: new Map([
+        [
+          'area-1::desarrollador',
+          {
+            id: 'cargo-1',
+            nombre: 'Desarrollador',
+            sueldo_minimo: 1130,
+            sueldo_maximo: 3000,
+          },
+        ],
+      ]),
+    } as unknown as ContextoCatalogosCargaMasiva;
+
+    // Act
+    const errores = validarCatalogosFilaCarga(
+      { ...filaBase, sueldo_basico: 1000 } as CargaMasivaFilaDTO,
+      contexto
+    );
+
+    // Assert
+    expect(errores).toEqual([
+      expect.objectContaining({
+        columna: 'sueldo_basico',
+        mensaje: expect.stringContaining('entre S/ 1130 y S/ 3000'),
+      }),
+    ]);
+  });
+
   it('Debe rechazar jornada, AFP y bancos inexistentes', () => {
     // Arrange
     const fila = {

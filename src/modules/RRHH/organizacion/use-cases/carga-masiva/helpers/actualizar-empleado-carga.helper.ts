@@ -9,7 +9,11 @@ export interface EmpleadoExistenteCarga {
   estado_laboral: string;
   deleted_at: Date | null;
   activo: boolean;
-  dato_financiero: { id: string; id_tipo_afp: string | null } | null;
+  dato_financiero: {
+    id: string;
+    id_tipo_afp: string | null;
+    sueldo_basico?: Prisma.Decimal | number | null;
+  } | null;
 }
 
 export interface DatosActualizacionExistente {

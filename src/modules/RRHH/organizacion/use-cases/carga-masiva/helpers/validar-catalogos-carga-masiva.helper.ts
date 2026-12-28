@@ -1,4 +1,5 @@
 import type { CargaMasivaFilaDTO } from '@jyp/shared-contracts';
+import { obtenerErrorRangoSalarial } from '@/modules/RRHH/common/validar-rango-salarial.helper';
 import type { ContextoCatalogosCargaMasiva } from './catalogos-carga-masiva.helper';
 
 /** Error de catálogo detectado en una fila antes de confirmar la carga masiva. */
@@ -26,20 +27,30 @@ function validarCatalogosOrganizacion(
   }
 
   const area = contexto.area.get(data.area.trim().toLowerCase());
+  const cargo = area
+    ? contexto.cargo.get(`${area.id}::${data.cargo.trim().toLowerCase()}`)
+    : undefined;
   if (!area) {
     errores.push({
       columna: 'area',
       valor_recibido: data.area,
       mensaje: `El área '${data.area}' no existe en la base de datos.`,
     });
-  } else if (
-    !contexto.cargo.has(`${area.id}::${data.cargo.trim().toLowerCase()}`)
-  ) {
+  } else if (!cargo) {
     errores.push({
       columna: 'cargo',
       valor_recibido: data.cargo,
       mensaje: `El cargo '${data.cargo}' no existe en el área '${data.area}'.`,
     });
+  } else {
+    //ORG-M1: el sueldo básico debe respetar el rango configurado en el cargo.
+    const errorRango = obtenerErrorRangoSalarial(data.sueldo_basico, cargo);
+    if (errorRango)
+      errores.push({
+        columna: 'sueldo_basico',
+        valor_recibido: data.sueldo_basico,
+        mensaje: errorRango,
+      });
   }
 
   const jornada = data.jornada?.trim();

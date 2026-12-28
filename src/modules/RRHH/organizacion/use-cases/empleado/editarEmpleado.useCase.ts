@@ -15,6 +15,7 @@ import {
 import { verificarDocumentoUnico } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
 import { resolverApellidosEdicion } from '@/modules/RRHH/common/apellidos.helper';
 import { validarEntidadesEmpleado } from './helper/validacionesEmpleado';
+import { validarSueldoCargo } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
 
 /**
  * Caso de uso para editar un empleado en el módulo de RRHH.
@@ -114,6 +115,20 @@ export class EditarEmpleadoUseCase {
       cargo_id: empleado.cargo_id,
       jornada_id: empleado.jornada_id,
     });
+
+    //ORG-M1: al cambiar el cargo, el sueldo vigente debe seguir dentro del rango del cargo nuevo.
+    if (payload.cargo_id && payload.cargo_id !== empleado.cargo_id) {
+      const financiero = await this.prisma.dato_financiero.findUnique({
+        where: { empleado_id: id },
+        select: { sueldo_basico: true },
+      });
+      if (financiero?.sueldo_basico != null)
+        await validarSueldoCargo(
+          this.prisma,
+          payload.cargo_id,
+          Number(financiero.sueldo_basico)
+        );
+    }
 
     const apellidos = resolverApellidosEdicion(payload, {
       apellido: empleado.apellido,
