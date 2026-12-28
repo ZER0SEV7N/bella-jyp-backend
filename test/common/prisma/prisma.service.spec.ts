@@ -1,6 +1,7 @@
 //test/common/prisma/prisma.service.spec.ts
 //Pruebas unitarias para el servicio de Prisma
 import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { ClsService } from 'nestjs-cls';
 
@@ -56,22 +57,21 @@ function obtenerPrimerPayloadAuditoria(
 //Mock del middleware de auditoría para simular su comportamiento durante las pruebas
 let mockAuditMiddleware: AuditMiddlewareFn;
 
-//Cliente transaccional simulado que entrega el mock de $transaction (AUD-F2).
-//Se declara con `var` porque el factory de `jest.mock` se ejecuta antes de inicializar los `let`.
-var mockTxAuditoria: {
-  audit_log: { create: jest.Mock };
-  dummy_table: { findUnique: jest.Mock };
-};
-
 //Mockear los modulos externos de conexion antes de ejecutar las pruebas unitarias
 jest.mock('@prisma/client', () => {
+  //Cliente transaccional simulado que entrega el mock de $transaction (AUD-F2).
+  const txAuditoria = {
+    audit_log: { create: jest.fn().mockResolvedValue({}) },
+    dummy_table: { findUnique: jest.fn() },
+  };
   class MockPrismaClient {
+    static __txAuditoria = txAuditoria;
     $connect = jest.fn();
     $disconnect = jest.fn();
     $transaction = jest.fn((callback?: unknown) => {
       if (typeof callback === 'function')
-        return (callback as (tx: typeof mockTxAuditoria) => Promise<unknown>)(
-          mockTxAuditoria
+        return (callback as (tx: typeof txAuditoria) => Promise<unknown>)(
+          txAuditoria
         );
       return Promise.resolve([]);
     });
@@ -111,10 +111,6 @@ jest.mock('@prisma/client', () => {
         },
       ],
     },
-  };
-  mockTxAuditoria = {
-    audit_log: { create: jest.fn().mockResolvedValue({}) },
-    dummy_table: { findUnique: jest.fn() },
   };
   return { PrismaClient: MockPrismaClient, Prisma: { dmmf } };
 });
@@ -463,7 +459,15 @@ describe('PrismaService', () => {
 
     it('Debe escribir la auditoría con el cliente tx dentro de una transacción interactiva (AUD-F2)', async () => {
       // Arrange: el mock de $transaction entrega un cliente transaccional con su propio audit_log.
-      mockTxAuditoria.audit_log.create.mockClear();
+      const txAuditoria = (
+        PrismaClient as unknown as {
+          __txAuditoria: {
+            audit_log: { create: jest.Mock };
+            dummy_table: { findUnique: jest.Mock };
+          };
+        }
+      ).__txAuditoria;
+      txAuditoria.audit_log.create.mockClear();
       const mockQuery = jest.fn().mockResolvedValue({ id: 'reg-1' });
       let resultado: unknown;
 
@@ -486,7 +490,7 @@ describe('PrismaService', () => {
 
       // Assert: el registro se escribe en tx y no en el cliente base.
       expect(resultado).toEqual({ id: 'reg-1' });
-      expect(mockTxAuditoria.audit_log.create).toHaveBeenCalledWith(
+      expect(txAuditoria.audit_log.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ tabla_afectada: 'dummy_table' }),
         })
