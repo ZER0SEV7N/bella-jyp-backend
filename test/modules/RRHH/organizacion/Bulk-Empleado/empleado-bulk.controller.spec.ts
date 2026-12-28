@@ -76,7 +76,8 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
       // Assert
       expect(mockConsultarUseCase.execute).toHaveBeenCalledWith(
         'job-123',
-        'user-uuid-123'
+        'user-uuid-123',
+        { pagina: 1, limite: 100 }
       );
       expect(result.data).toEqual(mockStatus);
       expect(result).toHaveProperty('timestamp');
@@ -171,7 +172,8 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
       expect(mockValidarUseCase.execute).toHaveBeenCalledWith(
         'empleados.csv',
         'text/csv',
-        mockFileData.file
+        mockFileData.file,
+        { pagina: 1, limite: 100 }
       );
       expect(result.status).toBe(HttpStatus.OK);
       expect(result.data).toEqual(mockReporte);
@@ -206,7 +208,8 @@ describe('EmpleadoBulkController - Pruebas Unitarias de Endpoints HTTP', () => {
       expect(mockValidarUseCase.execute).toHaveBeenCalledWith(
         'nomina.xlsx',
         mockFileData.mimetype,
-        mockFileData.file
+        mockFileData.file,
+        { pagina: 1, limite: 100 }
       );
       expect(result.status).toBe(HttpStatus.OK);
     });

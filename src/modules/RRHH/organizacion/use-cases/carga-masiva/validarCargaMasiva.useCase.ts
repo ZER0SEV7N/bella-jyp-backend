@@ -1,63 +1,35 @@
 //src/modules/RRHH/organizacion/use-cases/carga-masiva/validarCargaMasiva.useCase.ts
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
-import type { CargaMasivaFilaDTO } from '@jyp/shared-contracts';
 import { CargaMasivaFilaSchema } from '@jyp/shared-contracts';
 import { Readable } from 'node:stream';
 import { mapearFilaRaw, mapearCsvBuffer, mapearExcelBuffer } from './helpers/mapeador.helpers';
 import {
   clasificarEmpleadoCarga,
   mensajeEmpleadoCesado,
-  type ClasificacionFilaCarga,
 } from './helpers/clasificacion-carga.helper';
 import { prepararCatalogosCargaMasiva } from './helpers/catalogos-carga-masiva.helper';
 import { validarCatalogosFilaCarga } from './helpers/validar-catalogos-carga-masiva.helper';
 import { MAX_FILAS_CARGA_MASIVA } from './helpers/limites-carga-masiva.constants';
 import { agregarErroresFilaCarga } from './helpers/errores-prevalidacion-carga.helper';
+import {
+  paginarErroresCarga,
+  resumirErroresCarga,
+} from './helpers/paginacion-errores-carga.helper';
+import type {
+  ErrorPreValidacionDetalle,
+  FilaFormateada,
+  FilaValidaCargaMasiva,
+  ReportePreValidacion,
+  ResumenClasificacionCargaMasiva,
+} from './helpers/tipos-prevalidacion-carga.helper';
 
-/**
- * interfaz de error detectado en una fila durante la pre-validación de la carga masiva.
- */
-export interface ErrorPreValidacionDetalle {
-  fila: number; //Número de fila en el archivo (1-indexado)
-  columna: string; //Nombre de la columna donde ocurrió el error
-  valor_recibido: any; //Valor recibido en la fila
-  mensaje: string; //Mensaje de error descriptivo
-  clasificacion?: ClasificacionFilaCarga; //Clasificación cuando la fila fue rechazada por estado del colaborador
-}
-
-/**
- * Fila válida de la carga masiva marcada con su clasificación contra la base de datos.
- */
-export interface FilaValidaCargaMasiva extends CargaMasivaFilaDTO {
-  clasificacion: Exclude<ClasificacionFilaCarga, 'cesado'>;
-}
-
-/**
- * Conteo de filas clasificadas durante la pre-validación.
- */
-export interface ResumenClasificacionCargaMasiva {
-  nuevo: number;
-  existe: number;
-  cesado: number;
-}
-
-/**
- * Interfaz de resultado de la pre-validación de la carga masiva.
- */
-export interface ReportePreValidacion {
-  total_filas: number; //Número total de filas procesadas
-  filas_validas: number; //Número de filas que pasaron la validación
-  filas_invalidas: number; //Número de filas que fallaron la validación
-  errores_detalle: ErrorPreValidacionDetalle[]; //Lista de errores detectados
-  filas_validas_data: FilaValidaCargaMasiva[]; //Lista de filas válidas clasificadas para procesamiento posterior
-  resumen_clasificacion: ResumenClasificacionCargaMasiva; //Conteo explícito de filas nuevo/existe/cesado
-}
-
-interface FilaFormateada {
-  numeroFila: number;
-  data: CargaMasivaFilaDTO;
-}
+export type {
+  ErrorPreValidacionDetalle,
+  FilaValidaCargaMasiva,
+  ReportePreValidacion,
+  ResumenClasificacionCargaMasiva,
+} from './helpers/tipos-prevalidacion-carga.helper';
 
 /**
  * Caso de uso para realizar la PRE-VALIDACIÓN (Dry Run) de un archivo Excel (.xlsx) o CSV.
@@ -79,9 +51,15 @@ export class ValidarCargaMasivaUseCase {
    * @param filename - Nombre del archivo.
    * @param mimeType - Tipo MIME del archivo.
    * @param stream - Flujo de datos del archivo.
-   * @returns Reporte de pre-validación con la clasificación de cada fila.
+   * @param opciones - Paginación de errores (`pagina` y `limite`, por defecto 1 y 100).
+   * @returns Reporte de pre-validación con la clasificación de cada fila y errores paginados.
    */
-  async execute(filename: string, mimeType: string, stream: Readable): Promise<ReportePreValidacion> {
+  async execute(
+    filename: string,
+    mimeType: string,
+    stream: Readable,
+    opciones: { pagina?: number; limite?: number } = {}
+  ): Promise<ReportePreValidacion> {
     this.logger.log(`Iniciando pre-validación de archivo masivo: ${filename} (${mimeType})...`);
 
     const bufferCompleto = await this.leerBuffer(stream);
@@ -95,12 +73,21 @@ export class ValidarCargaMasivaUseCase {
 
     const { errores, filasValidas, resumenClasificacion } =
       await this.validarFilas(filasSanitizadasRaw);
+    //CMA-M2: se conserva el total real y el resumen por causa; los detalles se paginan.
+    const { errores: erroresPagina, paginacion } = paginarErroresCarga(
+      errores,
+      opciones.pagina ?? 1,
+      opciones.limite ?? 100
+    );
 
     return {
       total_filas: filasSanitizadasRaw.length,
       filas_validas: filasValidas.length,
       filas_invalidas: new Set(errores.map((error) => error.fila)).size,
-      errores_detalle: errores,
+      total_errores: errores.length,
+      resumen_errores: resumirErroresCarga(errores),
+      paginacion_errores: paginacion,
+      errores_detalle: erroresPagina,
       filas_validas_data: filasValidas,
       resumen_clasificacion: resumenClasificacion,
     };

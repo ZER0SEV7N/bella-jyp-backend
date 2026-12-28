@@ -1,7 +1,7 @@
 //src/modules/RRHH/controller/empleado-bulk.controller.ts
 //Controlador para manejar la carga masiva de empleados desde un archivo CSV
 //Importaciones necesarias para el controlador
-import {Controller, Post, Req, Res, UseGuards, BadRequestException, HttpStatus, Get, Param, Body, ParseUUIDPipe } from '@nestjs/common';
+import {Controller, Post, Req, Res, UseGuards, BadRequestException, HttpStatus, Get, Param, Body, ParseUUIDPipe, Query } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
@@ -52,13 +52,20 @@ export class EmpleadoBulkController {
   @ApiSwaggerGetBulkStatus()
   @Get(':jobId')
   @Roles('ADMIN', 'RRHH')
-  async getBulkStatus(@Param('jobId', ParseUUIDPipe) jobId: string) {
+  async getBulkStatus(
+    @Param('jobId', ParseUUIDPipe) jobId: string,
+    @Query('pagina_errores') paginaErrores?: string,
+    @Query('limite_errores') limiteErrores?: string
+  ) {
     //Obtener el ID del usuario desde el contexto CLS para asegurar que solo el usuario que inició la carga pueda consultar su estado
     const usuarioId = this.cls.get(CLS_USER_ID);
     if (!jobId) throw new BadRequestException('El parámetro jobId es obligatorio.');
 
-    //Consultar el estado del job de carga masiva utilizando el caso de uso correspondiente
-    const status = await this.consultarEstadoCargaMasiva.execute(jobId, usuarioId);
+    //Consultar el estado del job de carga masiva con errores paginados (CMA-M2)
+    const status = await this.consultarEstadoCargaMasiva.execute(jobId, usuarioId, {
+      pagina: this.parsearEntero(paginaErrores, 1),
+      limite: this.parsearEntero(limiteErrores, 100),
+    });
 
     return {
       data: status,
@@ -76,7 +83,11 @@ export class EmpleadoBulkController {
   @Post('validar')
   @ApiSwaggerValidateBulk()
   @Roles('ADMIN', 'RRHH')
-  async validateBulk(@Req() request: FastifyRequest) {
+  async validateBulk(
+    @Req() request: FastifyRequest,
+    @Query('pagina_errores') paginaErrores?: string,
+    @Query('limite_errores') limiteErrores?: string
+  ) {
     if (!request.isMultipart()) throw new BadRequestException('El formato de la petición debe ser multipart/form-data.');
 
     const data = await request.file();
@@ -90,7 +101,11 @@ export class EmpleadoBulkController {
     const reporte = await this.validarCargaMasiva.execute(
       data.filename,
       data.mimetype,
-      data.file
+      data.file,
+      {
+        pagina: this.parsearEntero(paginaErrores, 1),
+        limite: this.parsearEntero(limiteErrores, 100),
+      }
     );
 
     return {
@@ -136,6 +151,12 @@ export class EmpleadoBulkController {
    * @roles ADMIN, RRHH
    * @returns Un archivo CSV con la estructura necesaria para la carga masiva de empleados.
    */
+  /** Convierte un parámetro de paginación a entero positivo o devuelve el valor por defecto. */
+  private parsearEntero(valor: string | undefined, porDefecto: number): number {
+    const numero = Number(valor);
+    return Number.isInteger(numero) && numero > 0 ? numero : porDefecto;
+  }
+
   @Get('plantilla')
   @ApiSwaggerDownloadTemplate()
   @Roles('ADMIN', 'RRHH')
