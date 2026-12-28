@@ -39,6 +39,7 @@ import {
 } from './planillas-respuestas.swagger';
 import { ListarNovedadesGlobalesQuerySchema } from '../schemas/listar-novedades-globales.schema';
 import { DeclararPlanillaSchema } from '../schemas/declarar-planilla.schema';
+import { ListarDesembolsosQuerySchema } from '../schemas/listar-desembolsos.schema';
 
 const operadores = ['ADMIN', 'CONTADOR', 'ASISTENTE'];
 const contador = ['CONTADOR'];
@@ -295,25 +296,52 @@ export function ApiSwaggerAnularDesembolso() {
  */
 export function ApiSwaggerListarAdelantosPendientesDesembolso() {
   return applyDecorators(
+    ApiContratoQuery(ListarDesembolsosQuerySchema),
     ApiOperacionDocumentada({
-      summary: 'Listar adelantos aprobados pendientes de desembolso',
+      summary: 'Listar adelantos pendientes y entregas de desembolso',
       description:
-        'Devuelve las solicitudes de ADELANTO_SUELDO aprobadas sin desembolso, con colaborador y monto, para que el contador registre el egreso.',
+        'Devuelve de forma paginada los adelantos de sueldo aprobados filtrados por estado (`POR_PAGAR` por defecto o `ENTREGADO`), período de descuento y búsqueda multi-palabra sin tildes del colaborador. En los entregados incluye fecha de entrega, referencia, mes de descuento, usuario registrador y trazabilidad de anulación PLA-F16.',
       roles: contador,
+      paginada: true,
       respuesta: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            id: { type: 'string', format: 'uuid' },
-            codigo: { type: 'string' },
-            empleado_id: { type: 'string', format: 'uuid' },
-            colaborador: { type: 'string' },
-            nro_documento: { type: 'string' },
-            monto: { type: 'string', nullable: true },
-            fecha_limite: { type: 'string', format: 'date', nullable: true },
-            created_at: { type: 'string', format: 'date-time' },
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          codigo: { type: 'string' },
+          empleado_id: { type: 'string', format: 'uuid' },
+          colaborador: { type: 'string' },
+          nro_documento: { type: 'string' },
+          monto: { type: 'string', nullable: true },
+          fecha_limite: { type: 'string', format: 'date', nullable: true },
+          created_at: { type: 'string', format: 'date-time' },
+          estado: { type: 'string', enum: ['POR_PAGAR', 'ENTREGADO'] },
+          desembolso_id: { type: 'string', format: 'uuid', nullable: true },
+          fecha_entrega: { type: 'string', format: 'date-time', nullable: true },
+          referencia: { type: 'string', nullable: true },
+          periodo_descuento: { type: 'string', nullable: true },
+          usuario_id: { type: 'string', format: 'uuid', nullable: true },
+          registrado_por: {
+            type: 'object',
+            nullable: true,
+            properties: {
+              id: { type: 'string', format: 'uuid', nullable: true },
+              email: { type: 'string', nullable: true },
+              nombre_completo: { type: 'string' },
+            },
           },
+          desembolsado_en: { type: 'string', format: 'date-time', nullable: true },
+          anulado: { type: 'boolean' },
+          anulado_en: { type: 'string', format: 'date-time', nullable: true },
+          anulado_por: {
+            type: 'object',
+            nullable: true,
+            properties: {
+              id: { type: 'string', format: 'uuid', nullable: true },
+              email: { type: 'string', nullable: true },
+              nombre_completo: { type: 'string' },
+            },
+          },
+          motivo_anulacion: { type: 'string', nullable: true },
         },
       },
     })

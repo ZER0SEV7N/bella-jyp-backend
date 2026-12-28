@@ -75,4 +75,27 @@ describe('DesembolsosPlanillaController', () => {
     );
     expect(resultado).toEqual(esperado);
   });
+
+  it('Debe delegar el listado de desembolsos con filtros y paginación (PLA-M12)', async () => {
+    // Arrange
+    const query = {
+      estado: 'ENTREGADO',
+      periodo_descuento: '2026-12',
+      search: 'Ana',
+      page: 2,
+      limit: 10,
+    };
+    const esperado = {
+      data: [],
+      meta: { total: 0, page: 2, limit: 10, totalPages: 0 },
+    };
+    listarAdelantosPendientes.execute.mockResolvedValue(esperado);
+
+    // Act
+    const resultado = await controller.listarPendientes(query as never);
+
+    // Assert
+    expect(listarAdelantosPendientes.execute).toHaveBeenCalledWith(query);
+    expect(resultado).toBe(esperado);
+  });
 });

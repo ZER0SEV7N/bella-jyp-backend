@@ -7,12 +7,16 @@ import type { SolicitudAutenticada } from '@/common/utils/actor-operacion.util';
 import { actorSolicitud } from '@/common/utils/actor-operacion.util';
 import type { RegistrarDesembolsoDto } from '@jyp/shared-contracts';
 import { RegistrarDesembolsoSchema } from '@jyp/shared-contracts';
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiSwaggerPlanillasController, ApiSwaggerListarAdelantosPendientesDesembolso, ApiSwaggerRegistrarDesembolso, ApiSwaggerAnularDesembolso } from '../decorators/planillas-swagger.decorator';
 import { RegistrarDesembolsoUseCase } from '../use-case/desembolso/registrarDesembolso.useCase';
 import { ListarAdelantosPendientesDesembolsoUseCase } from '../use-case/desembolso/listarAdelantosPendientesDesembolso.useCase';
 import { AnularDesembolsoUseCase } from '../use-case/desembolso/anularDesembolso.useCase';
 import { AnularDesembolsoSchema, type AnularDesembolsoDto } from '../schemas/anular-desembolso.schema';
+import {
+    ListarDesembolsosQuerySchema,
+    type ListarDesembolsosQueryDto,
+} from '../schemas/listar-desembolsos.schema';
 
 /**
  * Controlador para manejar las operaciones de desembolso de planillas.
@@ -32,14 +36,18 @@ export class DesembolsosPlanillaController {
     ) {}
 
     /**
-     * Endpoint para listar los adelantos aprobados que aún no tienen desembolso (PLA-F9).
-     * @returns Una promesa que resuelve con los adelantos pendientes de desembolso.
+     * Endpoint para listar adelantos pendientes de desembolso y entregas registradas (PLA-F9/PLA-M12).
+     * @param query - Filtros estado (`POR_PAGAR` | `ENTREGADO`), periodo_descuento, search y paginación.
+     * @returns Página de adelantos con trazabilidad de entrega y anulación.
      */
     @Get()
     @ApiSwaggerListarAdelantosPendientesDesembolso()
     @Roles('CONTADOR')
-    listarPendientes() {
-        return this.listarAdelantosPendientes.execute();
+    listarPendientes(
+        @Query(new ZodValidationPipe(ListarDesembolsosQuerySchema))
+        query: ListarDesembolsosQueryDto
+    ) {
+        return this.listarAdelantosPendientes.execute(query);
     }
 
     /**
