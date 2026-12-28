@@ -5,7 +5,7 @@ import {
   OnModuleDestroy,
   Logger,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import 'dotenv/config';
@@ -21,6 +21,10 @@ import {
   resolverAfectadoAuditoria,
   type AfectadoAuditoria,
 } from '@/modules/core/audit/helpers/resolver-afectado-auditoria.helper';
+import {
+  ejecutarEnTransaccionAuditoria,
+  obtenerClienteTransaccionAuditoria,
+} from './contexto-transaccion-auditoria.util';
 
 /**
  * Tablas excluidas de la extensión de auditoría para evitar recursión o ruido técnico.
@@ -129,16 +133,25 @@ export class PrismaService
       afectado_tipo: string | null;
       afectado_id: string | null;
     }
-    const getModelClient = (model: string): PrismaModelDelegate =>
-      (this as unknown as Record<string, PrismaModelDelegate>)[model];
-    const createAuditLog = (data: AuditLogPayload): Promise<unknown> =>
-      (
+    const getModelClient = (model: string): PrismaModelDelegate => {
+      const cliente =
+        obtenerClienteTransaccionAuditoria() ??
+        (this as unknown as Prisma.TransactionClient);
+      return (cliente as unknown as Record<string, PrismaModelDelegate>)[model];
+    };
+    const createAuditLog = (data: AuditLogPayload): Promise<unknown> => {
+      //AUD-F2: dentro de una transacción interactiva la auditoría usa el mismo cliente `tx`.
+      const clienteTransaccional = obtenerClienteTransaccionAuditoria();
+      if (clienteTransaccional)
+        return clienteTransaccional.audit_log.create({ data: data as never });
+      return (
         this as unknown as {
           audit_log: {
             create: (args: { data: AuditLogPayload }) => Promise<unknown>;
           };
         }
       ).audit_log.create({ data });
+    };
     const buscarEmpleadoDeDerechohabiente = async (
       derechohabienteId: string
     ): Promise<string | null> => {
@@ -337,6 +350,28 @@ export class PrismaService
         },
       },
     });
+
+    //AUD-F2: expone el cliente `tx` a la extensión de auditoría durante cada transacción interactiva.
+    const ejecutarTransaccion = extendedClient.$transaction?.bind(extendedClient);
+    if (typeof ejecutarTransaccion === 'function') {
+      const transaccionConAuditoria = (
+        arg: unknown,
+        options?: unknown
+      ): Promise<unknown> => {
+        if (typeof arg !== 'function')
+          return ejecutarTransaccion(arg as never, options as never) as Promise<unknown>;
+        return ejecutarTransaccion(
+          (tx: Prisma.TransactionClient) =>
+            ejecutarEnTransaccionAuditoria(tx, () =>
+              (arg as (cliente: Prisma.TransactionClient) => Promise<unknown>)(tx)
+            ),
+          options as never
+        ) as Promise<unknown>;
+      };
+      Object.assign(extendedClient, {
+        $transaction: transaccionConAuditoria,
+      });
+    }
 
     //Inyectar los métodos de ciclo de vida de NestJS en el cliente extendido para que se ejecuten correctamente
     Object.assign(extendedClient, {
