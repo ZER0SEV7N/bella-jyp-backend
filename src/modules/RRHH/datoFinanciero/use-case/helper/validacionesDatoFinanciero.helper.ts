@@ -1,7 +1,8 @@
 //src/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper.ts
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
-import { Prisma, regimen_salud_enum } from '@prisma/client';
+import { regimen_salud_enum } from '@prisma/client';
+import { validarRangoSalarialCargo } from '@/modules/RRHH/common/validar-rango-salarial.helper';
 
 /**
  * Valida que el régimen de salud pertenezca al enum vigente del modelo (FIN-F4).
@@ -131,7 +132,6 @@ export async function validarSueldoCargo(
     });
   }
 
-  const sueldo = new Prisma.Decimal(sueldoBasico);
   const cargoSueldo = await prisma.cargo.findFirst({
     where: {
       id: idCargo,
@@ -151,25 +151,5 @@ export async function validarSueldoCargo(
     });
   }
 
-  const { sueldo_minimo: sueldoMinimo, sueldo_maximo: sueldoMaximo } =
-    cargoSueldo;
-  const debajoDelMinimo = sueldoMinimo != null && sueldo.lt(sueldoMinimo);
-  const encimaDelMaximo = sueldoMaximo != null && sueldo.gt(sueldoMaximo);
-
-  if (debajoDelMinimo || encimaDelMaximo) {
-    let detail: string;
-    if (sueldoMinimo != null && sueldoMaximo != null) {
-      detail = `El sueldo debe estar entre S/ ${Number(sueldoMinimo)} y S/ ${Number(sueldoMaximo)} para este cargo.`;
-    } else if (sueldoMinimo != null) {
-      detail = `El sueldo debe ser al menos S/ ${Number(sueldoMinimo)} para este cargo.`;
-    } else {
-      detail = `El sueldo no debe superar S/ ${Number(sueldoMaximo)} para este cargo.`;
-    }
-
-    throw new BadRequestException({
-      title: 'Sueldo fuera de rango',
-      detail,
-      campo: 'sueldo_basico',
-    });
-  }
+  validarRangoSalarialCargo(sueldoBasico, cargoSueldo);
 }

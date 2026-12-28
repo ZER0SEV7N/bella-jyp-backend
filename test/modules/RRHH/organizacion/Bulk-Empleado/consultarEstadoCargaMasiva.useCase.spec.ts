@@ -70,8 +70,58 @@ describe('ConsultarEstadoCargaMasivaUseCase', () => {
       },
     });
 
-    //Verificamos que el resultado retornado sea el correcto
-    expect(result).toEqual(mockJobResult);
+    //Verificamos que el resultado retornado normalice los errores y agregue su total/resumen (CMA-M2)
+    expect(result).toEqual({
+      ...mockJobResult,
+      errores_detalle: [],
+      total_errores: 0,
+      resumen_errores: [],
+      paginacion_errores: {
+        pagina: 1,
+        limite: 100,
+        total: 0,
+        total_paginas: 1,
+      },
+    });
+  });
+
+  it('Debe paginar los errores del job y resumirlos por causa (CMA-M2)', async () => {
+    // Arrange: el job guardó tres errores de dos causas distintas.
+    mockPrisma.cargaMasivaJob.findFirst.mockResolvedValue({
+      id: 'job-1',
+      estado: 'COMPLETADO',
+      total_registros: 3,
+      procesados: 0,
+      fallidos: 3,
+      errores_detalle: [
+        { Dni: '1', causa: 'Documento duplicado' },
+        { Dni: '2', causa: 'Documento duplicado' },
+        { Dni: '3', causa: 'Sueldo fuera de rango' },
+      ],
+      updated_at: new Date(),
+    });
+
+    // Act
+    const resultado = await useCase.execute('job-1', 'user-1', {
+      pagina: 2,
+      limite: 2,
+    });
+
+    // Assert
+    expect(resultado.total_errores).toBe(3);
+    expect(resultado.resumen_errores).toEqual([
+      { causa: 'Documento duplicado', cantidad: 2 },
+      { causa: 'Sueldo fuera de rango', cantidad: 1 },
+    ]);
+    expect(resultado.errores_detalle).toEqual([
+      { Dni: '3', causa: 'Sueldo fuera de rango' },
+    ]);
+    expect(resultado.paginacion_errores).toEqual({
+      pagina: 2,
+      limite: 2,
+      total: 3,
+      total_paginas: 2,
+    });
   });
 
   it('Debe lanzar NotFoundException si el job no existe o no pertenece al usuario', async () => {

@@ -195,6 +195,9 @@ export const TABLAS_AUDITORIA_NOMINA: Record<string, TablaAuditoriaConfig> = {
       periodo_descuento: texto('Período de descuento'),
       referencia: texto('Referencia'),
       usuario_id: referencia('Registrado por', 'usuario'),
+      anulado_en: fechaHora('Fecha de anulación'),
+      anulado_por: referencia('Anulado por', 'usuario'),
+      motivo_anulacion: texto('Motivo de anulación'),
     },
     resumen: {
       CREACION:

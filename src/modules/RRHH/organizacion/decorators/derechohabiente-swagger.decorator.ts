@@ -109,7 +109,7 @@ export function ApiSwaggerSubirSustentoDerechohabiente() {
     ApiOperacionDocumentada({
       summary: 'Subir sustento documental de derechohabiente',
       description:
-        'Recibe un formulario `multipart/form-data` con un archivo PDF o Word (`.pdf`, `.doc`, `.docx`, máx. 5 MB), verifica que el derechohabiente exista y no esté eliminado (404), guarda el archivo en `archivos/derechohabientes` y registra el sustento como vigente.',
+        'Recibe un formulario `multipart/form-data` con un archivo PDF o Word (`.pdf`, `.doc`, `.docx`, máx. 5 MB), verifica que el derechohabiente exista y no esté eliminado (404), guarda el archivo en `archivos/derechohabientes`, marca como no vigente el sustento previo activo del mismo tipo y registra el nuevo sustento como vigente dentro de la misma transacción.',
       roles: ROLES_DERECHOHABIENTE,
       status: 201,
       respuesta: {

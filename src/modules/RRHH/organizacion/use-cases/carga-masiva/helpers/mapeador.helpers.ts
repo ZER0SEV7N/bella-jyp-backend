@@ -41,6 +41,8 @@ export function mapearFilaRaw(filaRaw: Record<string, any>): Record<string, any>
     nro_documento: nroDoc,
     nombre: (filaRaw.nombre || filaRaw.nombres || '').toString().trim() || undefined,
     apellido: (filaRaw.apellido || filaRaw.apellidos || '').toString().trim() || undefined,
+    apellido_paterno: (filaRaw.apellido_paterno || filaRaw.primer_apellido || '').toString().trim() || undefined,
+    apellido_materno: (filaRaw.apellido_materno || filaRaw.segundo_apellido || '').toString().trim() || undefined,
     sexo: (filaRaw.sexo || filaRaw.genero || '').toString().trim() || undefined,
     estado_civil: (filaRaw.estado_civil || filaRaw.civil || '').toString().trim() || undefined,
     fecha_nacimiento: (filaRaw.fecha_nacimiento || filaRaw.fec_nac || filaRaw.fecha_nac || filaRaw.cumpleanios || '').toString().trim() || undefined,

@@ -82,6 +82,7 @@ export const TABLAS_AUDITORIA_RRHH: Record<string, TablaAuditoriaConfig> = {
       renovado: booleano('Renovado'),
       observacion: texto('Observación'),
       url: texto('Archivo del contrato'),
+      archivo_subido_at: fechaHora('Fecha de subida del PDF'),
       deleted_at: fechaHora('Fecha de baja'),
     },
     resumen: {

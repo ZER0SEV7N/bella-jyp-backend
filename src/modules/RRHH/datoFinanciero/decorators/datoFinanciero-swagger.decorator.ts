@@ -5,10 +5,8 @@ import {
   ApiIdentificador,
   ApiOperacionDocumentada,
 } from '@/common/decorators/api-contrato.decorator';
-import {
-  ActualizarDatoFinancieroSchema,
-  CrearDatoFinancieroSchema,
-} from '@jyp/shared-contracts';
+import { CrearDatoFinancieroSchema } from '@jyp/shared-contracts';
+import { ActualizarDatoFinancieroLocalSchema } from '../schemas/actualizar-dato-financiero.schema';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger';
@@ -61,6 +59,11 @@ export function ApiSwaggerObtenerDatoFinanciero() {
           tipo_comision: {
             type: 'string',
             enum: ['FLUJO', 'MIXTA'],
+            nullable: true,
+          },
+          afp_fecha_filiacion: {
+            type: 'string',
+            format: 'date',
             nullable: true,
           },
           sueldo_basico: { type: 'number' },
@@ -134,11 +137,11 @@ export function ApiSwaggerCrearDatoFinanciero() {
 export function ApiSwaggerActualizarDatoFinanciero() {
   return applyDecorators(
     ApiIdentificador('idEmpleado'),
-    ApiContratoBody(ActualizarDatoFinancieroSchema),
+    ApiContratoBody(ActualizarDatoFinancieroLocalSchema),
     ApiOperacionDocumentada({
       summary: 'Actualizar ficha financiera (Step-Up Auth)',
       description:
-        'Actualiza la ficha financiera previa verificación Argon2 de `password_confirmacion` del usuario autenticado (401 si falla). Valida entidades foráneas y coherencia del régimen previsional y re-encripta cuentas y CCI con AES-256-GCM.',
+        'Actualiza la ficha financiera previa verificación Argon2 de `password_confirmacion` del usuario autenticado (401 si falla). Valida entidades foráneas y coherencia del régimen previsional, re-encripta cuentas y CCI con AES-256-GCM y guarda `afp_fecha_filiacion` (FIN-M1) en el legajo dentro de la misma transacción.',
       roles: ROLES_ACTUALIZACION,
       respuesta: respuestaMutacionDatoFinanciero,
     })

@@ -5,13 +5,14 @@ import { RolesGuard } from '@/common/guards/roles.guard';
 import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import type { SolicitudAutenticada } from '@/common/utils/actor-operacion.util';
 import { actorSolicitud } from '@/common/utils/actor-operacion.util';
-import type { CongelarPlanillaDto, GenerarPlanillasDto, ListarPlanillasDto } from '@jyp/shared-contracts';
-import { CongelarPlanillaSchema, GenerarPlanillasSchema, ListarPlanillasSchema } from '@jyp/shared-contracts';
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import type { CongelarPlanillaDto, DeclararPeriodoPlanillasDto, GenerarPlanillasDto, ListarPlanillasDto } from '@jyp/shared-contracts';
+import { CongelarPlanillaSchema, DeclararPeriodoPlanillasSchema, GenerarPlanillasSchema, ListarPlanillasSchema } from '@jyp/shared-contracts';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ApiSwaggerCongelarPlanilla, ApiSwaggerConsultarTrabajoPlanillas, ApiSwaggerDeclararPlanilla, ApiSwaggerDescargarBoleta, ApiSwaggerGenerarPlanillas, ApiSwaggerListarPlanillas, ApiSwaggerObtenerPlanilla, ApiSwaggerPlanillasController } from '../decorators/planillas-swagger.decorator';
+import { ApiSwaggerCongelarPlanilla, ApiSwaggerConsultarTrabajoPlanillas, ApiSwaggerDeclararPeriodoPlanillas, ApiSwaggerDeclararPlanilla, ApiSwaggerDescargarBoleta, ApiSwaggerGenerarPlanillas, ApiSwaggerListarPlanillas, ApiSwaggerObtenerPlanilla, ApiSwaggerPlanillasController } from '../decorators/planillas-swagger.decorator';
 import { CongelarPlanillaUseCase } from '../use-case/planillas/congelarPlanilla.useCase';
 import { DeclararPlanillaUseCase } from '../use-case/planillas/declararPlanilla.useCase';
+import { DeclararPeriodoPlanillasUseCase } from '../use-case/planillas/declararPeriodoPlanillas.useCase';
 import { ConsultarTrabajoPlanillasUseCase } from '../use-case/planillas/consultarJobPlanillas.useCase';
 import { DescargarBoletaUseCase } from '../use-case/descargarBoleta.useCase';
 import { ListarPlanillasUseCase } from '../use-case/planillas/listarPlanilla.useCase';
@@ -32,6 +33,7 @@ import {
  * - GET /api/v1/nomina/planillas: Lista las planillas existentes según filtros opcionales.
  * - GET /api/v1/nomina/planillas/:id: Obtiene los detalles de una planilla específica.
  * - GET /api/v1/nomina/planillas/:id/boleta: Descarga la boleta de pago de una planilla específica.
+ * - POST /api/v1/nomina/planillas/declarar-periodo: Declara en una transacción todas las planillas CONGELADO del período.
  * - POST /api/v1/nomina/planillas/:id/congelar: Congela una planilla para su validación final (solo para contadores).
  * Cada endpoint delega la lógica de negocio a su respectivo caso de uso, que encapsula las reglas y operaciones necesarias.
  * La validación de los datos de entrada se realiza mediante esquemas Zod y pipes de validación personalizados.
@@ -48,7 +50,8 @@ export class PlanillasController {
         private readonly obtenerPlanilla: ObtenerPlanillaUseCase, 
         private readonly descargarBoleta: DescargarBoletaUseCase,
         private readonly congelarPlanilla: CongelarPlanillaUseCase,
-        private readonly declararPlanilla: DeclararPlanillaUseCase
+        private readonly declararPlanilla: DeclararPlanillaUseCase,
+        private readonly declararPeriodoPlanillas: DeclararPeriodoPlanillasUseCase
     ) {}
 
     /**
@@ -158,6 +161,25 @@ export class PlanillasController {
     @Roles('CONTADOR')
     congelar(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(CongelarPlanillaSchema)) dto: CongelarPlanillaDto, @Req() req: SolicitudAutenticada) {
         return this.congelarPlanilla.execute(id, dto, actorSolicitud(req));
+    }
+
+    /**
+     * Endpoint para declarar en una transacción todas las planillas CONGELADO del período (PLA-M9).
+     * @Post /api/v1/nomina/planillas/declarar-periodo
+     * @roles 'CONTADOR', 'ADMIN' - Solo el contador o el administrador pueden declarar el período.
+     * @param dto - Período a declarar en formato `YYYY-MM`.
+     * @param req - Solicitud autenticada que contiene el actor de la operación.
+     * @returns Período, cantidad declarada y detalle de fallidas con su código PLA-F11.
+     */
+    @Post('declarar-periodo')
+    @HttpCode(HttpStatus.OK)
+    @Roles('CONTADOR', 'ADMIN')
+    @ApiSwaggerDeclararPeriodoPlanillas()
+    declararPeriodo(
+        @Body(new ZodValidationPipe(DeclararPeriodoPlanillasSchema)) dto: DeclararPeriodoPlanillasDto,
+        @Req() req: SolicitudAutenticada
+    ) {
+        return this.declararPeriodoPlanillas.execute(dto, actorSolicitud(req));
     }
 
     /**

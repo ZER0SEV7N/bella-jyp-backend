@@ -9,9 +9,9 @@ import type { EvaluarSolicitudDto } from '@jyp/shared-contracts';
 import {
   SOLICITUD_INCLUDE,
   obtenerSolicitudOperativa,
-  validarResponsable,
   verificarRevisorActivo,
 } from '../helpers/validacionesSolicitud.helper';
+import { validarAccionSolicitud } from '../helpers/acciones-solicitud.helper';
 import { Prisma } from '@prisma/client';
 import {
   transaccionAuditada,
@@ -47,9 +47,11 @@ export class EvaluarSolicitudUseCase {
   ) {
     //Validar que el estado proporcionado sea APROBADA o RECHAZADA
     if (dto.estado !== 'APROBADA' && dto.estado !== 'RECHAZADA')
-      throw new BadRequestException(
-        'El dictamen debe ser APROBADA o RECHAZADA.'
-      );
+      throw new BadRequestException({
+        title: 'Dictamen inválido',
+        detail: 'El dictamen debe ser APROBADA o RECHAZADA.',
+        campo: 'estado',
+      });
 
     //Si el estado es RECHAZADA, se valida que se proporcione un motivo de rechazo; de lo contrario, se permite un comentario opcional.
     const observacion = dto.observacion?.trim() ?? '';
@@ -57,23 +59,18 @@ export class EvaluarSolicitudUseCase {
       dto.estado === 'RECHAZADA' &&
       (observacion.length < 5 || observacion.length > 2000)
     )
-      throw new BadRequestException(
-        'Ingrese un motivo de rechazo de 5 a 2000 caracteres.'
-      );
+      throw new BadRequestException({
+        title: 'Observación requerida',
+        detail: 'Ingrese un motivo de rechazo de 5 a 2000 caracteres.',
+        campo: 'observacion',
+      });
 
     //Verificar que el usuario evaluador esté activo y tenga permisos para evaluar solicitudes
     await verificarRevisorActivo(this.prisma, usuarioEvaluadorId);
 
-    //Validar que la solicitud exista y esté en un estado que permita la evaluación
+    //Validar que la solicitud exista y que "aprobar" esté permitida (COM-M4)
     const solicitud = await obtenerSolicitudOperativa(this.prisma, solicitudId);
-    if (solicitud.estado !== 'PENDIENTE' && solicitud.estado !== 'EN_REVISION')
-      throw new ConflictException({
-        title: 'Solicitud finalizada',
-        detail: `La solicitud ${solicitud.codigo} se encuentra en estado ${solicitud.estado}.`,
-      });
-
-    //Validar que el usuario evaluador sea el responsable de la solicitud.
-    validarResponsable(solicitud, usuarioEvaluadorId);
+    validarAccionSolicitud(solicitud, 'aprobar', usuarioEvaluadorId);
 
     //Se intenta actualizar la solicitud con el nuevo estado y observación, manejando posibles conflictos de concurrencia.
     try {

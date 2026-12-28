@@ -67,5 +67,59 @@ describe('VerificarExpiracionContratosUseCase - Pruebas Unitarias Exhaustivas', 
       // Assert: comprobar el resultado y las interacciones.
       expect(cantidad).toBe(0);
     });
+
+    it('Debe vencer un contrato solo el día siguiente a fecha_fin según la fecha calendario de Lima', async () => {
+      // Arrange: 02:00 UTC del 15-12 sigue siendo 14-12 en Lima (21:00).
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-15T02:00:00.000Z'));
+      mockPrismaService.contratos.count.mockResolvedValue(0);
+      try {
+        // Act
+        await useCase.execute();
+
+        // Assert: el corte es 14-12-2026 y un contrato con fecha_fin 14-12 sigue vigente.
+        expect(mockPrismaService.contratos.updateMany).toHaveBeenCalledWith({
+          where: {
+            estado: 'VIGENTE',
+            fecha_fin: { lt: new Date('2026-12-14T00:00:00.000Z') },
+            deleted_at: null,
+          },
+          data: { estado: 'VENCIDO' },
+        });
+        expect(mockPrismaService.contratos.count).toHaveBeenCalledWith({
+          where: {
+            estado: 'VIGENTE',
+            fecha_fin: {
+              gte: new Date('2026-12-14T00:00:00.000Z'),
+              lte: new Date('2027-01-23T00:00:00.000Z'),
+            },
+            deleted_at: null,
+          },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('Debe vencer un contrato al iniciar el día siguiente en Lima (05:00 UTC)', async () => {
+      // Arrange: 05:00 UTC del 15-12 ya es 15-12 en Lima.
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-15T05:00:00.000Z'));
+      mockPrismaService.contratos.count.mockResolvedValue(0);
+      try {
+        // Act
+        await useCase.execute();
+
+        // Assert: el contrato con fecha_fin 14-12 pasa a VENCIDO.
+        expect(mockPrismaService.contratos.updateMany).toHaveBeenCalledWith({
+          where: {
+            estado: 'VIGENTE',
+            fecha_fin: { lt: new Date('2026-12-15T00:00:00.000Z') },
+            deleted_at: null,
+          },
+          data: { estado: 'VENCIDO' },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 });

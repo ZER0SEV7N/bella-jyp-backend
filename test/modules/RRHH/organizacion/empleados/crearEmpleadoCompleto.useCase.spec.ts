@@ -14,6 +14,7 @@ import {
   validarEntidadesEmpleado,
 } from '@/modules/RRHH/organizacion/use-cases/empleado/helper/validacionesEmpleado';
 import { CryptoUtil } from '@/common/utils/crypto.util';
+import { Prisma } from '@prisma/client';
 
 // ── Mocks de helpers y utilidades (las rutas deben coincidir con los imports del use case) ──
 jest.mock('@/modules/RRHH/common/verificacciones-rrhh.helper', () => ({
@@ -47,6 +48,8 @@ describe('CrearEmpladoCompletoUseCase', () => {
   let prisma: {
     $transaction: jest.Mock;
     empleados: { create: jest.Mock };
+    contratos: { create: jest.Mock };
+    cargo: { findFirst: jest.Mock };
     regimen_pension: { findUnique: jest.Mock };
     tipo_afp: { findUnique: jest.Mock };
     bancos: { findUnique: jest.Mock };
@@ -61,6 +64,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
       datosEmpleado?: Record<string, unknown>;
       datosFinanciero?: Record<string, unknown>;
       derechosHabientes?: Record<string, unknown>[];
+      contrato?: Record<string, unknown> | null;
     } = {}
   ) =>
     ({
@@ -110,6 +114,9 @@ describe('CrearEmpladoCompletoUseCase', () => {
         ...overrides.datosFinanciero,
       },
       derechosHabientes: overrides.derechosHabientes,
+      ...(overrides.contrato !== undefined
+        ? { contrato: overrides.contrato }
+        : {}),
     }) as unknown as CrearSchemaEmpleadoCompletoDto;
 
   const crearDerechohabiente = (vinculo: string) => ({
@@ -162,6 +169,15 @@ describe('CrearEmpladoCompletoUseCase', () => {
       empleados: {
         create: jest.fn().mockResolvedValue({ id: 'uuid-generado' }),
       },
+      contratos: {
+        create: jest.fn().mockResolvedValue({ id: 'contrato-1' }),
+      },
+      cargo: {
+        findFirst: jest.fn().mockResolvedValue({
+          sueldo_minimo: new Prisma.Decimal(1000),
+          sueldo_maximo: new Prisma.Decimal(5000),
+        }),
+      },
       vinculo_laboral: {
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'vinculo-1' }),
@@ -169,7 +185,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
       regimen_pension: {
         findUnique: jest
           .fn()
-          .mockResolvedValue({ id: REGIMEN_ID, nombre: 'ONP' }),
+          .mockResolvedValue({ id: REGIMEN_ID, nombre: 'ONP', es_afp: false }),
       },
       tipo_afp: {
         findUnique: jest
@@ -244,6 +260,8 @@ describe('CrearEmpladoCompletoUseCase', () => {
         nro_documento: '70112233',
         nombre: 'Carlos',
         apellido: 'Mendoza Pérez',
+        apellido_paterno: 'Mendoza',
+        apellido_materno: 'Pérez',
         email: 'cmendoza@empresa.pe',
         telefono: '998877665',
         direccion: 'Av. Arriola 1234',
@@ -260,6 +278,23 @@ describe('CrearEmpladoCompletoUseCase', () => {
         new Date('1995-05-15T00:00:00.000Z')
       );
       expect(data.fecha_inicio).toEqual(new Date('2026-09-01T00:00:00.000Z'));
+    });
+
+    it('Debe poblar apellidos separados en el alta completa a partir del legajo', async () => {
+      // Arrange: el mock de identidad devuelve el apellido compuesto del colaborador.
+      (encontrarIdentidad as jest.Mock).mockResolvedValue({
+        nombre: 'Carlos',
+        apellido: 'Mendoza Pérez',
+      });
+
+      // Act: ejecutar el alta completa.
+      await useCase.execute(crearDto());
+      const data = dataCreada() as unknown as Record<string, unknown>;
+
+      // Assert: apellido_paterno y apellido_materno quedan listos para AFPnet.
+      expect(data.apellido_paterno).toBe('Mendoza');
+      expect(data.apellido_materno).toBe('Pérez');
+      expect(data.apellido).toBe('Mendoza Pérez');
     });
 
     it('Debe incluir área, cargo y jornada en la respuesta', async () => {
@@ -308,6 +343,114 @@ describe('CrearEmpladoCompletoUseCase', () => {
         regimen_salud: 'ESSALUD_REGULAR',
         eps_costo_adicional: 0,
       });
+    });
+  });
+
+  // ───────────────────────────── Contrato inicial y rango salarial (EMP-F1) ─────────────────────────────
+  describe('contrato inicial y rango salarial', () => {
+    const contratoInicial = {
+      tipo_modalidad: 'PLAZO_FIJO',
+      fecha_inicio: '2026-09-01T00:00:00.000Z',
+      fecha_fin: '2026-12-31T00:00:00.000Z',
+      observacion: ' Contrato inicial ',
+    };
+
+    it('Debe crear el contrato VIGENTE dentro de la misma transacción que el empleado', async () => {
+      // Arrange y Act
+      await useCase.execute(crearDto({ contrato: contratoInicial }));
+
+      // Assert: el contrato queda enlazado al empleado dentro del callback transaccional.
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.contratos.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          empleado_id: 'uuid-generado',
+          estado: 'VIGENTE',
+          contrato_origen_id: null,
+          tipo_modalidad: 'PLAZO_FIJO',
+          fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+          fecha_fin: new Date('2026-12-31T00:00:00.000Z'),
+          observacion: 'Contrato inicial',
+          url: null,
+        }),
+      });
+    });
+
+    it('Debe mantener compatibilidad cuando el contrato inicial no se envía', async () => {
+      // Arrange y Act
+      await useCase.execute(crearDto());
+
+      // Assert: el alta sigue funcionando sin crear contrato.
+      expect(prisma.contratos.create).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar el contrato inicial con fecha_inicio posterior a fecha_fin sin abrir transacción', async () => {
+      // Arrange: contrato a plazo con rango invertido.
+      const contratoInvalido = {
+        ...contratoInicial,
+        fecha_inicio: '2027-01-15T00:00:00.000Z',
+        fecha_fin: '2026-12-31T00:00:00.000Z',
+      };
+
+      // Act y Assert
+      await expect(
+        useCase.execute(crearDto({ contrato: contratoInvalido }))
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.empleados.create).not.toHaveBeenCalled();
+      expect(prisma.contratos.create).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar el contrato inicial con modalidad fuera del catálogo', async () => {
+      // Arrange
+      const contratoInvalido = {
+        ...contratoInicial,
+        tipo_modalidad: 'INDETERMINADO',
+      };
+
+      // Act y Assert
+      await expect(
+        useCase.execute(crearDto({ contrato: contratoInvalido }))
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('Debe revertir el alta completa si falla la creación del contrato inicial', async () => {
+      // Arrange: transacción simulada con snapshot para comprobar el rollback todo o nada.
+      const almacen = { empleados: [] as unknown[] };
+      prisma.$transaction.mockImplementation(async (cb: (tx: unknown) => unknown) => {
+        const respaldo = [...almacen.empleados];
+        try {
+          return await cb(prisma);
+        } catch (error) {
+          almacen.empleados = respaldo;
+          throw error;
+        }
+      });
+      prisma.empleados.create.mockImplementation(({ data }) => {
+        almacen.empleados.push(data);
+        return Promise.resolve({ id: 'uuid-generado' });
+      });
+      prisma.contratos.create.mockRejectedValueOnce(new Error('Fallo contrato'));
+
+      // Act y Assert: el error revierte el empleado ya insertado dentro de la transacción.
+      await expect(
+        useCase.execute(crearDto({ contrato: contratoInicial }))
+      ).rejects.toThrow('Fallo contrato');
+      expect(almacen.empleados).toHaveLength(0);
+    });
+
+    it('Debe rechazar el alta completa si el sueldo básico está fuera del rango del cargo', async () => {
+      // Arrange: el cargo exige entre 3000 y 5000 y el DTO envía 2500.
+      prisma.cargo.findFirst.mockResolvedValue({
+        sueldo_minimo: new Prisma.Decimal(3000),
+        sueldo_maximo: new Prisma.Decimal(5000),
+      });
+
+      // Act y Assert
+      await expect(useCase.execute(crearDto())).rejects.toThrow(
+        BadRequestException
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
@@ -581,6 +724,7 @@ describe('CrearEmpladoCompletoUseCase', () => {
         prisma.regimen_pension.findUnique.mockResolvedValue({
           id: REGIMEN_ID,
           nombre: 'SPP - AFP',
+          es_afp: true,
         });
       });
 

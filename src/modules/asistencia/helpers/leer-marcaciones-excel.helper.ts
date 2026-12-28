@@ -65,14 +65,14 @@ function procesarFila(
   if (valores.every((v) => v === null || v === undefined || v === '')) return;
 
   //Se intenta validar la fila utilizando la función validarFilaMarcacion.
+  //ASI-M7: se conservan todos los errores; la paginación se aplica al responder.
   try {
     filas.push(validarFilaMarcacion(fila, usa1904));
   } catch (error) {
-    if (errores.length < 100)
-      errores.push({
-        fila: fila.number,
-        detalle: error instanceof Error ? error.message : 'Fila inválida.',
-      });
+    errores.push({
+      fila: fila.number,
+      detalle: error instanceof Error ? error.message : 'Fila inválida.',
+    });
   }
 }
 

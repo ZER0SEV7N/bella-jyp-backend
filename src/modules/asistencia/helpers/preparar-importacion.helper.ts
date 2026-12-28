@@ -2,6 +2,7 @@
 import type { PrismaService } from '@/common/prisma/prisma.service';
 import type { MultipartFile } from '@fastify/multipart';
 import { leerMarcacionesExcel } from './leer-marcaciones-excel.helper';
+import { resumirErroresImportacion } from './resumen-errores-importacion.helper';
 
 /**
  * Prepara la importación de marcaciones de asistencia desde un archivo Excel.
@@ -29,16 +30,23 @@ export async function prepararImportacion(prisma: PrismaService, archivo: Multip
     const porDocumento = new Map(empleados.map((e) => [e.nro_documento, e]));
 
     //Se valida que cada fila corresponda a un vínculo laboral vigente en la fecha de la marcación.
+    //ASI-M7: se conservan todos los errores; el caso de uso pagina la respuesta.
     for (const f of filas) {
         const e = porDocumento.get(f.nro_documento);
         if (!e?.fecha_inicio || f.fecha < e.fecha_inicio.toISOString().slice(0, 10) || (e.fecha_cese && f.fecha > e.fecha_cese.toISOString().slice(0, 10))) {
-            if (errores.length < 100)
-                errores.push({ fila: f.fila, detalle: 'El documento no corresponde a un vínculo laboral vigente en esa fecha.' });
+            errores.push({ fila: f.fila, detalle: 'El documento no corresponde a un vínculo laboral vigente en esa fecha.' });
         }
     }
     
-    //Se prepara la vista de importación con el hash del archivo, período, número de filas válidas y errores encontrados.
-    const vista = { archivo_hash: archivoHash, periodo, filas_validas: filas.length, errores };
+    //Se prepara la vista de importación con el hash del archivo, período, filas válidas y el total/resumen de errores.
+    const vista = {
+        archivo_hash: archivoHash,
+        periodo,
+        filas_validas: filas.length,
+        total_errores: errores.length,
+        resumen_errores: resumirErroresImportacion(errores),
+        errores,
+    };
     return { filas, empleados, porDocumento, vista };
 }
 

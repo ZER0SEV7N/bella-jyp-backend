@@ -25,11 +25,11 @@ export class AgregarTipoAfpUseCase {
     //Validar que el régimen de pensión exista y sea un sistema AFP
     const regimen = await this.prisma.regimen_pension.findUnique({
       where: { id: dto.id_regimen },
-      select: { id: true, nombre: true },
+      select: { id: true, es_afp: true },
     });
 
-    //Validar si el régimen de pensión es válido y corresponde a un sistema AFP
-    if (!regimen?.nombre.includes('AFP'))
+    //Validar si el régimen de pensión es válido y corresponde a un sistema AFP (CAT-M2)
+    if (!regimen?.es_afp)
       throw new BadRequestException({
         title: 'Régimen Inválido',
         detail:

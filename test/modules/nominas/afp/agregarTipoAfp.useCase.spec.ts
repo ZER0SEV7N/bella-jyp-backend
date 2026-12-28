@@ -33,10 +33,11 @@ describe('AgregarTipoAfpUseCase', () => {
     // Arrange: preparar el escenario y los datos de la prueba.
     const payload = { nombre: 'AFP Integra', id_regimen: 'uuid-regimen' };
 
-    // 1. El régimen existe y su nombre contiene "AFP"
+    // 1. El régimen existe y su bandera explícita es_afp es true
     mockPrisma.regimen_pension.findUnique.mockResolvedValue({
       id: 'uuid-regimen',
       nombre: 'AFP (Sistema Privado)',
+      es_afp: true,
     });
     // 2. No hay otra AFP con el mismo nombre
     mockPrisma.tipo_afp.findFirst.mockResolvedValue(null);
@@ -64,6 +65,7 @@ describe('AgregarTipoAfpUseCase', () => {
     mockPrisma.regimen_pension.findUnique.mockResolvedValue({
       id: 'uuid-regimen',
       nombre: 'ONP (Sistema Nacional)',
+      es_afp: false,
     });
 
     // Assert: comprobar el resultado y las interacciones.
@@ -86,6 +88,7 @@ describe('AgregarTipoAfpUseCase', () => {
     mockPrisma.regimen_pension.findUnique.mockResolvedValue({
       id: 'uuid-regimen',
       nombre: 'AFP',
+      es_afp: true,
     });
 
     // Encuentra un duplicado
@@ -106,11 +109,28 @@ describe('AgregarTipoAfpUseCase', () => {
     // Act: ejecutar la operación del componente.
   });
 
+  it('Debe rechazar un régimen con texto AFP si la bandera es_afp es false', async () => {
+    // Arrange: el nombre engaña, pero la bandera explícita manda (CAT-M2).
+    const payload = { nombre: 'AFP Integra', id_regimen: 'uuid-regimen' };
+    mockPrisma.regimen_pension.findUnique.mockResolvedValue({
+      id: 'uuid-regimen',
+      nombre: 'AFP (Sistema Privado)',
+      es_afp: false,
+    });
+
+    // Act y Assert
+    await expect(useCase.execute(payload as any)).rejects.toThrow(
+      BadRequestException
+    );
+    expect(mockPrisma.tipo_afp.create).not.toHaveBeenCalled();
+  });
+
   it('Debe lanzar InternalServerErrorException si la base de datos falla al guardar', async () => {
     // Arrange: preparar el escenario y los datos de la prueba.
     mockPrisma.regimen_pension.findUnique.mockResolvedValue({
       id: 'uuid-regimen',
       nombre: 'AFP',
+      es_afp: true,
     });
     mockPrisma.tipo_afp.findFirst.mockResolvedValue(null);
     mockPrisma.tipo_afp.create.mockRejectedValue(new Error('DB Error'));

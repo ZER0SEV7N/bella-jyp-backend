@@ -26,6 +26,8 @@ COPY --from=tareas /opt/jyp/node_modules /opt/jyp/node_modules
 COPY --from=tareas /opt/jyp/dist /opt/jyp/dist
 COPY --from=tareas /opt/jyp/src/modules/nomina/planillas/fonts /opt/jyp/dist/modules/nomina/planillas/fonts
 COPY n8n/tareas /opt/jyp/n8n/tareas
+COPY n8n/workflows /opt/jyp/n8n/workflows
+COPY n8n/importar-workflow.cjs /opt/jyp/n8n/importar-workflow.cjs
 RUN mkdir -p /files && chown -R node:node /files /opt/jyp
 USER node
 

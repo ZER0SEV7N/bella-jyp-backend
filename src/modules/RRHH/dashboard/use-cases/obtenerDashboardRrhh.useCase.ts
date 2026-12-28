@@ -20,9 +20,9 @@ import { obtenerCumpleanosDashboard } from '../helpers/dashboard-cumpleanos.help
 import { obtenerContratosAlertasDashboard } from '../helpers/dashboard-contratos.helper';
 import { obtenerSolicitudesTramiteDashboard } from '../helpers/dashboard-solicitudes.helper';
 import type {
-  DashboardSemanaQueryDto,
-  DashboardSemanaResponseDto,
-} from '../dashboard-semana.schema';
+  DashboardRrhhQueryDto,
+  DashboardRrhhResponseDto,
+} from '@jyp/shared-contracts';
 
 /**
  * Caso de uso para construir el resumen integral del dashboard de RRHH.
@@ -45,8 +45,8 @@ export class ObtenerDashboardRrhhUseCase {
    * @throws {UnprocessableEntityException} Si el período solicitado corresponde a un mes futuro.
    */
   async execute(
-    query: DashboardSemanaQueryDto
-  ): Promise<DashboardSemanaResponseDto> {
+    query: DashboardRrhhQueryDto
+  ): Promise<DashboardRrhhResponseDto> {
     const fechas = resolverContextoFechasDashboard(query.periodo, {
       fechaReferencia: query.fecha_referencia,
       desplazamientoSemanas: query.desplazamiento_semanas,
@@ -69,7 +69,7 @@ export class ObtenerDashboardRrhhUseCase {
    */
   private async construir(
     fechas: ContextoFechasDashboard
-  ): Promise<DashboardSemanaResponseDto> {
+  ): Promise<DashboardRrhhResponseDto> {
     const [
       dotacion,
       asistenciaSemana,

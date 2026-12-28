@@ -8,6 +8,7 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
 
   const mockPrisma = {
     derechohabientes: { findMany: jest.fn() },
+    empleados: { findUnique: jest.fn() },
   };
 
   const empleadoId = '018f4a7c-9999-7000-3333-000000000002';
@@ -23,6 +24,10 @@ describe('ListarDerechohabientesUseCase - Pruebas Unitarias Exhaustivas', () => 
     useCase = module.get<ListarDerechohabientesUseCase>(
       ListarDerechohabientesUseCase
     );
+    mockPrisma.empleados.findUnique.mockResolvedValue({
+      activo: true,
+      deleted_at: null,
+    });
   });
 
   afterEach(() => jest.clearAllMocks());

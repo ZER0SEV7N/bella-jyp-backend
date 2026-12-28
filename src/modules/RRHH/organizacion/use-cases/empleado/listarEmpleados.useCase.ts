@@ -2,7 +2,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { buscarEmpleadoIdsPorBusqueda } from '@/common/utils/busqueda-normalizada.util';
 import { ListarEmpleadosQueryDto } from '@jyp/shared-contracts';
+import { calcularAccionesEmpleado } from './helper/acciones-empleado.helper';
 
 /**
  * Caso de uso para listar empleados con soporte para paginación, filtrado y búsqueda.
@@ -51,17 +53,11 @@ export class ListarEmpleadosUseCase {
       where.id = { in: ids.map((e) => e.id) };
     }
     if (query.search && query.search.trim() !== '') {
-      const search = query.search.trim();
-      where.AND = [
-        {
-          OR: [
-            { nro_documento: { contains: search, mode: 'insensitive' } },
-            { nombre: { contains: search, mode: 'insensitive' } },
-            { apellido: { contains: search, mode: 'insensitive' } },
-            { email: { contains: search, mode: 'insensitive' } },
-          ],
-        },
-      ];
+      //EMP-F5: búsqueda multi-palabra sin tildes sobre nombre, apellido, documento y correo.
+      const ids = await buscarEmpleadoIdsPorBusqueda(this.prisma, query.search, {
+        incluirEmail: true,
+      });
+      if (ids) where.id = { in: ids };
     }
 
     //Ejecución de la transacción para contar el total de empleados y obtener la lista paginada de empleados según los filtros aplicados.
@@ -109,6 +105,7 @@ export class ListarEmpleadosUseCase {
           ...e,
           nombre_completo: `${nombre} ${apellido}`.trim(),
           jornada: jornadas_asistencia[0]?.jornada ?? e.jornada,
+          acciones: calcularAccionesEmpleado(e),
         })
       ),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
@@ -157,6 +154,7 @@ export class ListarEmpleadosUseCase {
       ...empleado,
       nombre_completo: `${empleado.nombre} ${empleado.apellido}`.trim(),
       jornada: vigente?.jornada ?? empleado.jornada,
+      acciones: calcularAccionesEmpleado(empleado),
     };
   }
 }

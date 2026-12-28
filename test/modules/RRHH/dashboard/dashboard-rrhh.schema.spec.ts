@@ -1,12 +1,12 @@
-//test/modules/RRHH/dashboard/dashboard-semana.schema.spec.ts
-import { DashboardSemanaQuerySchema } from '@/modules/RRHH/dashboard/dashboard-semana.schema';
+//test/modules/RRHH/dashboard/dashboard-rrhh.schema.spec.ts
+import { DashboardRrhhQuerySchema } from '@jyp/shared-contracts';
 
 // * Pruebas unitarias (EMP-M6) del contrato de consulta del dashboard con navegación semanal.
-describe('DashboardSemanaQuerySchema', () => {
+describe('DashboardRrhhQuerySchema', () => {
   it('Debe aceptar una consulta sin parámetros para conservar la compatibilidad', () => {
     // Arrange: preparar el escenario y los datos de la prueba.
     // Act
-    const resultado = DashboardSemanaQuerySchema.safeParse({});
+    const resultado = DashboardRrhhQuerySchema.safeParse({});
 
     // Assert
     expect(resultado.success).toBe(true);
@@ -16,7 +16,7 @@ describe('DashboardSemanaQuerySchema', () => {
   it('Debe validar periodo, fecha_referencia y desplazamiento_semanas', () => {
     // Arrange: preparar el escenario y los datos de la prueba.
     // Act
-    const resultado = DashboardSemanaQuerySchema.safeParse({
+    const resultado = DashboardRrhhQuerySchema.safeParse({
       periodo: '2026-11',
       fecha_referencia: '2026-11-18',
       desplazamiento_semanas: '-1',
@@ -34,7 +34,7 @@ describe('DashboardSemanaQuerySchema', () => {
   it('Debe rechazar una fecha que no existe en el calendario', () => {
     // Arrange: preparar el escenario y los datos de la prueba.
     // Act
-    const resultado = DashboardSemanaQuerySchema.safeParse({
+    const resultado = DashboardRrhhQuerySchema.safeParse({
       fecha_referencia: '2026-02-31',
     });
 
@@ -47,19 +47,19 @@ describe('DashboardSemanaQuerySchema', () => {
     // Act: ejecutar la operación del componente.
     // Assert: comprobar el resultado y las interacciones.
     expect(
-      DashboardSemanaQuerySchema.safeParse({ desplazamiento_semanas: '1.5' })
+      DashboardRrhhQuerySchema.safeParse({ desplazamiento_semanas: '1.5' })
         .success
     ).toBe(false);
     expect(
-      DashboardSemanaQuerySchema.safeParse({ desplazamiento_semanas: '-521' })
+      DashboardRrhhQuerySchema.safeParse({ desplazamiento_semanas: '-521' })
         .success
     ).toBe(false);
     expect(
-      DashboardSemanaQuerySchema.safeParse({ desplazamiento_semanas: '521' })
+      DashboardRrhhQuerySchema.safeParse({ desplazamiento_semanas: '521' })
         .success
     ).toBe(false);
     expect(
-      DashboardSemanaQuerySchema.safeParse({ desplazamiento_semanas: 'abc' })
+      DashboardRrhhQuerySchema.safeParse({ desplazamiento_semanas: 'abc' })
         .success
     ).toBe(false);
   });
@@ -69,10 +69,10 @@ describe('DashboardSemanaQuerySchema', () => {
     // Act: ejecutar la operación del componente.
     // Assert: comprobar el resultado y las interacciones.
     expect(
-      DashboardSemanaQuerySchema.safeParse({ periodo: '2026-13' }).success
+      DashboardRrhhQuerySchema.safeParse({ periodo: '2026-13' }).success
     ).toBe(false);
     expect(
-      DashboardSemanaQuerySchema.safeParse({ periodo: 'noviembre' }).success
+      DashboardRrhhQuerySchema.safeParse({ periodo: 'noviembre' }).success
     ).toBe(false);
   });
 });

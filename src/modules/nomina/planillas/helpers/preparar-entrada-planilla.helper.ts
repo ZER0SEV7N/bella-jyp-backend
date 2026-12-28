@@ -15,6 +15,7 @@ import type { cargarHistorialPlanilla } from './historial-planilla.helper';
 import type { cargarPensionPlanilla } from './pension-planilla.helper';
 import type { cargarNovedadesPlanilla } from './novedades-planilla.helper';
 import type { cargarParametrosPlanilla } from './parametros-planilla.helper';
+import type { ConfiguracionEmpresaResuelta } from '@/modules/core/empresa/helpers/configuracion-empresa.helper';
 
 type FuentesPlanilla = Awaited<ReturnType<typeof cargarFuentesPlanilla>>;
 
@@ -217,16 +218,23 @@ export function construirCabeceraPlanilla(
 }
 
 /**
- * Construye los datos de la empresa desde las variables de entorno.
+ * Construye los datos de la empresa usando la configuración persistida y, si algún dato falta,
+ * el respaldo de las variables de entorno.
  */
 export function construirEmpresaPlanilla(
   regimenLaboral: RegimenLaboral,
-  saludMicroempresa: SaludMicroempresa
+  saludMicroempresa: SaludMicroempresa,
+  configuracion?: Pick<
+    ConfiguracionEmpresaResuelta,
+    'razon_social' | 'ruc' | 'direccion'
+  > | null
 ) {
   return {
-    nombreEmpresa: process.env.EMPRESA_NOMBRE ?? null,
-    ruc: process.env.EMPRESA_RUC ?? null,
-    direccion: process.env.EMPRESA_DIRECCION ?? null,
+    nombreEmpresa:
+      configuracion?.razon_social ?? process.env.EMPRESA_NOMBRE ?? null,
+    ruc: configuracion?.ruc ?? process.env.EMPRESA_RUC ?? null,
+    direccion:
+      configuracion?.direccion ?? process.env.EMPRESA_DIRECCION ?? null,
     regimen_laboral: regimenLaboral,
     salud_microempresa: saludMicroempresa,
   };

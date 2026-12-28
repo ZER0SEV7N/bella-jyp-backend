@@ -1,6 +1,10 @@
 //test/modules/RRHH/organizacion/empleados/editarEmpleado.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { EditarEmpleadoUseCase } from '@/modules/RRHH/organizacion/use-cases/empleado/editarEmpleado.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { EditarEmpleadoDto } from '@jyp/shared-contracts';
@@ -22,10 +26,13 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       update: jest.fn(),
     },
     area: { findUnique: jest.fn() },
-    cargo: { findUnique: jest.fn() },
+    cargo: { findUnique: jest.fn(), findFirst: jest.fn() },
     jornada: { findUnique: jest.fn() },
     tipo_documento: { findUnique: jest.fn() },
     estado_empleado: { findUnique: jest.fn() },
+    asistencia_jornada: { count: jest.fn() },
+    historial_planillas: { count: jest.fn() },
+    dato_financiero: { findUnique: jest.fn() },
   };
 
   //Identificador mockeado de un empleado para las pruebas
@@ -37,6 +44,8 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     nro_documento: '70112233',
     nombre: 'Juan',
     apellido: 'Perez',
+    apellido_paterno: 'Perez',
+    apellido_materno: '',
     area_id: 'area-uuid-1',
     cargo_id: 'cargo-uuid-1',
     jornada_id: 'jornada-uuid-1',
@@ -54,6 +63,12 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
     }).compile();
 
     useCase = module.get<EditarEmpleadoUseCase>(EditarEmpleadoUseCase);
+    mockPrisma.cargo.findFirst.mockResolvedValue({
+      id: 'cargo-uuid-1',
+      id_area: 'area-uuid-1',
+    });
+    mockPrisma.historial_planillas.count.mockResolvedValue(0);
+    mockPrisma.asistencia_jornada.count.mockResolvedValue(0);
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -115,6 +130,30 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
       );
       expect(result.nro_documento).toBe('99887766');
     });
+
+    it('Debe componer apellido y sincronizar apellidos separados al editar', async () => {
+      // Arrange: la edición envía paterno y materno separados.
+      const payload: EditarEmpleadoDto = {
+        apellido_paterno: 'Gomez',
+        apellido_materno: 'Rojas',
+      };
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.empleados.update.mockResolvedValue(empleadoActual);
+
+      // Act: ejecutar la edición de apellidos.
+      await useCase.execute(idEmpleado, payload);
+
+      // Assert: el apellido completo queda compuesto y los campos separados actualizados.
+      expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            apellido: 'Gomez Rojas',
+            apellido_paterno: 'Gomez',
+            apellido_materno: 'Rojas',
+          }) as unknown,
+        })
+      );
+    });
   });
 
   describe('Validaciones de Negocio y Excepciones', () => {
@@ -165,6 +204,177 @@ describe('EditarEmpleadoUseCase - Pruebas Unitarias Exhaustivas', () => {
         NotFoundException
       );
       expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe validar el cargo actual contra la nueva área cuando solo se envía area_id (EMP-F6)', async () => {
+      // Arrange: solo cambia el área; el cargo actual es de otra área.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.area.findUnique.mockResolvedValue({
+        id: 'area-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockResolvedValue(null);
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        area_id: 'area-uuid-2',
+      });
+
+      // Assert: se consulta el cargo actual contra el área efectiva y se rechaza.
+      await expect(operacion).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.cargo.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'cargo-uuid-1',
+          id_area: 'area-uuid-2',
+          deleted_at: null,
+        },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe validar el nuevo cargo contra el área actual cuando solo se envía cargo_id (EMP-F6)', async () => {
+      // Arrange: solo cambia el cargo; el nuevo cargo pertenece a otra área.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.cargo.findUnique.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockResolvedValue(null);
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        cargo_id: 'cargo-uuid-2',
+      });
+
+      // Assert: se consulta el cargo nuevo contra el área actual y se rechaza.
+      await expect(operacion).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.cargo.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'cargo-uuid-2',
+          id_area: 'area-uuid-1',
+          deleted_at: null,
+        },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe rechazar el cambio de cargo si el sueldo vigente queda fuera del rango nuevo (ORG-M1)', async () => {
+      // Arrange: el empleado cambia a un cargo con rango 2000-3000 y su sueldo es 1500.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.cargo.findUnique.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve(
+            where.id === 'cargo-uuid-2'
+              ? {
+                  id: 'cargo-uuid-2',
+                  id_area: 'area-uuid-1',
+                  sueldo_minimo: 2000,
+                  sueldo_maximo: 3000,
+                }
+              : { id: 'cargo-uuid-1', id_area: 'area-uuid-1' }
+          )
+      );
+      mockPrisma.dato_financiero.findUnique.mockResolvedValue({
+        sueldo_basico: 1500,
+      });
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        cargo_id: 'cargo-uuid-2',
+      });
+
+      // Assert
+      await expect(operacion).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.dato_financiero.findUnique).toHaveBeenCalledWith({
+        where: { empleado_id: idEmpleado },
+        select: { sueldo_basico: true },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe permitir el cambio de cargo si el sueldo vigente está dentro del rango nuevo (ORG-M1)', async () => {
+      // Arrange: el empleado cambia a un cargo con rango 2000-3000 y su sueldo es 2500.
+      mockPrisma.empleados.findUnique.mockResolvedValue(empleadoActual);
+      mockPrisma.cargo.findUnique.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        activo: true,
+      });
+      mockPrisma.cargo.findFirst.mockResolvedValue({
+        id: 'cargo-uuid-2',
+        id_area: 'area-uuid-1',
+        sueldo_minimo: 2000,
+        sueldo_maximo: 3000,
+      });
+      mockPrisma.dato_financiero.findUnique.mockResolvedValue({
+        sueldo_basico: 2500,
+      });
+      mockPrisma.empleados.update.mockResolvedValue({
+        ...empleadoActual,
+        cargo_id: 'cargo-uuid-2',
+      });
+
+      // Act
+      await useCase.execute(idEmpleado, { cargo_id: 'cargo-uuid-2' });
+
+      // Assert
+      expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ cargo_id: 'cargo-uuid-2' }),
+        })
+      );
+    });
+
+    it('Debe bloquear el cambio de fecha_inicio si existen planillas congeladas o declaradas (EMP-F7)', async () => {
+      // Arrange: el empleado ya tiene una planilla cerrada/declarada.
+      mockPrisma.empleados.findUnique.mockResolvedValue({
+        ...empleadoActual,
+        fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+      });
+      mockPrisma.historial_planillas.count.mockResolvedValue(1);
+
+      // Act
+      const operacion = useCase.execute(idEmpleado, {
+        fecha_inicio: '2026-08-01',
+      });
+
+      // Assert: no se actualiza y se comproban los estados cerrados.
+      await expect(operacion).rejects.toThrow(ConflictException);
+      expect(mockPrisma.historial_planillas.count).toHaveBeenCalledWith({
+        where: {
+          empleado_id: idEmpleado,
+          estado: { in: ['CONGELADO', 'DECLARADO'] },
+        },
+      });
+      expect(mockPrisma.empleados.update).not.toHaveBeenCalled();
+    });
+
+    it('Debe permitir editar fecha_inicio cuando no hay planillas cerradas', async () => {
+      // Arrange
+      mockPrisma.empleados.findUnique.mockResolvedValue({
+        ...empleadoActual,
+        fecha_inicio: new Date('2026-09-01T00:00:00.000Z'),
+      });
+      mockPrisma.empleados.update.mockResolvedValue({
+        ...empleadoActual,
+        fecha_inicio: new Date('2026-08-01T00:00:00.000Z'),
+      });
+
+      // Act
+      await useCase.execute(idEmpleado, { fecha_inicio: '2026-08-01' });
+
+      // Assert
+      expect(mockPrisma.historial_planillas.count).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.empleados.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            fecha_inicio: expect.any(Date),
+          }) as unknown,
+        })
+      );
     });
 
     it('Debe capturar errores inesperados y lanzar InternalServerErrorException', async () => {

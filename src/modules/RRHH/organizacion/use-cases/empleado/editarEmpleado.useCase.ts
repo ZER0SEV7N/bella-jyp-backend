@@ -1,9 +1,11 @@
 //src/modules/RRHH/use-cases/empleado/editarEmpleado.useCase.ts
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { estado_planilla_enum } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { EditarEmpleadoDto } from '@jyp/shared-contracts';
 import {
@@ -11,7 +13,9 @@ import {
   sanitizarFecha,
 } from '@/common/utils/transformacion.util';
 import { verificarDocumentoUnico } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
+import { resolverApellidosEdicion } from '@/modules/RRHH/common/apellidos.helper';
 import { validarEntidadesEmpleado } from './helper/validacionesEmpleado';
+import { validarSueldoCargo } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
 
 /**
  * Caso de uso para editar un empleado en el módulo de RRHH.
@@ -56,6 +60,37 @@ export class EditarEmpleadoUseCase {
         );
     }
 
+    //EMP-F7: la fecha de ingreso no puede moverse si ya existen planillas cerradas o declaradas.
+    const fechaInicioPayload =
+      payload.fecha_inicio !== undefined
+        ? sanitizarFecha(payload.fecha_inicio)
+        : undefined;
+    if (
+      fechaInicioPayload &&
+      (!empleado.fecha_inicio ||
+        fechaInicioPayload.toISOString().slice(0, 10) !==
+          empleado.fecha_inicio.toISOString().slice(0, 10))
+    ) {
+      const planillasCerradas = await this.prisma.historial_planillas.count({
+        where: {
+          empleado_id: id,
+          estado: {
+            in: [
+              estado_planilla_enum.CONGELADO,
+              estado_planilla_enum.DECLARADO,
+            ],
+          },
+        },
+      });
+      if (planillasCerradas > 0)
+        throw new ConflictException({
+          title: 'Fecha de ingreso bloqueada',
+          detail:
+            'No se puede modificar la fecha de ingreso porque el colaborador ya tiene planillas congeladas o declaradas.',
+          campo: 'fecha_inicio',
+        });
+    }
+
     if (payload.afp_fecha_filiacion === null) {
       const financiero = await this.prisma.dato_financiero.findUnique({
         where: { empleado_id: id },
@@ -81,6 +116,26 @@ export class EditarEmpleadoUseCase {
       jornada_id: empleado.jornada_id,
     });
 
+    //ORG-M1: al cambiar el cargo, el sueldo vigente debe seguir dentro del rango del cargo nuevo.
+    if (payload.cargo_id && payload.cargo_id !== empleado.cargo_id) {
+      const financiero = await this.prisma.dato_financiero.findUnique({
+        where: { empleado_id: id },
+        select: { sueldo_basico: true },
+      });
+      if (financiero?.sueldo_basico != null)
+        await validarSueldoCargo(
+          this.prisma,
+          payload.cargo_id,
+          Number(financiero.sueldo_basico)
+        );
+    }
+
+    const apellidos = resolverApellidosEdicion(payload, {
+      apellido: empleado.apellido,
+      apellido_paterno: empleado.apellido_paterno,
+      apellido_materno: empleado.apellido_materno,
+    });
+
     //Devolver el empleado actualizado con los datos sanitizados
     return await this.prisma.empleados.update({
       where: { id },
@@ -91,7 +146,9 @@ export class EditarEmpleadoUseCase {
         jornada_id: payload.jornada_id,
         nro_documento: sanitizarTexto(payload.nro_documento),
         nombre: sanitizarTexto(payload.nombre),
-        apellido: sanitizarTexto(payload.apellido),
+        apellido: apellidos.apellido,
+        apellido_paterno: apellidos.apellido_paterno,
+        apellido_materno: apellidos.apellido_materno,
         email: sanitizarTexto(payload.email),
         telefono: sanitizarTexto(payload.telefono),
         sexo: payload.sexo,
@@ -104,7 +161,7 @@ export class EditarEmpleadoUseCase {
         provincia: sanitizarTexto(payload.provincia),
         departamento: sanitizarTexto(payload.departamento),
         fecha_nacimiento: sanitizarFecha(payload.fecha_nacimiento),
-        fecha_inicio: sanitizarFecha(payload.fecha_inicio),
+        fecha_inicio: fechaInicioPayload,
         afp_fecha_filiacion: sanitizarFecha(payload.afp_fecha_filiacion),
         asig_familiar: payload.asig_familiar,
       },

@@ -26,6 +26,7 @@ export async function verificarAreaActiva(prisma: PrismaService, areaId?: string
     if (!area || !area.activo) throw new NotFoundException({
         title: 'Área Inválida',
         detail: 'El área especificada no existe o se encuentra inactiva.',
+        campo: 'area_id',
     });
 }
 
@@ -49,7 +50,8 @@ export async function verificarCargoActivo(prisma: PrismaService, cargoId?: stri
     //Si el cargo no existe o está inactivo, lanza una excepción NotFoundException con un mensaje detallado.
     if (!cargo || !cargo.activo) throw new NotFoundException({
         title: 'Cargo Inválido',
-        detail: 'El cargo especificado no existe o se encuentra inactivo.'
+        detail: 'El cargo especificado no existe o se encuentra inactivo.',
+        campo: 'cargo_id',
     });
 }
 
@@ -75,6 +77,7 @@ export async function verificarJornadaActiva( prisma: PrismaService, jornadaId?:
     if (!jornada || !jornada.activo) throw new BadRequestException({
         title: 'Jornada Inválida',
         detail: 'La jornada de trabajo no existe o se encuentra inactiva.',
+        campo: 'jornada_id',
     });
 }
 export async function verificarAreaJornada(prisma: Prisma.TransactionClient, jornadaId: string, idArea:string) {
@@ -94,6 +97,7 @@ export async function verificarAreaJornada(prisma: Prisma.TransactionClient, jor
     if(!estaPermitida) throw new BadRequestException({
         title: 'Jornada incompatible con el area',
         detail:`La jornada no esta relacionada con el area seleccionada`,
+        campo: 'jornada_id',
     })
 }
 /**
@@ -124,12 +128,14 @@ export async function verificarDocumentoUnico(prisma: PrismaService, nroDocument
         throw new ConflictException({
             title: 'Documento Duplicado',
             detail: `El documento '${nroDocumento.trim()}' - le pertenece a un empleado ya activo.`,
+            campo: 'nro_documento',
         })
     }
     //Si se encuentra un empleado con el mismo número de documento, lanza una excepción indicando que el documento es duplicado.
     throw new ConflictException({
         title: 'Documento Duplicado',
         detail: `El documento '${nroDocumento.trim()}' ya pertenece a otro colaborador.`,
+        campo: 'nro_documento',
     });
 }
 
@@ -158,6 +164,7 @@ export async function verificarNombreAreaUnico(prisma: PrismaService, nombre?: s
     if (colision) throw new ConflictException({
         title: 'Área Duplicada',
         detail: `Ya existe un área registrada con el nombre '${limpio}'.`,
+        campo: 'nombre',
     });
 }
 
@@ -182,5 +189,6 @@ export async function verificarCargoArea(prisma:PrismaService, idCargo?:string |
     throw new BadRequestException({
         title: 'Área y Cargo Imcompatibles',
         detail: `El cargo seleccionado no pertenece al área indicada.`,
+        campo: 'cargo_id',
     })
 }

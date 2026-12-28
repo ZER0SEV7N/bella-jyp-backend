@@ -14,7 +14,6 @@ import { FileStorageUtil } from '@/common/utils/fileStorage.util';
  */
 describe('SubirContratoPdfUseCase - Pruebas Unitarias Exhaustivas', () => {
   let useCase: SubirContratoPdfUseCase;
-  let prismaService: PrismaService;
 
   //Mock del contrato y archivo PDF para las pruebas unitarias
   const mockContratoId = '018f4a3c-7b2a-7123-8901-0123456789ad';
@@ -39,7 +38,6 @@ describe('SubirContratoPdfUseCase - Pruebas Unitarias Exhaustivas', () => {
     }).compile();
 
     useCase = module.get<SubirContratoPdfUseCase>(SubirContratoPdfUseCase);
-    prismaService = module.get<PrismaService>(PrismaService);
   });
 
   //Limpiar los mocks después de cada prueba
@@ -75,11 +73,17 @@ describe('SubirContratoPdfUseCase - Pruebas Unitarias Exhaustivas', () => {
         mockFileData,
         'contratos'
       );
-      expect(prismaService.contratos.update).toHaveBeenCalledWith({
+      const actualizacion = mockPrismaService.contratos.update.mock.calls[0][0];
+      expect(actualizacion).toEqual({
         where: { id: mockContratoId },
         data: expect.objectContaining({ url: mockRutaGuardada }),
       });
+      expect(actualizacion.data.archivo_subido_at).toBeInstanceOf(Date);
+      expect(actualizacion.data).not.toHaveProperty('observacion');
       expect(result.url).toBe(mockRutaGuardada);
+      expect(result.archivo_subido_at).toBe(
+        actualizacion.data.archivo_subido_at
+      );
       expect(result.message).toContain(
         'Documento subido y vinculado correctamente'
       );

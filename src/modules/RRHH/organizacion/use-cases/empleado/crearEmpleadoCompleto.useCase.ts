@@ -8,12 +8,16 @@ import { ReniecAdapter } from '../../services/reniec.adapter';
 import { verificarDocumentoUnico } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
 import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
+import { resolverApellidos } from '@/modules/RRHH/common/apellidos.helper';
 import { validarPrevisionYBancos } from '@/modules/RRHH/common/validar-prevision-bancos.helper';
 import {
   encontrarIdentidad,
   validarEntidadesEmpleado,
 } from './helper/validacionesEmpleado';
 import { validarRegimenSalud } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
+import { validarSueldoCargo } from '@/modules/RRHH/datoFinanciero/use-case/helper/validacionesDatoFinanciero.helper';
+import { prepararContratoInicial } from './helper/contrato-inicial.helper';
+import { estado_contrato_enum } from '@prisma/client';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { CryptoUtil } from '@/common/utils/crypto.util';
 import {
@@ -34,7 +38,8 @@ export class CrearEmpladoCompletoUseCase {
   ) {}
 
   /**
-   * Crea un nuevo empleado con su información financiera, derechohabientes y jornada inicial de asistencia.
+   * Crea un nuevo empleado con su información financiera, contrato inicial opcional,
+   * derechohabientes y jornada inicial de asistencia en una única transacción atómica.
    * @param dto - Objeto que contiene los datos del empleado a crear.
    * @returns El empleado creado con sus datos completos.
    */
@@ -50,23 +55,41 @@ export class CrearEmpladoCompletoUseCase {
     // ── Validaciones del empleado ──
     await verificarDocumentoUnico(this.prisma, empleado_datos.nro_documento);
     await validarEntidadesEmpleado(this.prisma, empleado_datos);
+    const apellidoBase = resolverApellidos({
+      apellido: empleado_datos.apellido,
+      apellido_paterno: empleado_datos.apellido_paterno,
+      apellido_materno: empleado_datos.apellido_materno,
+    });
     const { nombre, apellido } = await encontrarIdentidad(
       this.reniecAdapter,
       empleado_datos.nro_documento,
       empleado_datos.nombre,
-      empleado_datos.apellido
+      apellidoBase.apellido
     );
+    const apellidos = resolverApellidos({
+      apellido: apellido ?? apellidoBase.apellido,
+      apellido_paterno: apellidoBase.apellido_paterno || undefined,
+      apellido_materno: apellidoBase.apellido_materno || undefined,
+    });
 
     const afpFechaFiliacion = sanitizarFecha(
       empleado_datos.afp_fecha_filiacion
     );
 
-    // ── Validaciones financieras ──
+    // ── Validaciones financieras y del contrato inicial (si se envía) ──
     await validarPrevisionYBancos(
       this.prisma,
       datos_financiero,
       afpFechaFiliacion
     );
+    await validarSueldoCargo(
+      this.prisma,
+      empleado_datos.cargo_id,
+      datos_financiero.sueldo_basico
+    );
+    const contratoInicial = dto.contrato
+      ? prepararContratoInicial(dto.contrato)
+      : null;
 
     // Activación automática de Asignación Familiar (Ley 25129)
     const generaAsignacionFamiliar = derechos_habientes.some(
@@ -106,7 +129,9 @@ export class CrearEmpladoCompletoUseCase {
           estado_laboral: 'ACTIVO',
           nro_documento: empleado_datos.nro_documento.trim(),
           nombre,
-          apellido,
+          apellido: apellidos.apellido,
+          apellido_paterno: apellidos.apellido_paterno,
+          apellido_materno: apellidos.apellido_materno,
           email: empleado_datos.email.trim(),
           telefono: empleado_datos.telefono.trim(),
           sexo: empleado_datos.sexo,
@@ -170,6 +195,23 @@ export class CrearEmpladoCompletoUseCase {
 
       // EMP-M4: abrir el vínculo laboral inicial con la fecha de ingreso del alta completa
       await registrarVinculoLaboralInicial(tx, empleado.id, fechaInicio);
+
+      // EMP-F1: el contrato inicial se crea en la misma transacción atómica (todo o nada)
+      if (contratoInicial) {
+        await tx.contratos.create({
+          data: {
+            id: IdentityGenerator.generateId(),
+            empleado_id: empleado.id,
+            estado: estado_contrato_enum.VIGENTE,
+            contrato_origen_id: null,
+            tipo_modalidad: contratoInicial.tipo_modalidad,
+            fecha_inicio: contratoInicial.fecha_inicio,
+            fecha_fin: contratoInicial.fecha_fin,
+            observacion: contratoInicial.observacion,
+            url: null,
+          },
+        });
+      }
 
       return empleado;
     });

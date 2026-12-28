@@ -38,11 +38,13 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
 
   // Mock del servicio Prisma para simular la interacción con la base de datos
   const mockPrismaService = {
+    $transaction: jest.fn(),
     empleados: {
       findUnique: jest.fn().mockResolvedValue({
         afp_fecha_filiacion: null,
         cargo_id: 'cargo-uuid-1',
       }),
+      update: jest.fn().mockResolvedValue({}),
     },
     cargo: {
       findFirst: jest.fn().mockResolvedValue({
@@ -55,7 +57,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
     regimen_pension: {
       findUnique: jest
         .fn()
-        .mockResolvedValue({ id: 'regimen-onp', nombre: 'ONP' }),
+        .mockResolvedValue({ id: 'regimen-onp', nombre: 'ONP', es_afp: false }),
     },
     tipo_afp: { findUnique: jest.fn() },
     bancos: { findUnique: jest.fn() },
@@ -76,6 +78,10 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
     useCase = module.get<EditarDatoFinancieroUseCase>(
       EditarDatoFinancieroUseCase
     );
+    mockPrismaService.$transaction.mockImplementation(
+      (callback: (tx: typeof mockPrismaService) => Promise<unknown>) =>
+        callback(mockPrismaService)
+    );
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -94,6 +100,69 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
   });
 
   describe('Casos de Éxito (Happy Path)', () => {
+    it('Debe guardar afp_fecha_filiacion en el legajo dentro de la misma transacción que la ficha (FIN-M1)', async () => {
+      // Arrange: el PUT envía la fecha de afiliación AFP junto con los datos financieros.
+      mockPrismaService.dato_financiero.findUnique.mockResolvedValue({
+        id: 'df-uuid-1',
+        empleado_id: mockEmpleadoId,
+        deleted_at: null,
+      });
+      mockPrismaService.usuarios.findUnique.mockResolvedValue({
+        id: mockUsuarioAutenticadoId,
+        password_hash: '$argon2id$hash_seguro',
+      });
+      (argon2.verify as jest.Mock).mockResolvedValue(true);
+      mockPrismaService.dato_financiero.update.mockResolvedValue({
+        id: 'df-uuid-1',
+        empleado_id: mockEmpleadoId,
+      });
+
+      // Act
+      await useCase.execute(
+        mockEmpleadoId,
+        {
+          password_confirmacion: 'PasswordSegura123!',
+          afp_fecha_filiacion: '2024-03-15',
+        },
+        mockUsuarioAutenticadoId
+      );
+
+      // Assert: ambos cambios comparten la transacción y el legajo recibe la fecha calendario.
+      expect(mockPrismaService.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.empleados.update).toHaveBeenCalledWith({
+        where: { id: mockEmpleadoId },
+        data: { afp_fecha_filiacion: new Date('2024-03-15T00:00:00.000Z') },
+      });
+      expect(mockPrismaService.dato_financiero.update).toHaveBeenCalled();
+    });
+
+    it('Debe rechazar una fecha de afiliación con formato inválido antes de actualizar (FIN-M1)', async () => {
+      // Arrange: la validación de Zod local ya filtra formatos; se comprueba la fecha calendario inválida.
+      mockPrismaService.dato_financiero.findUnique.mockResolvedValue({
+        id: 'df-uuid-1',
+        empleado_id: mockEmpleadoId,
+        deleted_at: null,
+      });
+      mockPrismaService.usuarios.findUnique.mockResolvedValue({
+        id: mockUsuarioAutenticadoId,
+        password_hash: '$argon2id$hash_seguro',
+      });
+      (argon2.verify as jest.Mock).mockResolvedValue(true);
+
+      // Act y Assert
+      await expect(
+        useCase.execute(
+          mockEmpleadoId,
+          {
+            password_confirmacion: 'PasswordSegura123!',
+            afp_fecha_filiacion: '2024-02-31',
+          },
+          mockUsuarioAutenticadoId
+        )
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
+    });
+
     it('Debe actualizar y re-encriptar los datos financieros si la contraseña de confirmación (Step-Up) es correcta', async () => {
       // Arrange: Configurar los mocks para simular un escenario exitoso
       mockPrismaService.dato_financiero.findUnique.mockResolvedValue({
@@ -209,6 +278,7 @@ describe('EditarDatoFinancieroUseCase - Pruebas Unitarias de Step-Up Auth y Re-e
       mockPrismaService.regimen_pension.findUnique.mockResolvedValueOnce({
         id: 'regimen-afp',
         nombre: 'AFP',
+        es_afp: true,
       });
       mockPrismaService.tipo_afp.findUnique.mockResolvedValueOnce({
         id: 'afp-uuid',

@@ -11,9 +11,9 @@ import {
   ContratoDetalleSchema,
   CrearContratoSchema,
   EditarContratoSchema,
-  ListarContratosQuerySchema,
   RenovarContratoSchema,
 } from '@jyp/shared-contracts';
+import { ListarContratosLocalQuerySchema } from '../schemas/listar-contratos.schema';
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -62,6 +62,7 @@ const propiedadesContratoBase: Record<string, SchemaObject> = {
   deleted_at: { type: 'string', format: 'date-time', nullable: true },
   created_at: { type: 'string', format: 'date-time' },
   url: { type: 'string', nullable: true },
+  archivo_subido_at: { type: 'string', format: 'date-time', nullable: true },
 };
 
 const respuestaContratoResumen: SchemaObject = {
@@ -86,8 +87,24 @@ const respuestaContratoResumen: SchemaObject = {
     contrato_origen_id: { type: 'string', format: 'uuid', nullable: true },
     es_prorroga: { type: 'boolean' },
     tiene_archivo: { type: 'boolean' },
+    archivo_subido_at: { type: 'string', format: 'date-time', nullable: true },
   },
 };
+
+const respuestaContratoDetalle: SchemaObject = (() => {
+  const base = esquemaContrato(ContratoDetalleSchema);
+  return {
+    ...base,
+    properties: {
+      ...(base.properties ?? {}),
+      archivo_subido_at: {
+        type: 'string',
+        format: 'date-time',
+        nullable: true,
+      },
+    },
+  };
+})();
 
 /**
  * Configura la etiqueta Swagger, la autenticación Bearer y los errores comunes para contratos.
@@ -141,7 +158,7 @@ export function ApiSwaggerEditarContrato() {
     ApiOperacionDocumentada({
       summary: 'Editar contrato sin PDF firmado',
       description:
-        'Actualiza los datos de un contrato no eliminado sin permitir cambiar `empleado_id`. Bloquea la edición con 400 si el contrato ya tiene un PDF adjunto (`url !== null`).',
+        'Actualiza los datos de un contrato no eliminado sin permitir cambiar `empleado_id` ni `estado` (400 si se envía `estado`). Bloquea la edición con 400 si el contrato ya tiene un PDF adjunto (`url !== null`) y valida `fecha_inicio <= fecha_fin` en contratos que no sean `INDEFINIDO`.',
       roles: ROLES_ESCRITURA,
       respuesta: { type: 'object', properties: propiedadesContratoBase },
     })
@@ -158,7 +175,7 @@ export function ApiSwaggerRenovarContrato() {
     ApiOperacionDocumentada({
       summary: 'Renovar contrato',
       description:
-        'Marca el contrato previo como `RENOVADO` y crea en transacción un nuevo contrato `VIGENTE` vinculado por `contrato_origen_id`. Rechaza si el empleado está inactivo, si el contrato ya fue renovado o si `fecha_inicio > fecha_fin` (400).',
+        'Marca el contrato previo como `RENOVADO` y crea en transacción un nuevo contrato `VIGENTE` vinculado por `contrato_origen_id`. Solo permite renovar contratos en estado `VIGENTE` (rechaza `RENOVADO`, `VENCIDO`, `FINALIZADO` y `ANULADO`), exige que la nueva `fecha_inicio` sea estrictamente posterior al `fecha_fin` anterior sin solapamientos y valida la modalidad y el rango de fechas de la prórroga (400).',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: { type: 'object', properties: propiedadesContratoBase },
@@ -175,7 +192,7 @@ export function ApiSwaggerAnularContrato() {
     ApiOperacionDocumentada({
       summary: 'Anular contrato (baja lógica)',
       description:
-        'Cambia el estado del contrato a `ANULADO` y registra `deleted_at`. Responde 404 si no existe o ya fue eliminado y 400 si ya estaba anulado.',
+        'Cambia el estado del contrato `VIGENTE` a `ANULADO` y registra `deleted_at` dentro de una transacción. Rechaza con 400 si ya tiene un PDF firmado adjunto o su estado no permite anulación; si era una prórroga (`contrato_origen_id`), devuelve el contrato origen a `VIGENTE` en la misma transacción. Responde 404 si no existe o ya fue eliminado.',
       roles: ROLES_ESCRITURA,
       respuesta: { type: 'object', properties: propiedadesContratoBase },
     })
@@ -187,11 +204,11 @@ export function ApiSwaggerAnularContrato() {
  */
 export function ApiSwaggerListarContratos() {
   return applyDecorators(
-    ApiContratoQuery(ListarContratosQuerySchema),
+    ApiContratoQuery(ListarContratosLocalQuerySchema),
     ApiOperacionDocumentada({
       summary: 'Listar contratos',
       description:
-        'Lista contratos no eliminados con filtros por empleado, estado, área, búsqueda textual y `por_vencer_dias` (contratos vigentes próximos a vencer), calculando `dias_restantes` y `alerta_vencimiento`.',
+        'Lista contratos no eliminados con filtros por empleado, estado, área, búsqueda textual y `por_vencer_dias` (contratos vigentes próximos a vencer), calculando `dias_restantes`, `alerta_vencimiento` y la fecha propia `archivo_subido_at` del PDF.',
       roles: ROLES_LECTURA,
       respuesta: { type: 'array', items: respuestaContratoResumen },
       paginada: true,
@@ -205,7 +222,7 @@ export function ApiSwaggerListarContratos() {
 export function ApiSwaggerListarContratosEmpleado() {
   return applyDecorators(
     ApiIdentificador('empleadoId'),
-    ApiContratoQuery(ListarContratosQuerySchema),
+    ApiContratoQuery(ListarContratosLocalQuerySchema),
     ApiOperacionDocumentada({
       summary: 'Listar contratos de un empleado',
       description:
@@ -241,7 +258,7 @@ export function ApiSwaggerSubirPdf() {
     ApiOperacionDocumentada({
       summary: 'Subir PDF firmado de contrato',
       description:
-        'Guarda el archivo PDF en `archivos/contratos` (máx. 5 MB), vincula `url` y anota la fecha en `observacion`, impidiendo futuras ediciones. Rechaza con 400 si ya tenía PDF o el archivo no es PDF válido.',
+        'Guarda el archivo PDF en `archivos/contratos` (máx. 5 MB), vincula `url` y registra la fecha en `archivo_subido_at`, sin modificar la `observacion` del usuario e impidiendo futuras ediciones. Rechaza con 400 si ya tenía PDF o el archivo no es PDF válido.',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: {
@@ -249,6 +266,11 @@ export function ApiSwaggerSubirPdf() {
         properties: {
           message: { type: 'string' },
           url: { type: 'string' },
+          archivo_subido_at: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+          },
         },
       },
     }),
@@ -296,9 +318,9 @@ export function ApiSwaggerListarContratosPorId() {
     ApiOperacionDocumentada({
       summary: 'Obtener detalle de contrato',
       description:
-        'Recupera un contrato no eliminado por su UUID junto con los datos básicos del colaborador y sus prórrogas.',
+        'Recupera un contrato no eliminado por su UUID junto con los datos básicos del colaborador, sus prórrogas y `archivo_subido_at`.',
       roles: ROLES_ESCRITURA,
-      respuesta: esquemaContrato(ContratoDetalleSchema),
+      respuesta: respuestaContratoDetalle,
     })
   );
 }

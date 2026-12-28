@@ -43,7 +43,7 @@ export function ApiSwaggerValidarMarcacionesExcel() {
     ApiOperacionDocumentada({
       summary: 'Validar Excel sin importar',
       description:
-        'Revisa formato, cabeceras, fechas, vínculos laborales vigentes y límites; devuelve hasta cien errores. No guarda marcaciones.',
+        'Revisa formato, cabeceras, fechas, vínculos laborales vigentes y límites. Devuelve `total_errores`, `resumen_errores` por detalle y los errores paginados con `pagina_errores`/`limite_errores` (por defecto 1 y 100; máx. 200). No guarda marcaciones.',
       roles,
       status: 201,
       respuesta: {

@@ -73,7 +73,17 @@ export const CAMPOS_PLAME_EXCLUIDOS = new Set([
   'descuento_onp',
   'aporte_essalud',
 ]);
-const SIN_CLASIFICACION = CamposClasificacionPlameSchema.options; //Campos que requieren confirmación expresa de la empresa para su clasificación contable en la Tabla 22
+
+/** Conceptos incorporados al motor que exigen código Tabla 22 si tienen monto (INT-F7). */
+export const CAMPOS_CLASIFICACION_PLAME_ADICIONALES = [
+  'bonos_fijos',
+  'variables_regulares',
+] as const;
+
+const SIN_CLASIFICACION = [
+  ...CamposClasificacionPlameSchema.options,
+  ...CAMPOS_CLASIFICACION_PLAME_ADICIONALES,
+]; //Campos que requieren confirmación expresa de la empresa para su clasificación contable en la Tabla 22
 
 /**
  * Función que genera las líneas de texto plano para el archivo de exportación a PLAME, formateando los campos según las especificaciones requeridas.
@@ -114,10 +124,13 @@ export function lineasRemuneracionPlame(
     delete codigos.aporte_sctr_pension;
 
   //Validación de que los conceptos sin clasificación explícita tienen confirmación expresa de la empresa
+  const conceptosConfigurados = configuracion.conceptos_plame as
+    | Record<string, string>
+    | undefined;
   for (const campo of SIN_CLASIFICACION) {
     if (
       new Decimal(String(fila.resultado[campo] ?? '0')).gt(0) &&
-      !configuracion.conceptos_plame?.[campo]
+      !conceptosConfigurados?.[campo]
     )
       throw new RangeError(
         `El concepto ${campo} requiere clasificación contable expresa según la Tabla 22.`

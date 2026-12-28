@@ -17,6 +17,7 @@ import {
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
 import { validarJornadaRegular } from '../../domain/validar-jornada';
 import { validarJornadaSinPeriodosCerrados } from '../../helpers/periodo-editable.helper';
+import { invalidarResumenesDesde } from '../../helpers/invalidar-resumen-asistencia.helper';
 import { verificarAreaJornada } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
 
 /**
@@ -145,15 +146,7 @@ export class AsignarJornadaAsistenciaUseCase {
       }
 
       // Solo se invalidan resúmenes pendientes desde la vigencia de la jornada para marcarlos desactualizados hasta regenerar; los aprobados están protegidos y los rechazados no se aprueban.
-      await tx.incidencias_mes.updateMany({
-        where: {
-          empleado_id: dto.empleado_id,
-          periodo: { gte: dto.desde.slice(0, 7) },
-          estado: 'PENDIENTE',
-          vigente: true,
-        },
-        data: { vigente: false, version: { increment: 1 } },
-      });
+      await invalidarResumenesDesde(tx, dto.empleado_id, dto.desde.slice(0, 7));
 
       return asignacion;
     });

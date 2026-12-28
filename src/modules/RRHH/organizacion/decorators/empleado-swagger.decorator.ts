@@ -13,8 +13,10 @@ import {
   DesactivarEmpleadoSchema,
   EditarEmpleadoSchema,
   EmpleadoDetalleSchema,
+  EmpleadoOpcionSchema,
   EmpleadoResumenSchema,
   ListarEmpleadosQuerySchema,
+  OpcionesEmpleadoQuerySchema,
   SchemaEmpleadoCompletoCrear,
 } from '@jyp/shared-contracts';
 import { applyDecorators } from '@nestjs/common';
@@ -135,7 +137,7 @@ export function ApiSwaggerActualizarEmpleado() {
     ApiOperacionDocumentada({
       summary: 'Actualizar colaborador',
       description:
-        'Actualiza parcialmente un legajo no eliminado. Impide cambiar `jornada_id` si existe historial en `asistencia_jornada` (400), impide anular `afp_fecha_filiacion` si tiene AFP registrada (400) y valida documento único y entidades activas.',
+        'Actualiza parcialmente un legajo no eliminado. Impide cambiar `jornada_id` si existe historial en `asistencia_jornada` (400), impide anular `afp_fecha_filiacion` si tiene AFP registrada (400), bloquea cambiar `fecha_inicio` si hay planillas `CONGELADO` o `DECLARADO` (409), valida documento único (409) y entidades activas, y verifica que el cargo pertenezca al área resultante usando el valor actual en BD cuando solo se envía uno de los dos.',
       roles: ROLES_ESCRITURA,
       respuesta: respuestaEmpleadoMutacion,
     })
@@ -168,7 +170,7 @@ export function ApiSwaggerReactivarEmpleado() {
     ApiOperacionDocumentada({
       summary: 'Reactivar colaborador',
       description:
-        'Restaura un legajo dado de baja estableciendo `activo: true`, `estado_laboral: ACTIVO`, `fecha_cese: null` y `deleted_at: null`. Responde 400 si el colaborador ya se encuentra activo.',
+        'Restaura un legajo dado de baja estableciendo `activo: true`, `estado_laboral: ACTIVO`, `fecha_cese: null` y `deleted_at: null`, y abre un vínculo laboral nuevo si no existe uno abierto. Valida que el área, el cargo y la jornada asignados sigan activos (EMP-F7) y responde 400 si el colaborador ya se encuentra activo.',
       roles: ROLES_ESCRITURA,
       respuesta: {
         type: 'object',
@@ -227,6 +229,25 @@ export function ApiSwaggerListarEmpleados() {
 }
 
 /**
+ * Documenta `GET /api/v1/rrhh/empleado/opciones`.
+ */
+export function ApiSwaggerOpcionesEmpleado() {
+  return applyDecorators(
+    ApiContratoQuery(OpcionesEmpleadoQuerySchema),
+    ApiOperacionDocumentada({
+      summary: 'Listar opciones ligeras de colaboradores',
+      description:
+        'Devuelve un catálogo liviano (id, nombre_completo, nro_documento) para selectores. Filtra por búsqueda multi-palabra insensible a tildes sobre nombre, apellido y documento, activo, ids separados por comas y un límite de 1 a 500 (50 por defecto).',
+      roles: ROLES_LECTURA,
+      respuesta: {
+        type: 'array',
+        items: esquemaContrato(EmpleadoOpcionSchema),
+      },
+    })
+  );
+}
+
+/**
  * Documenta `GET /api/v1/rrhh/empleado/:id`.
  */
 export function ApiDetalleEmpleado() {
@@ -251,7 +272,7 @@ export function ApiSwaggerCrearEmpleadoCompleto() {
     ApiOperacionDocumentada({
       summary: 'Crear colaborador completo',
       description:
-        'Registra en una sola operación atómica el legajo, los datos financieros (cuentas y CCI encriptados) y los derechohabientes. Si no se envían nombre y apellido para un DNI de 8 dígitos, se autocompletan vía RENIEC. Responde 404 si no existe el área, cargo, jornada, tipo de documento, régimen, AFP o banco, y 409 si ya hay un colaborador con ese documento.',
+        'Registra en una sola operación atómica el legajo, los datos financieros (cuentas y CCI encriptados), el contrato inicial (opcional; si se envía valida modalidad y fechas como el contrato individual), el vínculo laboral, la jornada y los derechohabientes. Si no se envían nombre y apellido para un DNI de 8 dígitos, se autocompletan vía RENIEC. Valida el rango salarial del cargo y responde 404 si no existe el área, cargo, jornada, tipo de documento, régimen, AFP o banco, y 409 si ya hay un colaborador con ese documento.',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: respuestaEmpleadoMutacion,

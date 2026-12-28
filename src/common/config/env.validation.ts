@@ -81,6 +81,16 @@ export const EnvSchema = z.object({
     .min(1)
     .max(168)
     .default(48),
+  // Cuenta bancaria de cargo usada como respaldo BCP cuando el request no la envía (INT-F4).
+  EMPRESA_CUENTA_CARGO: z.preprocess(
+    (valor) =>
+      typeof valor === 'string' && valor.trim() === '' ? undefined : valor,
+    z
+      .string()
+      .trim()
+      .regex(/^\d{13}$/, 'EMPRESA_CUENTA_CARGO debe tener 13 dígitos')
+      .optional()
+  ),
 
   // Integración asíncrona con n8n (M2M HMAC-SHA256)
   N8N_WEBHOOK_SECRET: z.string().optional(),

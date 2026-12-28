@@ -114,6 +114,7 @@ describe('ListarJornadaUseCase - Pruebas Unitarias', () => {
           total_horas_semana: true,
           tolerancia_minutos: true,
           activo: true,
+          horario_semanal: true,
           _count: {
             select: {
               empleados: { where: { activo: true, deleted_at: null } },
@@ -125,6 +126,123 @@ describe('ListarJornadaUseCase - Pruebas Unitarias', () => {
           },
         },
       });
+    });
+
+    it('Debe incluir admitida_por_asistencia y motivos_no_admitida con la regla del motor (JOR-M1)', async () => {
+      // Arrange: una jornada mañana válida de 48 h y una rotativa.
+      const horarioValido = [
+        'LUNES',
+        'MARTES',
+        'MIERCOLES',
+        'JUEVES',
+        'VIERNES',
+        'SABADO',
+      ].map((dia) => ({
+        dia,
+        laborable: true,
+        modalidad: 'PRESENCIAL',
+        entrada: '08:00',
+        inicio_descanso: '12:00',
+        fin_descanso: '13:00',
+        salida: '17:00',
+        total_horas: 8,
+      }));
+      horarioValido.push({
+        dia: 'DOMINGO',
+        laborable: false,
+        modalidad: 'PRESENCIAL',
+        entrada: '08:00',
+        inicio_descanso: '12:00',
+        fin_descanso: '13:00',
+        salida: '17:00',
+        total_horas: 0,
+      } as never);
+      mockPrisma.jornada.count.mockResolvedValueOnce(2);
+      mockPrisma.jornada.findMany.mockResolvedValueOnce([
+        {
+          ...jornadaMock,
+          total_horas_semana: 48,
+          horario_semanal: horarioValido,
+        },
+        {
+          ...jornadaMock,
+          id: 'jornada-2',
+          turno: 'ROTATIVO',
+          total_horas_semana: 48,
+          horario_semanal: horarioValido,
+        },
+      ]);
+
+      // Act
+      const resultado = await useCase.execute({} as ListarJornadasQueryDto);
+
+      // Assert
+      expect(resultado.data[0]).toEqual(
+        expect.objectContaining({
+          admitida_por_asistencia: true,
+          motivos_no_admitida: [],
+        })
+      );
+      expect(resultado.data[1]).toEqual(
+        expect.objectContaining({
+          admitida_por_asistencia: false,
+          motivos_no_admitida: ['El motor mensual admite jornadas fijas diurnas.'],
+        })
+      );
+    });
+
+    it('Debe filtrar por admitida_por_asistencia y paginar el resultado filtrado (JOR-M1)', async () => {
+      // Arrange: dos jornadas, solo una admitida por el motor.
+      const horarioValido = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES'].map(
+        (dia) => ({
+          dia,
+          laborable: true,
+          modalidad: 'PRESENCIAL',
+          entrada: '08:00',
+          inicio_descanso: '12:00',
+          fin_descanso: '13:00',
+          salida: '17:00',
+          total_horas: 8,
+        })
+      );
+      horarioValido.push(
+        ...['SABADO', 'DOMINGO'].map((dia) => ({
+          dia,
+          laborable: false,
+          modalidad: 'PRESENCIAL',
+          entrada: '08:00',
+          inicio_descanso: '12:00',
+          fin_descanso: '13:00',
+          salida: '17:00',
+          total_horas: 0,
+        }))
+      );
+      mockPrisma.jornada.findMany.mockResolvedValueOnce([
+        {
+          ...jornadaMock,
+          id: 'no-admitida',
+          turno: 'NOCHE',
+          total_horas_semana: 40,
+          horario_semanal: horarioValido,
+        },
+        {
+          ...jornadaMock,
+          id: 'admitida',
+          turno: 'MANANA',
+          total_horas_semana: 40,
+          horario_semanal: horarioValido,
+        },
+      ]);
+
+      // Act
+      const resultado = await useCase.execute({
+        admitida_por_asistencia: true,
+      } as ListarJornadasQueryDto);
+
+      // Assert
+      expect(mockPrisma.jornada.count).not.toHaveBeenCalled();
+      expect(resultado.meta.total).toBe(1);
+      expect(resultado.data.map((j) => j.id)).toEqual(['admitida']);
     });
 
     it('Debe calcular correctamente el skip y totalPages para page: 2, limit: 15', async () => {

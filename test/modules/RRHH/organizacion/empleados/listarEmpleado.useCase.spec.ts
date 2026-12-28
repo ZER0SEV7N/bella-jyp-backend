@@ -19,6 +19,7 @@ describe('ListarEmpleadosUseCase', () => {
   beforeEach(async () => {
     mockPrisma = {
       empleados: { count: jest.fn(), findMany: jest.fn() },
+      $queryRaw: jest.fn(),
       $transaction: jest.fn(async (queries) => Promise.all(queries)),
     };
 
@@ -41,6 +42,8 @@ describe('ListarEmpleadosUseCase', () => {
         id: '1',
         nombre: 'Juan',
         apellido: 'Pérez',
+        activo: true,
+        estado_laboral: 'ACTIVO',
         jornada: null,
         jornadas_asistencia: [],
       },
@@ -48,6 +51,8 @@ describe('ListarEmpleadosUseCase', () => {
         id: '2',
         nombre: 'Ana',
         apellido: 'Díaz',
+        activo: true,
+        estado_laboral: 'ACTIVO',
         jornada: null,
         jornadas_asistencia: [],
       },
@@ -60,8 +65,34 @@ describe('ListarEmpleadosUseCase', () => {
 
     // Assert: Verificamos que la respuesta sea la esperada y que Prisma haya sido llamado correctamente
     expect(result.data).toEqual([
-      { id: '1', nombre_completo: 'Juan Pérez', jornada: null },
-      { id: '2', nombre_completo: 'Ana Díaz', jornada: null },
+      {
+        id: '1',
+        nombre_completo: 'Juan Pérez',
+        activo: true,
+        estado_laboral: 'ACTIVO',
+        jornada: null,
+        acciones: {
+          editar: null,
+          desactivar: null,
+          reactivar: 'El colaborador ya se encuentra activo.',
+          cambiar_estado: null,
+          registrar_derechohabiente: null,
+        },
+      },
+      {
+        id: '2',
+        nombre_completo: 'Ana Díaz',
+        activo: true,
+        estado_laboral: 'ACTIVO',
+        jornada: null,
+        acciones: {
+          editar: null,
+          desactivar: null,
+          reactivar: 'El colaborador ya se encuentra activo.',
+          cambiar_estado: null,
+          registrar_derechohabiente: null,
+        },
+      },
     ]);
     expect(result.meta.total).toBe(15);
     expect(result.meta.totalPages).toBe(2);
@@ -120,10 +151,11 @@ describe('ListarEmpleadosUseCase', () => {
     });
   });
 
-  it('Debe aplicar la búsqueda y los valores por defecto de paginación', async () => {
-    // Arrange: búsqueda por documento y estado laboral.
+  it('Debe aplicar la búsqueda normalizada y los valores por defecto de paginación (EMP-F5)', async () => {
+    // Arrange: búsqueda por documento y estado laboral; el helper SQL devuelve el ID coincidente.
     mockPrisma.empleados.count.mockResolvedValue(0);
     mockPrisma.empleados.findMany.mockResolvedValue([]);
+    mockPrisma.$queryRaw.mockResolvedValue([{ id: 'emp-busca' }]);
 
     // Act: listar sin página ni límite explícitos.
     const resultado = await useCase.execute({
@@ -131,25 +163,16 @@ describe('ListarEmpleadosUseCase', () => {
       estado_laboral: 'ACTIVO',
     } as never);
 
-    // Assert: recorta la búsqueda y pagina desde la primera página.
+    // Assert: la búsqueda se traduce a IDs normalizados y pagina desde la primera página.
+    expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.$queryRaw.mock.calls[0][0].values).toEqual(['%09900001%']);
     expect(mockPrisma.empleados.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         skip: 0,
         take: 20,
         where: expect.objectContaining({
           estado_laboral: 'ACTIVO',
-          AND: [
-            {
-              OR: [
-                {
-                  nro_documento: { contains: '09900001', mode: 'insensitive' },
-                },
-                { nombre: { contains: '09900001', mode: 'insensitive' } },
-                { apellido: { contains: '09900001', mode: 'insensitive' } },
-                { email: { contains: '09900001', mode: 'insensitive' } },
-              ],
-            },
-          ],
+          id: { in: ['emp-busca'] },
         }) as unknown,
       })
     );

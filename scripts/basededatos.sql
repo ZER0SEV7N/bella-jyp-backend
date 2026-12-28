@@ -201,6 +201,13 @@ CREATE TYPE "estado_contrato_enum" AS ENUM ('VIGENTE', 'RENOVADO', 'VENCIDO', 'A
 
 CREATE TYPE "estado_integracion_enum" AS ENUM ('PARCIAL', 'PENDIENTE', 'PROCESANDO', 'COMPLETADO', 'FALLIDO');
 
+-- ------------------------------------------------------------------------------------------------
+-- 1.26. regimen_laboral_empresa_enum
+-- Régimen laboral de la empresa configurada (PLA-M7).
+-- ------------------------------------------------------------------------------------------------
+
+CREATE TYPE "regimen_laboral_empresa_enum" AS ENUM ('GENERAL', 'PEQUENA_EMPRESA', 'MICROEMPRESA');
+
 -- ================================================================================================
 -- 2. CATÁLOGOS BASE
 -- ================================================================================================
@@ -255,10 +262,12 @@ COMMENT ON TABLE "bancos" IS 'Catálogo referenciado por las cuentas de sueldo y
 CREATE TABLE "regimen_pension" (
     "id" UUID NOT NULL,
     "nombre" VARCHAR(100) NOT NULL,
+    "es_afp" BOOLEAN NOT NULL DEFAULT false,
     CONSTRAINT "regimen_pension_pkey" PRIMARY KEY ("id")
 );
 
 COMMENT ON TABLE "regimen_pension" IS 'Catálogo que identifica ONP o SPP para seleccionar la regla previsional del cálculo.';
+COMMENT ON COLUMN "regimen_pension"."es_afp" IS 'Indica si el régimen pertenece al Sistema Privado de Pensiones (AFP/SPP).';
 
 -- ================================================================================================
 -- 3. ORGANIZACIÓN Y HORARIOS
@@ -525,6 +534,37 @@ CREATE INDEX "idx_parametro_busqueda" ON "parametro_legal" (
 
 CREATE UNIQUE INDEX "uq_parametro_codigo_vigencia" ON "parametro_legal" ("codigo", "vigente_desde");
 
+-- ------------------------------------------------------------------------------------------------
+-- 4.4. configuracion_empresa — Datos y cuenta de cargo de la empresa (PLA-M7)
+-- Configuración editable por ADMIN antes de incorporar la tabla multiempresa del SaaS. Se usa un
+-- registro único con id fijo; si no existe, la aplicación usa las variables EMPRESA_* del entorno.
+-- ------------------------------------------------------------------------------------------------
+
+CREATE TABLE "configuracion_empresa" (
+    "id" UUID NOT NULL,
+    -- Razón social que aparece en boletas y exportaciones.
+    "razon_social" VARCHAR(200) NOT NULL,
+    -- RUC peruano de once dígitos.
+    "ruc" VARCHAR(11) NOT NULL,
+    -- Dirección fiscal de la empresa.
+    "direccion" VARCHAR(255) NOT NULL,
+    -- Régimen laboral usado por el motor de planillas.
+    "regimen_laboral" "regimen_laboral_empresa_enum" NOT NULL DEFAULT 'GENERAL',
+    -- Cuenta bancaria de cargo de trece dígitos; NULL si aún no se configura.
+    "cuenta_cargo" VARCHAR(20),
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "configuracion_empresa_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "ck_configuracion_empresa_ruc" CHECK ("ruc" ~ '^[0-9]{11}$'),
+    CONSTRAINT "ck_configuracion_empresa_cuenta_cargo" CHECK ("cuenta_cargo" IS NULL OR "cuenta_cargo" ~ '^[0-9]{13}$')
+);
+
+COMMENT ON TABLE "configuracion_empresa" IS 'Datos de la empresa editables por ADMIN (PLA-M7): razón social, RUC, dirección, régimen laboral y cuenta de cargo bancaria.';
+
+COMMENT ON COLUMN "configuracion_empresa"."regimen_laboral" IS 'Régimen laboral aplicado por el motor de planillas: GENERAL, PEQUENA_EMPRESA o MICROEMPRESA.';
+
+COMMENT ON COLUMN "configuracion_empresa"."cuenta_cargo" IS 'Cuenta bancaria de cargo de 13 dígitos para las exportaciones; NULL si no está configurada.';
+
 -- ================================================================================================
 -- 5. LEGAJO, CONTRATOS Y DERECHOHABIENTES
 -- ================================================================================================
@@ -545,6 +585,9 @@ CREATE TABLE "empleados" (
     "estado_laboral" "estado_empleado_enum" NOT NULL DEFAULT 'ACTIVO',
     "nombre" VARCHAR(100) NOT NULL,
     "apellido" VARCHAR(100) NOT NULL,
+    -- Apellidos separados para AFPnet; `apellido` se conserva sincronizado.
+    "apellido_paterno" VARCHAR(100),
+    "apellido_materno" VARCHAR(100),
     "nro_documento" VARCHAR(20) NOT NULL,
     "email" VARCHAR(150) NOT NULL,
     "telefono" VARCHAR(20) NOT NULL,
@@ -575,6 +618,10 @@ CREATE TABLE "empleados" (
 );
 
 COMMENT ON TABLE "empleados" IS 'Identidad, datos de contacto y vínculo con área, cargo y referencias laborales. fecha_inicio y fecha_cese delimitan los días que se pueden evaluar.';
+
+COMMENT ON COLUMN "empleados"."apellido_paterno" IS 'Apellido paterno separado para AFPnet; se sincroniza con apellido.';
+
+COMMENT ON COLUMN "empleados"."apellido_materno" IS 'Apellido materno separado para AFPnet; se sincroniza con apellido.';
 
 COMMENT ON COLUMN "empleados"."jornada_id" IS 'Referencia del legajo; la asistencia por fecha consulta asistencia_jornada.';
 
@@ -629,10 +676,14 @@ CREATE TABLE "contratos" (
     "deleted_at" TIMESTAMPTZ(6),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "url" VARCHAR(225),
+    -- Fecha propia de subida del PDF; no se concatena dentro de observacion (CON-F4).
+    "archivo_subido_at" TIMESTAMPTZ(6),
     CONSTRAINT "contratos_pkey" PRIMARY KEY ("id")
 );
 
 COMMENT ON TABLE "contratos" IS 'Documento y vigencias de contratación. Conserva información de renovación, estado y archivo asociado.';
+
+COMMENT ON COLUMN "contratos"."archivo_subido_at" IS 'Fecha y hora en que se subió el PDF firmado del contrato; separa el metadato de la observación del usuario.';
 
 -- Índices de contratos. Las claves primarias se declararon dentro de CREATE TABLE.
 
@@ -1259,6 +1310,9 @@ CREATE TABLE "adelanto_desembolso" (
     "periodo_descuento" VARCHAR(7) NOT NULL,
     "referencia" VARCHAR(200) NOT NULL,
     "usuario_id" UUID NOT NULL,
+    "anulado_en" TIMESTAMPTZ(6),
+    "anulado_por" UUID,
+    "motivo_anulacion" VARCHAR(1000),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "adelanto_desembolso_pkey" PRIMARY KEY ("id")
 );
@@ -2055,6 +2109,11 @@ ADD CONSTRAINT "adelanto_desembolso_usuario_id_fkey" FOREIGN KEY ("usuario_id") 
 ALTER TABLE "adelanto_desembolso"
 ADD CONSTRAINT "adelanto_desembolso_solicitud_id_fkey" FOREIGN KEY ("solicitud_id") REFERENCES "solicitud" ("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- adelanto_desembolso(anulado_por) referencia usuarios(id).
+
+ALTER TABLE "adelanto_desembolso"
+ADD CONSTRAINT "fk_desembolso_anulador" FOREIGN KEY ("anulado_por") REFERENCES "usuarios" ("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
 -- ------------------------------------------------------------------------------------------------
 -- Relaciones de usuarios
 -- ------------------------------------------------------------------------------------------------
@@ -2432,14 +2491,35 @@ END $$;
 
 -- Entrada: Fila de adelanto_desembolso recibida por el trigger.
 -- Efecto: Admite el alta una sola vez y exige solicitud aprobada, mismo beneficiario y mismo
--- importe; protege períodos cerrados.
+-- importe; protege períodos cerrados y permite únicamente la anulación controlada con motivo.
 CREATE OR REPLACE FUNCTION payroll_proteger_desembolso() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE pedido solicitud;
 BEGIN
-    IF TG_OP <> 'INSERT' THEN RAISE EXCEPTION 'PLANILLA_BLOQUEADA: el desembolso conserva la entrega original.' USING ERRCODE = '23514'; END IF;
+    IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'PLANILLA_BLOQUEADA: el desembolso conserva la entrega original.' USING ERRCODE = '23514'; END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('asistencia:' || NEW.empleado_id::text, 0));
     IF EXISTS (SELECT 1 FROM historial_planillas WHERE empleado_id = NEW.empleado_id AND periodo = NEW.periodo_descuento AND upper(estado::text) <> 'ABIERTO') THEN
+        IF TG_OP = 'UPDATE' THEN
+            RAISE EXCEPTION 'PLANILLA_BLOQUEADA: no puede anularse un desembolso de ese período.' USING ERRCODE = '23514';
+        END IF;
         RAISE EXCEPTION 'PLANILLA_BLOQUEADA: no puede agregarse un desembolso a ese período.' USING ERRCODE = '23514';
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.anulado_en IS NOT NULL THEN
+            RAISE EXCEPTION 'El desembolso ya fue anulado.' USING ERRCODE = '23514';
+        END IF;
+        IF NEW.anulado_en IS NULL OR NEW.anulado_por IS NULL OR NEW.motivo_anulacion IS NULL OR length(trim(NEW.motivo_anulacion)) < 5 THEN
+            RAISE EXCEPTION 'La anulación del desembolso requiere motivo y responsable.' USING ERRCODE = '23514';
+        END IF;
+        IF (to_jsonb(NEW) - ARRAY['anulado_en','anulado_por','motivo_anulacion']) <> (to_jsonb(OLD) - ARRAY['anulado_en','anulado_por','motivo_anulacion']) THEN
+            RAISE EXCEPTION 'El desembolso conserva la entrega original; solo se admite su anulación.' USING ERRCODE = '23514';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM usuarios WHERE id = NEW.anulado_por AND rol::text = 'CONTADOR' AND activo AND deleted_at IS NULL) THEN
+            RAISE EXCEPTION 'La anulación de un desembolso corresponde a un contador activo.' USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NEW.anulado_en IS NOT NULL OR NEW.anulado_por IS NOT NULL OR NEW.motivo_anulacion IS NOT NULL THEN
+        RAISE EXCEPTION 'El desembolso no puede nacer anulado.' USING ERRCODE = '23514';
     END IF;
     SELECT * INTO pedido FROM solicitud WHERE id = NEW.solicitud_id;
     IF pedido.id IS NULL OR pedido.tipo::text <> 'ADELANTO_SUELDO' OR pedido.estado::text <> 'APROBADA' OR pedido.empleado_id <> NEW.empleado_id OR pedido.monto <> NEW.monto THEN
@@ -2626,9 +2706,9 @@ DROP TRIGGER IF EXISTS trg_asistencia_auditoria ON adelanto_desembolso;
 -- trg_asistencia_auditoria en adelanto_desembolso
 -- ------------------------------------------------------------------------------------------------
 
--- Se ejecuta after insert por fila y llama a asistencia_auditar.
+-- Se ejecuta after insert or update por fila y llama a asistencia_auditar.
 
-CREATE TRIGGER trg_asistencia_auditoria AFTER INSERT ON adelanto_desembolso FOR EACH ROW EXECUTE FUNCTION asistencia_auditar();
+CREATE TRIGGER trg_asistencia_auditoria AFTER INSERT OR UPDATE ON adelanto_desembolso FOR EACH ROW EXECUTE FUNCTION asistencia_auditar();
 
 DROP TRIGGER IF EXISTS trg_asistencia_vinculo ON empleados;
 

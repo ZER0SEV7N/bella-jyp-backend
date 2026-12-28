@@ -71,8 +71,42 @@ describe('NotificacionesService - Historial y deduplicación', () => {
     );
     // Act: recuperar el historial de RRHH.
     const resultado = await service.listar('RRHH');
-    // Assert: respetar el rol y el máximo de cincuenta entradas.
+    // Assert: respetar el rol y el máximo de cincuenta entradas; sin usuario sale no leída.
     expect(redis.lrange).toHaveBeenCalledWith('alertas:historial:RRHH', 0, 49);
-    expect(resultado).toEqual([notificacion]);
+    expect(resultado).toEqual([{ ...notificacion, leida: false }]);
+  });
+
+  it('Debe marcar las notificaciones anteriores a la última lectura del usuario (COM-M6)', async () => {
+    // Arrange: una alerta antes y otra después de la marca guardada.
+    const antes = {
+      id: 'alerta-1',
+      titulo: 'Antes',
+      timestamp: '2026-12-28T09:00:00.000Z',
+    };
+    const despues = {
+      id: 'alerta-2',
+      titulo: 'Después',
+      timestamp: '2026-12-28T11:00:00.000Z',
+    };
+    const redis = {
+      lrange: jest
+        .fn()
+        .mockResolvedValue([JSON.stringify(despues), JSON.stringify(antes)]),
+      get: jest.fn().mockResolvedValue('2026-12-28T10:00:00.000Z'),
+    };
+    const service = new NotificacionesService(
+      redis as unknown as Redis,
+      {} as EventEmitter2
+    );
+
+    // Act
+    const resultado = await service.listar('RRHH', 'usuario-1');
+
+    // Assert
+    expect(redis.get).toHaveBeenCalledWith('alertas:ultima-lectura:usuario-1');
+    expect(resultado.map(({ id, leida }) => ({ id, leida }))).toEqual([
+      { id: 'alerta-2', leida: false },
+      { id: 'alerta-1', leida: true },
+    ]);
   });
 });

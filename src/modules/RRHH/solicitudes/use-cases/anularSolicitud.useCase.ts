@@ -2,6 +2,7 @@
 import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { SOLICITUD_INCLUDE, obtenerSolicitudOperativa } from '../helpers/validacionesSolicitud.helper';
+import { validarAccionSolicitud } from '../helpers/acciones-solicitud.helper';
 import { Prisma } from '@prisma/client';
 import { transaccionAuditada } from '@/common/utils/transaccion-auditada.util';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
@@ -28,16 +29,15 @@ export class AnularSolicitudUseCase {
         //Validar que el periodo de la solicitud sea editable
         const motivo = motivoAnulacion?.trim();
         if (!motivo || motivo.length < 5 || motivo.length > 3000)
-            throw new BadRequestException('Ingrese un motivo de anulación de 5 a 3000 caracteres.');
+            throw new BadRequestException({
+                title: 'Motivo de anulación requerido',
+                detail: 'Ingrese un motivo de anulación de 5 a 3000 caracteres.',
+                campo: 'motivo',
+            });
 
-        //Validar que la solicitud exista y esté en un estado que permita la anulación
+        //Validar que la solicitud exista y que "anular" esté permitida (COM-M4)
         const solicitud = await obtenerSolicitudOperativa(this.prisma, solicitudId);
-
-        //Validar que la solicitud esté en un estado que permita la anulación
-        if (solicitud.estado !== 'PENDIENTE' && solicitud.estado !== 'EN_REVISION') throw new ConflictException({
-            title: 'Solicitud finalizada',
-            detail: `La solicitud ${solicitud.codigo} se encuentra en estado ${solicitud.estado}.`,
-        });
+        validarAccionSolicitud(solicitud, 'anular', null);
 
         //Validar que la solicitud no haya sido aprobada previamente
         try {

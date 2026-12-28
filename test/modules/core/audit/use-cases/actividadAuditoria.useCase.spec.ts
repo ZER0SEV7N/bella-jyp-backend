@@ -215,4 +215,150 @@ describe('ListarLineaTiempoAfectadoUseCase', () => {
     );
     expect(resultado.data).toHaveLength(1);
   });
+
+  it('Debe filtrar por módulo Contratos usando el grupo de tablas', async () => {
+    // Arrange
+    const { mock, prisma } = crearPrismaSimulado([filaContrato]);
+    const useCase = new ListarLineaTiempoAfectadoUseCase(prisma);
+
+    // Act
+    await useCase.execute(
+      { tipo: 'empleado', id: ID_EMPLEADO },
+      { page: 1, limit: 20, modulo: 'CONTRATOS' },
+      { id: 'u1', rol: 'ADMIN' }
+    );
+
+    // Assert
+    expect(mock.audit_log.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          afectado_tipo: 'empleado',
+          afectado_id: ID_EMPLEADO,
+          tabla_afectada: { in: ['contratos'] },
+        },
+      })
+    );
+  });
+
+  it('Debe excluir marcaciones del módulo Asistencia cuando se pide', async () => {
+    // Arrange
+    const { mock, prisma } = crearPrismaSimulado();
+    const useCase = new ListarLineaTiempoAfectadoUseCase(prisma);
+
+    // Act
+    await useCase.execute(
+      { tipo: 'empleado', id: ID_EMPLEADO },
+      {
+        page: 1,
+        limit: 20,
+        modulo: 'ASISTENCIA',
+        excluir_marcaciones: true,
+      },
+      { id: 'u1', rol: 'RRHH' }
+    );
+
+    // Assert
+    const where = (
+      (mock.audit_log.count.mock.calls as unknown[][])[0][0] as {
+        where: { tabla_afectada: { in: string[] } };
+      }
+    ).where;
+    expect(where.tabla_afectada.in).toEqual([
+      'asistencia_decision',
+      'asistencia_jornada',
+      'incidencias_mes',
+    ]);
+  });
+
+  it('Debe excluir solo las marcaciones para RRHH cuando no se elige módulo', async () => {
+    // Arrange
+    const { mock, prisma } = crearPrismaSimulado();
+    const useCase = new ListarLineaTiempoAfectadoUseCase(prisma);
+
+    // Act
+    await useCase.execute(
+      { tipo: 'empleado', id: ID_EMPLEADO },
+      { page: 1, limit: 20, excluir_marcaciones: true },
+      { id: 'u1', rol: 'RRHH' }
+    );
+
+    // Assert
+    const where = (
+      (mock.audit_log.count.mock.calls as unknown[][])[0][0] as {
+        where: { tabla_afectada: { in: string[] } };
+      }
+    ).where;
+    expect(where.tabla_afectada.in).not.toContain('asistencia_marcacion');
+    expect(where.tabla_afectada.in).toEqual(
+      expect.arrayContaining(['empleados', 'contratos', 'solicitud'])
+    );
+  });
+
+  it('Debe filtrar acciones de negocio antes de paginar y conservar el total filtrado', async () => {
+    // Arrange: una creación y una edición del mismo colaborador.
+    const filaEdicion = {
+      ...filaContrato,
+      id: '0193a000-0000-7000-8000-000000000002',
+      accion: 'UPDATE',
+      valores_antes: { empleado_id: ID_EMPLEADO, estado: 'VIGENTE' },
+      valores_despues: { empleado_id: ID_EMPLEADO, estado: 'RENOVADO' },
+    };
+    const { mock, prisma } = crearPrismaSimulado([
+      filaContrato,
+      filaEdicion,
+    ]);
+    const useCase = new ListarLineaTiempoAfectadoUseCase(prisma);
+
+    // Act
+    const resultado = await useCase.execute(
+      { tipo: 'empleado', id: ID_EMPLEADO },
+      { page: 1, limit: 10, accion: 'Creación' },
+      { id: 'u1', rol: 'ADMIN' }
+    );
+
+    // Assert
+    expect(mock.audit_log.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { afectado_tipo: 'empleado', afectado_id: ID_EMPLEADO },
+      })
+    );
+    expect(mock.audit_log.findMany.mock.calls[0][0]).not.toHaveProperty(
+      'skip'
+    );
+    expect(mock.audit_log.count).not.toHaveBeenCalled();
+    expect(resultado.meta).toEqual({
+      total: 1,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
+    expect(resultado.data).toHaveLength(1);
+    expect(resultado.data[0].accion_etiqueta).toBe('Creación');
+  });
+
+  it('Debe filtrar acciones técnicas directamente en la consulta Prisma', async () => {
+    // Arrange
+    const { mock, prisma } = crearPrismaSimulado([filaContrato]);
+    const useCase = new ListarLineaTiempoAfectadoUseCase(prisma);
+
+    // Act
+    await useCase.execute(
+      { tipo: 'empleado', id: ID_EMPLEADO },
+      { page: 1, limit: 20, accion: 'update' },
+      { id: 'u1', rol: 'ADMIN' }
+    );
+
+    // Assert
+    expect(mock.audit_log.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          afectado_tipo: 'empleado',
+          afectado_id: ID_EMPLEADO,
+          accion: 'UPDATE',
+        },
+        skip: 0,
+        take: 20,
+      })
+    );
+  });
 });

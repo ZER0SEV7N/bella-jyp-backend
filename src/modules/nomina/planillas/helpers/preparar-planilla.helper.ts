@@ -13,6 +13,7 @@ import { cargarHistorialPlanilla } from './historial-planilla.helper';
 import { cargarNovedadesPlanilla } from './novedades-planilla.helper';
 import { cargarParametrosPlanilla } from './parametros-planilla.helper';
 import { cargarPensionPlanilla } from './pension-planilla.helper';
+import { obtenerConfiguracionEmpresa } from '@/modules/core/empresa/helpers/configuracion-empresa.helper';
 import {
   construirCabeceraPlanilla,
   construirEntradaPlanilla,
@@ -89,9 +90,12 @@ export async function prepararPlanilla(
     cerradas
   );
 
+  //La configuración editable de la empresa (PLA-M7) tiene prioridad sobre las variables de entorno.
+  const configuracionEmpresa = await obtenerConfiguracionEmpresa(tx);
+
   //Preparar la entrada de la planilla con todos los datos necesarios
-  const regimenLaboral = (process.env.EMPRESA_REGIMEN_LABORAL ??
-    'GENERAL') as RegimenLaboral;
+  const regimenLaboral =
+    configuracionEmpresa.regimen_laboral as RegimenLaboral;
   const saludMicroempresa = (process.env.EMPRESA_SALUD_MICROEMPRESA ??
     'SIS_MYPE') as SaludMicroempresa;
   const entrada = construirEntradaPlanilla({
@@ -117,7 +121,11 @@ export async function prepararPlanilla(
   });
 
   const cabecera = construirCabeceraPlanilla(empleado, incidencia, pension);
-  const empresa = construirEmpresaPlanilla(regimenLaboral, saludMicroempresa);
+  const empresa = construirEmpresaPlanilla(
+    regimenLaboral,
+    saludMicroempresa,
+    configuracionEmpresa
+  );
   const fuentes = construirFuentesPlanilla({
     entrada,
     cabecera,

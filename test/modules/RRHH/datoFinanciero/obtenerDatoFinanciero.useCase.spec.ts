@@ -12,7 +12,10 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
     'jyp_financial_master_key_super_secret_32_bytes_2026!';
   const mockEmpleadoId = '018f4a3c-7b2a-7123-8901-0123456789ab';
 
-  const mockPrismaService = { dato_financiero: { findUnique: jest.fn() } };
+  const mockPrismaService = {
+    dato_financiero: { findUnique: jest.fn() },
+    empleados: { findUnique: jest.fn() },
+  };
 
   beforeAll(
     () => (process.env.FINANCIAL_DATA_ENCRYPTION_KEY = TEST_MASTER_KEY)
@@ -30,6 +33,9 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
       ObtenerDatoFinancieroUseCase
     );
     prismaService = module.get<PrismaService>(PrismaService);
+    mockPrismaService.empleados.findUnique.mockResolvedValue({
+      afp_fecha_filiacion: new Date('2023-06-01T00:00:00.000Z'),
+    });
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -103,6 +109,9 @@ describe('ObtenerDatoFinancieroUseCase - Pruebas Unitarias de Enmascaramiento Se
       expect(result.sueldo_basico).toBe(2800.5);
       expect(result.regimen_nombre).toBe('SPP (AFP)');
       expect(result.afp_nombre).toBe('AFP INTEGRA');
+      expect(result.afp_fecha_filiacion).toEqual(
+        new Date('2023-06-01T00:00:00.000Z')
+      );
       expect(result.banco_sueldo_nombre).toBe(
         'Banco de Crédito del Perú (BCP)'
       );

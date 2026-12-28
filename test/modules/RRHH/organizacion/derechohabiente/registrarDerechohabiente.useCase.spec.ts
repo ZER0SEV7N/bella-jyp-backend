@@ -20,7 +20,11 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
   //Mock del servicio Prisma para simular interacciones con la base de datos
   const mockPrisma = {
     empleados: { findUnique: jest.fn(), update: jest.fn() },
-    derechohabientes: { findFirst: jest.fn(), create: jest.fn() },
+    derechohabientes: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+    },
     $transaction: jest.fn(async (cb: any) => {
       if (typeof cb === 'function') return await cb(mockPrisma);
       return Promise.all(cb);
@@ -53,6 +57,7 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
     useCase = module.get<RegistrarDerechohabienteUseCase>(
       RegistrarDerechohabienteUseCase
     );
+    mockPrisma.derechohabientes.findMany.mockResolvedValue([]);
 
     //Mockear la generación de UUID para garantizar consistencia en las pruebas
     jest.spyOn(IdentityGenerator, 'generateId').mockReturnValue('dh-uuid-100');
@@ -71,6 +76,15 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
 
       //Simular que no existe un derechohabiente con el mismo documento
       mockPrisma.derechohabientes.findFirst.mockResolvedValue(null);
+      mockPrisma.derechohabientes.findMany.mockResolvedValue([
+        {
+          vinculo: 'HIJO_MENOR',
+          fecha_nacimiento: new Date('2020-05-15T00:00:00.000Z'),
+          activo: true,
+          deleted_at: null,
+          documentos: [],
+        },
+      ]);
       mockPrisma.derechohabientes.create.mockResolvedValue({
         id: 'dh-uuid-100',
         ...payloadHijo,
@@ -97,11 +111,12 @@ describe('RegistrarDerechohabienteUseCase - Pruebas Unitarias Exhaustivas', () =
         },
       });
 
-      //Validar que se haya actualizado la bandera de asignación familiar del empleado titular
+      //Validar que se haya recalculado y actualizado la bandera de asignación familiar del titular
       expect(mockPrisma.empleados.update).toHaveBeenCalledWith({
         where: { id: payloadHijo.empleado_id },
         data: { asig_familiar: true },
       });
+      expect(result.asig_familiar).toBe(true);
     });
 
     it('Debe registrar CONYUGE sin alterar la bandera de asignación familiar', async () => {

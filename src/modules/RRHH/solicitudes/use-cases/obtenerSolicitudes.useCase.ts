@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import type { rol_usuario_enum } from '@prisma/client';
 import type { ListarSolicitudesQueryDto } from '@jyp/shared-contracts';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { calcularAccionesSolicitud } from '../helpers/acciones-solicitud.helper';
 
 /**
  * Caso de uso para obtener una lista de solicitudes de RRHH.
@@ -20,10 +21,11 @@ export class ObtenerSolicitudesUseCase {
      * @param query - Objeto que contiene los parámetros de búsqueda y paginación para filtrar las solicitudes.
      * @param empleadoId - El ID del empleado que está solicitando la lista de solicitudes (puede ser null si el rol es ADMIN o RRHH).
      * @param rol - El rol del usuario que está solicitando la lista de solicitudes (ADMIN, RRHH, CONTADOR o EMPLEADO).
+     * @param usuarioId - ID del usuario autenticado para calcular las acciones permitidas (COM-M4).
      * @returns - Una promesa que resuelve con un objeto que contiene la lista de solicitudes y la información de paginación.
      * @throws {ForbiddenException} Si el rol del usuario no tiene acceso a las solicitudes de RRHH.
      */
-    async execute(query: ListarSolicitudesQueryDto, empleadoId: string | null, rol: rol_usuario_enum) {
+    async execute(query: ListarSolicitudesQueryDto, empleadoId: string | null, rol: rol_usuario_enum, usuarioId: string | null = null) {
         //Validar que el rol del usuario tenga acceso a las solicitudes de RRHH
         if (!['ADMIN', 'RRHH', 'CONTADOR', 'EMPLEADO'].includes(rol))
             throw new ForbiddenException('Su rol no tiene acceso a las solicitudes de RRHH.');
@@ -125,6 +127,11 @@ export class ObtenerSolicitudesUseCase {
         return {
             data: solicitudes.map(({ empleados, responsable, ...s }) => ({
                 ...s,
+                acciones: calcularAccionesSolicitud({
+                    codigo: s.codigo,
+                    estado: s.estado,
+                    responsable_id: responsable?.id ?? null,
+                }, usuarioId, rol),
                 colaborador: {
                     id: empleados.id,
                     nombre_completo: `${empleados.nombre} ${empleados.apellido}`.trim(),

@@ -1,4 +1,3 @@
-//src/modules/RRHH/organizacion/use-cases/derechohabiente/estadoDerechohabiente.useCase.ts
 import {
   Injectable,
   NotFoundException,
@@ -10,11 +9,12 @@ import {
   validarDocumentoDerechohabiente,
   validarEdadSegunVinculo,
 } from './helper/validarDerechoHabiente.helper';
+import { recalcularAsignacionFamiliar } from './helper/asignacion-familiar.helper';
+import { motivoReactivarDerechohabiente } from './helper/acciones-derechohabiente.helper';
 
 /**
- * Caso de uso para cambiar el estado de un derechohabiente, permitiendo su desactivación.
- * Este caso de uso valida la existencia del derechohabiente y su estado actual antes de proceder a la desactivación.
- * La desactivación implica marcar el derechohabiente como inactivo y registrar la fecha de eliminación.
+ * Caso de uso para cambiar el estado de un derechohabiente, permitiendo su desactivación
+ * y reactivación. Cada cambio recalcula `asig_familiar` del titular en la misma transacción (DH-F4).
  */
 @Injectable()
 export class EstadoDerechohabienteUseCase {
@@ -23,7 +23,7 @@ export class EstadoDerechohabienteUseCase {
   /**
    * Metodo principal para ejecutar el caso de uso de desactivación de un derechohabiente.
    * @param id - ID del derechohabiente a desactivar.
-   * @returns - El derechohabiente desactivado con su estado actualizado.
+   * @returns - El derechohabiente desactivado con su estado actualizado y `asig_familiar` del titular.
    * @throws NotFoundException si el derechohabiente no existe o ya está inactivo.
    */
   async desactivar(id: string) {
@@ -37,18 +37,26 @@ export class EstadoDerechohabienteUseCase {
         detail: 'El derechohabiente no existe o ya ha sido dado de baja.',
       });
 
-    return await this.prisma.derechohabientes.update({
-      where: { id },
-      data: { activo: false, deleted_at: new Date() },
+    return await this.prisma.$transaction(async (tx) => {
+      const desactivado = await tx.derechohabientes.update({
+        where: { id },
+        data: { activo: false, deleted_at: new Date() },
+      });
+      const asigFamiliar = await recalcularAsignacionFamiliar(
+        tx,
+        familiar.empleado_id
+      );
+      return { ...desactivado, asig_familiar: asigFamiliar };
     });
   }
 
   /**
    * Metodo para reactivar un derechohabiente previamente desactivado.
    * Aplica las mismas validaciones que el registro inicial: titular activo,
-   * documento no duplicado y edad coherente con el vínculo familiar.
+   * documento no duplicado y edad coherente con el vínculo familiar; luego recalcula
+   * `asig_familiar` del titular dentro de la misma transacción.
    * @param id - ID del derechohabiente a reactivar.
-   * @returns - El derechohabiente reactivado con su estado actualizado.
+   * @returns - El derechohabiente reactivado con su estado actualizado y `asig_familiar` del titular.
    * @throws NotFoundException si el derechohabiente no existe o el titular está cesado.
    * @throws BadRequestException si el derechohabiente ya está activo o la edad no es válida.
    * @throws ConflictException si otro derechohabiente activo ya tiene el mismo documento.
@@ -73,10 +81,14 @@ export class EstadoDerechohabienteUseCase {
         detail: 'El registro especificado no existe.',
       });
 
-    if (familiar.activo && familiar.deleted_at === null)
+    const motivoReactivacion = motivoReactivarDerechohabiente({
+      activo: familiar.activo && familiar.deleted_at === null,
+      titular_activo: true,
+    });
+    if (motivoReactivacion)
       throw new BadRequestException({
         title: 'Derechohabiente ya activo',
-        detail: 'El familiar ya se encuentra activo en el sistema.',
+        detail: motivoReactivacion,
       });
 
     //Mismas validaciones de negocio que el registro inicial
@@ -89,9 +101,16 @@ export class EstadoDerechohabienteUseCase {
     );
     validarEdadSegunVinculo(familiar.vinculo, familiar.fecha_nacimiento);
 
-    return await this.prisma.derechohabientes.update({
-      where: { id },
-      data: { activo: true, deleted_at: null },
+    return await this.prisma.$transaction(async (tx) => {
+      const reactivado = await tx.derechohabientes.update({
+        where: { id },
+        data: { activo: true, deleted_at: null },
+      });
+      const asigFamiliar = await recalcularAsignacionFamiliar(
+        tx,
+        familiar.empleado_id
+      );
+      return { ...reactivado, asig_familiar: asigFamiliar };
     });
   }
 }

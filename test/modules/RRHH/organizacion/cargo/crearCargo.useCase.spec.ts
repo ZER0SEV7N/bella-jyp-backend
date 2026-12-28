@@ -1,6 +1,10 @@
 //test/modules/RRHH/organizacion/cargo/crearCargo.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CrearCargoUseCase } from '@/modules/RRHH/organizacion/use-cases/cargos/crearCargo.useCase';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { IdentityGenerator } from '@/common/utils/uuid.util';
@@ -116,7 +120,7 @@ describe('CrearCargoUseCase - Pruebas Unitarias Exhaustivas', () => {
   });
 
   describe('Validación de Nombre Duplicado y Creación Exitosa', () => {
-    it('Debe lanzar BadRequestException si ya existe un cargo con el mismo nombre en el área', async () => {
+    it('Debe lanzar ConflictException si ya existe un cargo con el mismo nombre en el área (EMP-F4)', async () => {
       // Arrange: Simular que el área existe y está activa, y que ya existe un cargo con el mismo nombre (case-insensitive)
       mockPrismaService.area.findUnique.mockResolvedValue(areaActiva);
       mockPrismaService.cargo.findFirst.mockResolvedValue({
@@ -128,7 +132,7 @@ describe('CrearCargoUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Act: ejecutar la operación del componente.
       // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(payload)).rejects.toThrow(
-        BadRequestException
+        ConflictException
       );
       expect(prisma.cargo.findFirst).toHaveBeenCalledWith({
         where: {

@@ -150,8 +150,34 @@ export const respuestaImportacion: SchemaObject = {
       description:
         'Filas que superaron la validación de formato; revisar también errores de vínculo laboral.',
     },
+    total_errores: {
+      type: 'integer',
+      description: 'Cantidad real de errores detectados en todo el archivo.',
+    },
+    resumen_errores: {
+      type: 'array',
+      description: 'Conteo de errores agrupados por detalle.',
+      items: {
+        type: 'object',
+        properties: {
+          detalle: { type: 'string' },
+          cantidad: { type: 'integer' },
+        },
+      },
+    },
+    paginacion_errores: {
+      type: 'object',
+      description: 'Página actual de errores; usar pagina_errores y limite_errores (máx. 200).',
+      properties: {
+        pagina: { type: 'integer' },
+        limite: { type: 'integer' },
+        total: { type: 'integer' },
+        total_paginas: { type: 'integer' },
+      },
+    },
     errores: {
       type: 'array',
+      description: 'Errores de la página solicitada (por defecto 100).',
       items: {
         type: 'object',
         properties: { fila: { type: 'integer' }, detalle: { type: 'string' } },

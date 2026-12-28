@@ -13,10 +13,11 @@ describe('ObtenerCatalogosUseCase', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('Debe listar los regímenes pensionarios con id y nombre', async () => {
+  it('Debe listar los regímenes pensionarios con id, nombre y la bandera es_afp (CAT-M2)', async () => {
     // Arrange
     prisma.regimen_pension.findMany.mockResolvedValue([
-      { id: 'reg-1', nombre: 'ONP' },
+      { id: 'reg-1', nombre: 'ONP', es_afp: false },
+      { id: 'reg-2', nombre: 'SPP', es_afp: true },
     ]);
 
     // Act
@@ -25,9 +26,12 @@ describe('ObtenerCatalogosUseCase', () => {
     // Assert
     expect(prisma.regimen_pension.findMany).toHaveBeenCalledWith({
       orderBy: { nombre: 'asc' },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, es_afp: true },
     });
-    expect(resultado).toEqual([{ id: 'reg-1', nombre: 'ONP' }]);
+    expect(resultado).toEqual([
+      { id: 'reg-1', nombre: 'ONP', es_afp: false },
+      { id: 'reg-2', nombre: 'SPP', es_afp: true },
+    ]);
   });
 
   it('Debe devolver el catálogo estático de modalidades de contrato', async () => {

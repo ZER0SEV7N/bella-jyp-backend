@@ -10,12 +10,28 @@ describe('NovedadesPlanillaController', () => {
   const crearNovedadPlanilla = { execute: jest.fn() };
   const resolverNovedadPlanilla = { execute: jest.fn() };
   const listarNovedadesPlanilla = { execute: jest.fn() };
+  const listarNovedadesGlobales = { execute: jest.fn() };
   const controller = new NovedadesPlanillaController(
     crearNovedadPlanilla as never,
     resolverNovedadPlanilla as never,
-    listarNovedadesPlanilla as never
+    listarNovedadesPlanilla as never,
+    listarNovedadesGlobales as never
   );
   beforeEach(() => jest.clearAllMocks());
+
+  it('Debe delegar listarGlobales con los filtros recibidos (PLA-M11)', async () => {
+    // Arrange: filtros validados y respuesta esperada del listado global.
+    const query = { search: 'Ana', tipo: 'DESCUENTO_DSO', page: 1, limit: 20 };
+    const esperado = { data: [], meta: { total: 0 } };
+    listarNovedadesGlobales.execute.mockResolvedValue(esperado);
+
+    // Act
+    const resultado = await controller.listarGlobales(query as never);
+
+    // Assert
+    expect(listarNovedadesGlobales.execute).toHaveBeenCalledWith(query);
+    expect(resultado).toBe(esperado);
+  });
   it('Debe validar crearNovedad: conserva los parámetros y el resultado del caso de uso', async () => {
     // Arrange: preparar dependencias aisladas, sin HTTP ni base de datos.
     const dto = { empleado_id: 'empleado', periodo: '2026-09', version: 1 };

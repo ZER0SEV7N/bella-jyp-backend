@@ -21,7 +21,10 @@ describe('ImportacionAsistenciaController', () => {
     const r = await controller.validar(req as never);
     // Assert: solo se invoca validación, con el límite de dos MB del endpoint.
     expect(r).toHaveProperty('confirmable', true);
-    expect(validar.execute).toHaveBeenCalledWith(archivo);
+    expect(validar.execute).toHaveBeenCalledWith(archivo, {
+      pagina: 1,
+      limite: 100,
+    });
     expect(importar.execute).not.toHaveBeenCalled();
     expect(req.file).toHaveBeenCalledWith({
       limits: { fileSize: 2 * 1024 * 1024, files: 1 },

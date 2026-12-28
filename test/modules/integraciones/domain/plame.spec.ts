@@ -182,4 +182,48 @@ describe('SUNAT Anexo 3: estructuras 14 y 18', () => {
     // Assert: se requiere el código contable acordado.
     expect(operar).toThrow('clasificación');
   });
+
+  it('Debe exigir código Tabla 22 para bonos fijos y variables regulares con monto (INT-F7)', () => {
+    // Arrange: conceptos del motor con importe y sin clasificación.
+    const fila = filaExportacion();
+    fila.resultado.bonos_fijos = '120.00';
+    fila.resultado.variables_regulares = '80.00';
+
+    // Act y Assert: ambos exigen clasificación expresa por separado.
+    expect(() =>
+      lineasRemuneracionPlame(fila, configuracionExportacion())
+    ).toThrow('bonos_fijos requiere clasificación');
+    const soloBonos = {
+      ...fila,
+      resultado: { ...fila.resultado, variables_regulares: '0' },
+    };
+    expect(() =>
+      lineasRemuneracionPlame(soloBonos, configuracionExportacion())
+    ).toThrow('bonos_fijos requiere clasificación');
+    const soloVariables = {
+      ...fila,
+      resultado: { ...fila.resultado, bonos_fijos: '0' },
+    };
+    expect(() =>
+      lineasRemuneracionPlame(soloVariables, configuracionExportacion())
+    ).toThrow('variables_regulares requiere clasificación');
+  });
+
+  it('Debe declarar bonos fijos y variables regulares con sus códigos configurados (INT-F7)', () => {
+    // Arrange: configuración con claves extendidas aceptada por el contrato local.
+    const fila = filaExportacion();
+    fila.resultado.bonos_fijos = '120.00';
+    fila.resultado.variables_regulares = '80.00';
+    const config = {
+      ...configuracionExportacion(),
+      conceptos_plame: { bonos_fijos: '0122', variables_regulares: '0123' },
+    };
+
+    // Act
+    const lineas = lineasRemuneracionPlame(fila, config as never);
+
+    // Assert
+    expect(lineas).toContain('01|09900001|0122|120.00|120.00');
+    expect(lineas).toContain('01|09900001|0123|80.00|80.00');
+  });
 });

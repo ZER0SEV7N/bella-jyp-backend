@@ -12,6 +12,7 @@ import {
   validarDocumentoDerechohabiente,
   validarEdadSegunVinculo,
 } from './helper/validarDerechoHabiente.helper';
+import { recalcularAsignacionFamiliar } from './helper/asignacion-familiar.helper';
 
 /**
  * Caso de uso para registrar un derechohabiente asociado a un empleado titular.
@@ -29,7 +30,7 @@ export class RegistrarDerechohabienteUseCase {
    * @throws NotFoundException si el empleado titular no existe o está inactivo.
    */
   async execute(dto: RegistrarDerechohabienteDto) {
-    const titular = await validarEmpleadoTitular(this.prisma, dto.empleado_id);
+    await validarEmpleadoTitular(this.prisma, dto.empleado_id);
     await validarDocumentoDerechohabiente(
       this.prisma,
       dto.empleado_id,
@@ -47,8 +48,6 @@ export class RegistrarDerechohabienteUseCase {
     validarEdadSegunVinculo(dto.vinculo, fechaNac);
 
     const idGenerado = IdentityGenerator.generateId();
-    const generaAsignacionFamiliar =
-      dto.vinculo === 'HIJO_MENOR' || dto.vinculo === 'HIJO_MAYOR_ESTUDIANTE';
 
     return await this.prisma.$transaction(async (tx) => {
       const nuevoDerechoHabiente = await tx.derechohabientes.create({
@@ -71,14 +70,12 @@ export class RegistrarDerechohabienteUseCase {
         },
       });
 
-      // Activación automática de Asignación Familiar (Ley 25129)
-      if (generaAsignacionFamiliar && !titular.asig_familiar)
-        await tx.empleados.update({
-          where: { id: dto.empleado_id },
-          data: { asig_familiar: true },
-        });
-
-      return nuevoDerechoHabiente;
+      // Se recalcula la asignación familiar (Ley 25129) según todos los hijos activos del titular.
+      const asigFamiliar = await recalcularAsignacionFamiliar(
+        tx,
+        dto.empleado_id
+      );
+      return { ...nuevoDerechoHabiente, asig_familiar: asigFamiliar };
     });
   }
 }

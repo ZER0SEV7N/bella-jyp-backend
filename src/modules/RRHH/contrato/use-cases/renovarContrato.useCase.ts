@@ -13,24 +13,30 @@ import {
   validarFechasSegunModalidad,
   validarModalidadContrato,
 } from '../helpers/modalidad-contrato.helper';
+import {
+  compararFechasContrato,
+  validarRangoFechasContrato,
+} from '../helpers/fechas-contrato.helper';
+import { motivoRenovarContrato } from '../helpers/acciones-contrato.helper';
 
 /**
- * Caso de uso para renovar un contrato en el módulo de RRHH
- * Contiene la lógica de negocio para renovar un contrato en la base de datos utilizando Prisma.
- * Se encarga de recibir el ID del contrato a renovar y los datos del nuevo contrato, validar la existencia del contrato y del empleado, y crear un nuevo contrato asociado al mismo empleado.
- * En caso de error, lanza una excepción interna del servidor con un mensaje descriptivo.
+ * Caso de uso para renovar un contrato en el módulo de RRHH.
+ * Crea una prórroga enlazada al contrato anterior y marca el original como RENOVADO,
+ * únicamente si el contrato está VIGENTE y la prórroga no se solapa con su vigencia.
  */
 @Injectable()
 export class RenovarContratoUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Crea un nuevo contrato como renovación del contrato existente
-   * Regla de negocio: No se permite renovar un contrato si el empleado asociado está cesado.
-   * @param idViejoContrato  El ID del contrato que se va a renovar
-   * @param dto Los datos del nuevo contrato a crear
-   * @returns Una promesa que resuelve con el nuevo contrato creado
-   * @throws NotFoundException si el contrato a renovar no existe o ha sido eliminado
+   * Crea un nuevo contrato como renovación del contrato existente.
+   * Regla de negocio: No se permite renovar un contrato si el empleado asociado está cesado,
+   * si el contrato no está VIGENTE o si la nueva fecha de inicio no es posterior al fin anterior.
+   * @param idViejoContrato El ID del contrato que se va a renovar.
+   * @param dto Los datos del nuevo contrato a crear.
+   * @returns Una promesa que resuelve con el nuevo contrato creado.
+   * @throws NotFoundException si el contrato a renovar no existe o ha sido eliminado.
+   * @throws BadRequestException si el contrato no es renovable o las fechas se superponen.
    */
   async execute(idViejoContrato: string, dto: RenovarContratoDto) {
     //Buscar el contrato existente para validar su existencia y obtener el empleado asociado
@@ -39,31 +45,39 @@ export class RenovarContratoUseCase {
       include: { empleados: { select: { id: true, activo: true } } },
     });
 
-    //Validaciones de negocio
     if (!contratoViejo)
       throw new NotFoundException(
         'El contrato previo a renovar no existe o ha sido eliminado.'
       );
-    if (!contratoViejo.empleados?.activo)
-      throw new BadRequestException(
-        'No se puede prorrogar un contrato para un colaborador inactivo o cesado.'
-      );
-    if (contratoViejo.estado === estado_contrato_enum.RENOVADO)
-      throw new BadRequestException(
-        'Este contrato ya fue renovado previamente por otra adenda.'
-      );
+    const motivoRenovacion = motivoRenovarContrato({
+      ...contratoViejo,
+      empleado_activo: contratoViejo.empleados?.activo ?? null,
+    });
+    //La falta de fecha de fin se informa en su validación específica más abajo.
+    if (motivoRenovacion && motivoRenovacion.includes('fecha de fin') === false)
+      throw new BadRequestException(motivoRenovacion);
 
     //Normalizar fechas de inicio y fin del nuevo contrato
     const nuevaFechaInicio = sanitizarFecha(dto.fecha_inicio);
     const nuevaFechaFin = sanitizarFecha(dto.fecha_fin);
 
-    //Validaciones de fechas
     if (!nuevaFechaInicio)
       throw new BadRequestException('La nueva fecha de inicio es obligatoria.');
-    if (nuevaFechaFin && nuevaFechaInicio > nuevaFechaFin)
+    if (!contratoViejo.fecha_fin)
       throw new BadRequestException(
-        'La fecha de inicio de la prórroga no puede superar a su fecha de fin.'
+        'No se puede renovar un contrato sin fecha de fin; anúlelo o registre uno nuevo.'
       );
+    if (
+      compararFechasContrato(nuevaFechaInicio, contratoViejo.fecha_fin) <= 0
+    )
+      throw new BadRequestException(
+        'La fecha de inicio de la prórroga debe ser posterior a la fecha de fin del contrato anterior.'
+      );
+    validarRangoFechasContrato(
+      dto.tipo_modalidad || contratoViejo.tipo_modalidad,
+      nuevaFechaInicio,
+      nuevaFechaFin
+    );
 
     // CON-M1: se conserva la modalidad anterior salvo que el cliente envíe una del catálogo
     const tipoModalidad = dto.tipo_modalidad || contratoViejo.tipo_modalidad;
@@ -89,8 +103,8 @@ export class RenovarContratoUseCase {
           observacion:
             dto.observacion?.trim() ??
             `Prórroga del contrato anterior (${contratoViejo.id})`,
-          url: null, //Nuevo contrato empieza pendiente de firma/PDF
-          contrato_origen_id: idViejoContrato, //Trazabilidad relacional
+          url: null,
+          contrato_origen_id: idViejoContrato,
         },
       });
     });

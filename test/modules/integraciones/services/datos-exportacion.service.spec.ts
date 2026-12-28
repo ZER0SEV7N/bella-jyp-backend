@@ -82,6 +82,8 @@ describe('DatosExportacionService', () => {
         id: empleadoId,
         nombre: 'Ana',
         apellido: 'Pérez',
+        apellido_paterno: 'Pérez',
+        apellido_materno: 'Gómez',
         nro_documento: '12345678',
         email: 'ana.perez@example.com',
         fecha_inicio: new Date('2026-01-01T00:00:00.000Z'),
@@ -92,6 +94,7 @@ describe('DatosExportacionService', () => {
           cuspp: CryptoUtil.encrypt('123456ABCDEF'),
           nro_cuenta_sueldo: CryptoUtil.encrypt('12345678901234567890'),
           cci_sueldo: CryptoUtil.encrypt('00212345678901234567'),
+          tipo_cuenta_sueldo: 'AHORROS',
           banco_sueldo: { nombre: 'BCP' },
           updated_at: actualizado,
         },
@@ -114,6 +117,9 @@ describe('DatosExportacionService', () => {
     expect(pagina.filas[0].cuspp).toBe('123456ABCDEF');
     expect(pagina.filas[0].cuenta).toBe('12345678901234567890');
     expect(pagina.filas[0].cci).toBe('00212345678901234567');
+    expect(pagina.filas[0].tipo_cuenta_sueldo).toBe('AHORROS');
+    expect(pagina.filas[0].apellido_paterno).toBe('Pérez');
+    expect(pagina.filas[0].apellido_materno).toBe('Gómez');
     expect(pagina.filas[0].minutos_ordinarios).toBe(480);
   });
 

@@ -2,33 +2,58 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { EntradaPlanilla } from '../domain/planilla.types';
+import { seleccionarVigenciaLegal } from '../../domain/vigencia-legal';
 
 const CODIGOS = ['RMV', 'UIT', 'ESSALUD_PCT', 'ONP_PCT', 'VIDA_LEY_PCT'] as const; //Los códigos de parámetros legales que deben tener una sola vigencia para un periodo determinado.
 
+type ParametroLegal = Awaited<
+  ReturnType<Prisma.TransactionClient['parametro_legal']['findMany']>
+>[number];
+
 /**
- * Funcion Asincronica para cargar los parámetros legales de la planilla de un periodo determinado.
- * Verifica que exista una sola vigencia de cada parámetro legal para el periodo.
+ * Función asíncrona para cargar los parámetros legales de la planilla de un período.
+ * Verifica que exista una sola vigencia activa de cada parámetro para la fecha de referencia.
+ * Si todavía no se publicaron los valores del nuevo ejercicio, reutiliza de forma controlada
+ * el último valor conocido con inicio no posterior a la referencia para evitar que la planilla
+ * de enero falle el primer día del año.
  * @param tx - Cliente de transacción de Prisma.
  * @param referencia - Fecha de referencia para determinar la vigencia de los parámetros legales.
  * @param periodo - Periodo en formato 'YYYY-MM' para el cual se están cargando los parámetros legales.
  * @returns - Un objeto que contiene los parámetros legales y sus valores correspondientes para el periodo.
  */
-export async function cargarParametrosPlanilla(tx: Prisma.TransactionClient, referencia: Date, periodo: string) {
-    //Cargar los parámetros legales para el periodo y la referencia especificados.
-    const parametros = await tx.parametro_legal.findMany({
-        where: { codigo: { in: [...CODIGOS] }, 
-            vigente_desde: { lte: referencia }, OR: [{ vigente_hasta: null }, { vigente_hasta: { gte: referencia } }] },
-        orderBy: [{ codigo: 'asc' }, { vigente_desde: 'asc' }]
-    });
+export async function cargarParametrosPlanilla(
+  tx: Prisma.TransactionClient,
+  referencia: Date,
+  periodo: string
+) {
+  //Traer todas las vigencias iniciadas hasta la referencia para poder aplicar el respaldo controlado.
+  const registros = await tx.parametro_legal.findMany({
+    where: {
+      codigo: { in: [...CODIGOS] },
+      vigente_desde: { lte: referencia },
+    },
+    orderBy: [{ codigo: 'asc' }, { vigente_desde: 'desc' }],
+  });
 
-    //Verificar que exista una sola vigencia de cada parámetro legal para el periodo
-    for (const codigo of CODIGOS)
-        //Si no existe una sola vigencia de un parámetro legal para el periodo, lanza una excepción de conflicto indicando el parámetro y el periodo.
-        if (parametros.filter((p) => p.codigo === codigo).length !== 1)
-            throw new ConflictException(`Debe existir una sola vigencia de ${codigo} para ${periodo}.`);
+  const parametros: ParametroLegal[] = [];
+  for (const codigo of CODIGOS) {
+    const delCodigo = registros.filter((p) => p.codigo === codigo);
+    const seleccion = seleccionarVigenciaLegal(
+      delCodigo,
+      (p) => p.vigente_desde,
+      (p) => p.vigente_hasta,
+      referencia
+    );
+    if (seleccion.superpuestas || !seleccion.seleccionado)
+      throw new ConflictException(
+        `Debe existir una sola vigencia de ${codigo} para ${periodo}.`
+      );
+    parametros.push(seleccion.seleccionado);
+  }
 
-    //Crear un objeto con los valores de los parámetros legales para el periodo, utilizando el código como clave y el valor como valor.
-    const valores = Object.fromEntries(parametros.map((p) => [p.codigo, p.valor.toString()])) as EntradaPlanilla['parametros'];
+  const valores = Object.fromEntries(
+    parametros.map((p) => [p.codigo, p.valor.toString()])
+  ) as EntradaPlanilla['parametros'];
 
-    return { parametros, valores };
+  return { parametros, valores };
 }

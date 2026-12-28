@@ -1,14 +1,13 @@
 //src/modules/contrato/use-case/verificarExpiracion.useCase.ts
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { ServerTime } from '@/common/utils/server-time';
 import { estado_contrato_enum } from '@prisma/client';
 
 /**
- * Caso de uso para contar contratos próximos a expirar en un rango de días.
- * Este caso de uso se utiliza para verificar cuántos contratos están próximos a vencer
- * dentro de un período de anticipación definido (30 días por defecto).
- *
- * @returns {Promise<number>} La cantidad de contratos próximos a expirar.
+ * Caso de uso para vencer contratos cuya fecha fin ya pasó y contar los próximos a expirar.
+ * La comparación usa la fecha calendario de Lima (`America/Lima`): un contrato pasa a `VENCIDO`
+ * el día siguiente a su `fecha_fin`, nunca el mismo día (CON-F1).
  */
 @Injectable()
 export class VerificarExpiracionContratosUseCase {
@@ -17,20 +16,26 @@ export class VerificarExpiracionContratosUseCase {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Marca como `VENCIDO` los contratos vigentes con `fecha_fin` anterior a la fecha calendario
+   * de Lima y cuenta los que vencen dentro de la ventana de anticipación.
+   *
+   * @returns La cantidad de contratos vigentes próximos a vencer.
+   */
   async execute(): Promise<number> {
-    const hoy = new Date();
-    const fechaLimite = new Date();
+    const hoy = ServerTime.obtenerFechaSimpleActual;
+    const fechaLimite = new Date(hoy);
     fechaLimite.setUTCDate(hoy.getUTCDate() + this.DIAS_ANTICIPACION);
-    
+
     await this.prisma.contratos.updateMany({
-      where:{
+      where: {
         estado: estado_contrato_enum.VIGENTE,
         fecha_fin: { lt: hoy },
         deleted_at: null,
       },
-      data:{
-        estado: estado_contrato_enum.VENCIDO
-      }
+      data: {
+        estado: estado_contrato_enum.VENCIDO,
+      },
     });
     //Realizar la consulta a la base de datos para contar los contratos que expiran entre hoy y la fecha límite
     const cantidad = await this.prisma.contratos.count({
@@ -45,7 +50,8 @@ export class VerificarExpiracionContratosUseCase {
     });
 
     //Verificar si se encontraron contratos próximos a expirar y registrar la información en el log
-    if (cantidad > 0) this.logger.log(`Se encontraron ${cantidad} contratos próximos a vencer.`);
+    if (cantidad > 0)
+      this.logger.log(`Se encontraron ${cantidad} contratos próximos a vencer.`);
 
     return cantidad;
   }

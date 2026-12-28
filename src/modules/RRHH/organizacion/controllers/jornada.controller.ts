@@ -28,13 +28,13 @@ import { ListarJornadaUseCase } from '../use-cases/jornadas/listarJornada.useCas
 import type {
   CrearJornadaDto,
   ActualizarJornadaDto,
-  ListarJornadasQueryDto,
 } from '@jyp/shared-contracts';
 import {
   CrearJornadaSchema,
   ActualizarJornadaSchema,
-  ListarJornadasQuerySchema,
 } from '@jyp/shared-contracts';
+import { ListarJornadasLocalQuerySchema } from '../schemas/listar-jornadas.schema';
+import type { ListarJornadasLocalQueryDto } from '../schemas/listar-jornadas.schema';
 import {
   ApiSwaggerJornadaController,
   ApiSwaggerCrearJornada,
@@ -131,8 +131,8 @@ export class JornadaController {
   @ApiSwaggerListarJornada()
   @Get()
   @Roles('ADMIN', 'RRHH', 'CONTADOR')
-  @UsePipes(new ZodValidationPipe(ListarJornadasQuerySchema))
-  async listarJornadas(@Query() query: ListarJornadasQueryDto) {
+  @UsePipes(new ZodValidationPipe(ListarJornadasLocalQuerySchema))
+  async listarJornadas(@Query() query: ListarJornadasLocalQueryDto) {
     return await this.listarJornadaUseCase.execute(query);
   }
 

@@ -8,13 +8,14 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import * as argon2 from 'argon2';
-import type { ActualizarDatoFinancieroDto } from '@jyp/shared-contracts';
+import type { ActualizarDatoFinancieroLocalDto } from '../schemas/actualizar-dato-financiero.schema';
 import {
   validarEntidadesFinancieras,
   validarSueldoCargo,
   validarRegimenSalud,
 } from './helper/validacionesDatoFinanciero.helper';
 import { sanitizarTexto } from '@/common/utils/transformacion.util';
+import { ServerTime } from '@/common/utils/server-time';
 import { CryptoUtil } from '@/common/utils/crypto.util';
 import { ControlIntentosService } from '@/common/guards/control-intentos.service';
 
@@ -42,7 +43,7 @@ export class EditarDatoFinancieroUseCase {
    */
   async execute(
     idEmpleado: string,
-    dto: ActualizarDatoFinancieroDto,
+    dto: ActualizarDatoFinancieroLocalDto,
     idUsuario: string
   ) {
     //Rechaza el valor obsoleto SCTR antes de cualquier escritura (FIN-F4).
@@ -98,6 +99,24 @@ export class EditarDatoFinancieroUseCase {
 
     //Validar entidades foráneas enviadas en la actualización
     await validarEntidadesFinancieras(this.prisma, dto);
+
+    //FIN-M1: aceptar la fecha de afiliación AFP y validarla antes de guardarla en el legajo.
+    let afpFechaFiliacion: Date | null | undefined;
+    if (dto.afp_fecha_filiacion === null) afpFechaFiliacion = null;
+    else if (dto.afp_fecha_filiacion !== undefined) {
+      try {
+        afpFechaFiliacion = ServerTime.desdeFechaSimple(
+          dto.afp_fecha_filiacion
+        );
+      } catch {
+        throw new BadRequestException({
+          title: 'Fecha de afiliación inválida',
+          detail: 'La fecha de afiliación AFP debe ser una fecha válida.',
+          campo: 'afp_fecha_filiacion',
+        });
+      }
+    }
+
     const {
       id_tipo_afp = datoFinanciero.id_tipo_afp,
       cuspp = datoFinanciero.cuspp,
@@ -105,12 +124,16 @@ export class EditarDatoFinancieroUseCase {
     } = dto;
 
     // Validar cambios en régimen de pensión y AFP, asegurando consistencia y completitud de datos
-    await this.validarCambioPension(idEmpleado, {
-      id_regimen: dto.id_regimen ?? datoFinanciero.id_regimen,
-      id_tipo_afp,
-      cuspp,
-      tipo_comision,
-    });
+    await this.validarCambioPension(
+      idEmpleado,
+      {
+        id_regimen: dto.id_regimen ?? datoFinanciero.id_regimen,
+        id_tipo_afp,
+        cuspp,
+        tipo_comision,
+      },
+      afpFechaFiliacion
+    );
 
     // Validar sueldo básico si se proporciona un nuevo valor
     if (dto.sueldo_basico !== undefined) {
@@ -141,10 +164,11 @@ export class EditarDatoFinancieroUseCase {
     // Encriptar campos bancarios y CUSPP antes de actualizar en la base de datos
     const cusppSanitizado = sanitizarTexto(dto.cuspp);
 
-    // Intentar actualizar los datos financieros del empleado, aplicando encriptación simétrica para los campos bancarios
-    const actualizado = await this.prisma.dato_financiero.update({
-      where: { empleado_id: idEmpleado },
-      data: {
+    //FIN-M1: actualizar la ficha financiera y la fecha de afiliación AFP en una sola transacción.
+    const actualizado = await this.prisma.$transaction(async (tx) => {
+      const financiero = await tx.dato_financiero.update({
+        where: { empleado_id: idEmpleado },
+        data: {
         id_regimen: dto.id_regimen,
         id_tipo_afp: dto.id_tipo_afp,
         sueldo_basico: dto.sueldo_basico,
@@ -179,7 +203,14 @@ export class EditarDatoFinancieroUseCase {
         sctr_pension_condicion: dto.sctr_pension_condicion,
         sctr_pension_entidad: sanitizarTexto(dto.sctr_pension_entidad),
         sctr_pension_tasa: dto.sctr_pension_tasa,
-      },
+        },
+      });
+      if (dto.afp_fecha_filiacion !== undefined)
+        await tx.empleados.update({
+          where: { id: idEmpleado },
+          data: { afp_fecha_filiacion: afpFechaFiliacion ?? null },
+        });
+      return financiero;
     });
 
     return {
@@ -204,7 +235,8 @@ export class EditarDatoFinancieroUseCase {
       id_tipo_afp: string | null;
       cuspp: string | null;
       tipo_comision: string | null;
-    }
+    },
+    afpFechaFiliacion?: Date | null
   ): Promise<void> {
     //Validar existencia de régimen, AFP y empleado de forma concurrente
     const [regimen, afp, empleado] = await Promise.all([
@@ -227,22 +259,39 @@ export class EditarDatoFinancieroUseCase {
     if (!regimen)
       throw new BadRequestException('Régimen pensionario no encontrado.');
 
-    //Validar que si el régimen es AFP, se proporcionen todos los datos requeridos
+    //FIN-M1: la fecha enviada en la actualización reemplaza a la guardada en el legajo.
+    const fechaAfp =
+      afpFechaFiliacion !== undefined
+        ? afpFechaFiliacion
+        : empleado?.afp_fecha_filiacion;
+
+    //Validar que si el régimen es AFP (bandera explícita CAT-M2), se proporcionen todos los datos requeridos
     if (
-      /AFP|SPP/i.test(regimen.nombre) &&
-      (!afp ||
-        !datos.cuspp ||
-        !datos.tipo_comision ||
-        !empleado?.afp_fecha_filiacion)
-    )
-      throw new BadRequestException(
-        'Complete administradora, CUSPP, comisión y fecha de afiliación antes de cambiar a AFP.'
-      );
+      regimen.es_afp &&
+      (!afp || !datos.cuspp || !datos.tipo_comision || !fechaAfp)
+    ) {
+      //COM-M1: cada dato AFP faltante se expone por campo.
+      const errores: Record<string, string[]> = {};
+      if (!afp) errores.id_tipo_afp = ['Seleccione una AFP.'];
+      if (!datos.cuspp) errores.cuspp = ['Ingrese el CUSPP.'];
+      if (!datos.tipo_comision)
+        errores.tipo_comision = ['Seleccione el tipo de comisión.'];
+      if (!fechaAfp)
+        errores.afp_fecha_filiacion = ['Registre la fecha de afiliación AFP.'];
+      throw new BadRequestException({
+        title: 'Datos AFP incompletos',
+        detail:
+          'Complete administradora, CUSPP, comisión y fecha de afiliación antes de cambiar a AFP.',
+        errores,
+      });
+    }
 
     //Validar que la AFP proporcionada corresponda al régimen de pensión seleccionado
     if (afp && afp.id_regimen !== regimen.id)
-      throw new BadRequestException(
-        'La AFP no corresponde al régimen pensionario.'
-      );
+      throw new BadRequestException({
+        title: 'AFP inválida',
+        detail: 'La AFP no corresponde al régimen pensionario.',
+        campo: 'id_tipo_afp',
+      });
   }
 }

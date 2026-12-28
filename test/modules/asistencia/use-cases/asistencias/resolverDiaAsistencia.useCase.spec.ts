@@ -15,8 +15,13 @@ describe('ResolverDiaAsistenciaUseCase', () => {
   const prisma = {
     empleados: { findUnique: jest.fn() },
     asistencia_decision: { upsert: jest.fn() },
+    incidencias_mes: { updateMany: jest.fn() },
   };
   const caso = new ResolverDiaAsistenciaUseCase(prisma as never);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.incidencias_mes.updateMany.mockResolvedValue({ count: 1 });
+  });
   it('Debe garantizar que no crea una decisión para un empleado inexistente', async () => {
     // Arrange: preparar el escenario y los datos ficticios.
     prisma.empleados.findUnique.mockResolvedValue(null);
@@ -122,6 +127,15 @@ describe('ResolverDiaAsistenciaUseCase', () => {
         }) as unknown,
       })
     );
+    expect(prisma.incidencias_mes.updateMany).toHaveBeenCalledWith({
+      where: {
+        empleado_id: dto.empleado_id,
+        periodo: '2026-09',
+        estado: 'PENDIENTE',
+        vigente: true,
+      },
+      data: { vigente: false, version: { increment: 1 } },
+    });
   });
 
   it('Debe propagar el rechazo del período no editable sin escribir', async () => {

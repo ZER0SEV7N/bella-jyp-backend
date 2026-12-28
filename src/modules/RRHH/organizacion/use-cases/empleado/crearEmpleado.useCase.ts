@@ -18,6 +18,7 @@ import { ClsService } from 'nestjs-cls';
 import { CLS_USER_ID } from '@/common/cls/cls.constants';
 import { sincronizarJornadaInicialEmpleado } from '@/modules/RRHH/common/sincronizar-jornada-inicial.helper';
 import { registrarVinculoLaboralInicial } from '@/modules/RRHH/common/vinculo-laboral.helper';
+import { resolverApellidos } from '@/modules/RRHH/common/apellidos.helper';
 
 /**
  * Caso de uso para crear un nuevo empleado en el sistema.
@@ -43,13 +44,25 @@ export class CrearEmpleadoUseCase {
     await verificarDocumentoUnico(this.prisma, dto.nro_documento);
     await validarEntidadesEmpleado(this.prisma, dto);
 
+    // Resolver apellidos completos o separados antes de consultar RENIEC.
+    const apellidoBase = resolverApellidos({
+      apellido: dto.apellido,
+      apellido_paterno: dto.apellido_paterno,
+      apellido_materno: dto.apellido_materno,
+    });
+
     // Consultar a RENIEC para obtener el nombre y apellido del empleado si no se proporcionan
     const { nombre, apellido } = await encontrarIdentidad(
       this.reniecAdapter,
       dto.nro_documento,
       dto.nombre,
-      dto.apellido
+      apellidoBase.apellido
     );
+    const apellidos = resolverApellidos({
+      apellido: apellido ?? apellidoBase.apellido,
+      apellido_paterno: apellidoBase.apellido_paterno || undefined,
+      apellido_materno: apellidoBase.apellido_materno || undefined,
+    });
 
     // Normalizar y sanitizar los datos del empleado antes de almacenarlos
     const fechaInicio = new Date(dto.fecha_inicio);
@@ -67,7 +80,9 @@ export class CrearEmpleadoUseCase {
           jornada_id: dto.jornada_id ?? null,
           nro_documento: dto.nro_documento.trim(),
           nombre,
-          apellido,
+          apellido: apellidos.apellido,
+          apellido_paterno: apellidos.apellido_paterno,
+          apellido_materno: apellidos.apellido_materno,
           email: dto.email.trim(),
           telefono: dto.telefono.trim(),
           sexo: dto.sexo,

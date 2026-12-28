@@ -1,6 +1,10 @@
 //test/modules/RRHH/organizacion/cargo/actualizarCargo.useCase.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { EditarCargoUseCase } from '@/modules/RRHH/organizacion/use-cases/cargos/editarCargo.useCase';
 import type { ActualizarCargoDto } from '@jyp/shared-contracts';
@@ -211,7 +215,7 @@ describe('EditarCargoUseCase - Pruebas Unitarias Exhaustivas', () => {
   });
 
   describe('Detección de Nombres Duplicados y Resiliencia', () => {
-    it('Debe lanzar BadRequestException si el nuevo nombre colisiona con otro cargo existente en la misma área', async () => {
+    it('Debe lanzar ConflictException si el nuevo nombre colisiona con otro cargo existente en la misma área (EMP-F4)', async () => {
       // Arrange: Simular que el cargo existe en BD y que hay otro cargo con el mismo nombre en la misma área
       const payload: ActualizarCargoDto = { nombre: 'Jefe de Operaciones' };
 
@@ -226,7 +230,7 @@ describe('EditarCargoUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Act: ejecutar la operación del componente.
       // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(idCargo, payload)).rejects.toThrow(
-        BadRequestException
+        ConflictException
       );
       expect(mockPrisma.cargo.update).not.toHaveBeenCalled();
     });

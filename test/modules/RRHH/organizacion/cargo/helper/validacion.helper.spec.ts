@@ -1,5 +1,9 @@
 //test/modules/RRHH/organizacion/cargo/helper/validacion.helper.spec.ts
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import {
   obtenerCargo,
@@ -123,7 +127,7 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
     });
 
     describe('Validaciones de Negocio y Excepciones', () => {
-      it('Debe lanzar BadRequestException si ya existe un cargo con el mismo nombre', async () => {
+      it('Debe lanzar ConflictException si ya existe un cargo con el mismo nombre (EMP-F4)', async () => {
         // Arrange: Simular que ya existe otro cargo con el mismo nombre en la misma área
         mockPrisma.cargo.findFirst.mockResolvedValue({ id: 'cargo-colision' });
 
@@ -135,7 +139,7 @@ describe('ValidacionesHelper Cargos - Pruebas Unitarias Exhaustivas', () => {
             'Nombre Duplicado',
             'area-1'
           )
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(ConflictException);
       });
     });
   });

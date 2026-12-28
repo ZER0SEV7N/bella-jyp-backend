@@ -62,7 +62,7 @@ export class SolicitudController {
     @UsePipes(new ZodValidationPipe(ListarSolicitudesQuerySchema))
     @ApiSwaggerListarSolicitudes()
     async listar(@Query() query: ListarSolicitudesQueryDto, @Req() req: SolicitudRequest) {
-        return this.obtenerSolicitudesUseCase.execute(query, req.user.empleado_id, req.user.rol);
+        return this.obtenerSolicitudesUseCase.execute(query, req.user.empleado_id, req.user.rol, req.user.id);
     }
 
     /**
@@ -123,7 +123,7 @@ export class SolicitudController {
     @Roles('ADMIN', 'RRHH', 'EMPLEADO', 'CONTADOR')
     @ApiSwaggerObtenerDetalleSolicitud()
     async obtenerDetalle(@Param('idOCodigo') idOCodigo: string, @Req() req: SolicitudRequest) {
-        return this.obtenerDetalleUseCase.execute(idOCodigo, req.user.empleado_id, req.user.rol);
+        return this.obtenerDetalleUseCase.execute(idOCodigo, req.user.empleado_id, req.user.rol, req.user.id);
     }
 
     /**

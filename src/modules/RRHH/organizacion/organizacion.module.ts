@@ -22,6 +22,7 @@ import { ListarCargosUseCase } from './use-cases/cargos/listarCargos.useCase';
 // --- CASOS DE USO: EMPLEADO ---
 import { CrearEmpleadoUseCase } from './use-cases/empleado/crearEmpleado.useCase';
 import { ListarEmpleadosUseCase } from './use-cases/empleado/listarEmpleados.useCase';
+import { ListarOpcionesEmpleadoUseCase } from './use-cases/empleado/listarOpcionesEmpleado.useCase';
 import { EditarEmpleadoUseCase } from './use-cases/empleado/editarEmpleado.useCase';
 import { EstadoEmpleadoUseCase } from './use-cases/empleado/estadoEmpleado.useCase';
 // --- CASOS DE USO: CARGA MASIVA ---
@@ -40,6 +41,10 @@ import { SubirSustentoDerechohabienteUseCase } from './use-cases/derechohabiente
 import { ListarDerechohabientesUseCase } from './use-cases/derechohabiente/listarDerechohabientes.useCase';
 import { EstadoDerechohabienteUseCase } from './use-cases/derechohabiente/estadoDerechohabiente.useCase';
 import { DescargarSustentoDerechohabienteUseCase } from './use-cases/derechohabiente/descargarSustento.useCase';
+import { ExpirarSustentosVencidosUseCase } from './use-cases/derechohabiente/expirarSustentosVencidos.useCase';
+import { VencimientoSustentosCron } from './cron/vencimiento-sustentos.cron';
+import { DepurarAsignacionFamiliarHijosUseCase } from './use-cases/derechohabiente/depurarAsignacionFamiliarHijos.useCase';
+import { AsignacionFamiliarCron } from './cron/asignacion-familiar.cron';
 // --- SERVICIOS Y WORKERS ---
 import { ReniecAdapter } from './services/reniec.adapter';
 import { CargaMasivaProcessor } from '@/workers/carga-masiva/carga-masiva.processor';
@@ -75,6 +80,7 @@ import { ObtenerDatosReniecUseCase } from './use-cases/empleado/obtenerDatosReni
     //Empleados
     CrearEmpleadoUseCase,
     ListarEmpleadosUseCase,
+    ListarOpcionesEmpleadoUseCase,
     EditarEmpleadoUseCase,
     EstadoEmpleadoUseCase,
     ValidarDniUseCase,
@@ -97,6 +103,10 @@ import { ObtenerDatosReniecUseCase } from './use-cases/empleado/obtenerDatosReni
     ListarDerechohabientesUseCase,
     EstadoDerechohabienteUseCase,
     DescargarSustentoDerechohabienteUseCase,
+    ExpirarSustentosVencidosUseCase,
+    VencimientoSustentosCron,
+    DepurarAsignacionFamiliarHijosUseCase,
+    AsignacionFamiliarCron,
     //Adaptadores Externos
     ReniecAdapter
   ],

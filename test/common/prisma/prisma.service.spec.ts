@@ -1,6 +1,7 @@
 //test/common/prisma/prisma.service.spec.ts
 //Pruebas unitarias para el servicio de Prisma
 import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { ClsService } from 'nestjs-cls';
 
@@ -58,9 +59,22 @@ let mockAuditMiddleware: AuditMiddlewareFn;
 
 //Mockear los modulos externos de conexion antes de ejecutar las pruebas unitarias
 jest.mock('@prisma/client', () => {
+  //Cliente transaccional simulado que entrega el mock de $transaction (AUD-F2).
+  const txAuditoria = {
+    audit_log: { create: jest.fn().mockResolvedValue({}) },
+    dummy_table: { findUnique: jest.fn() },
+  };
   class MockPrismaClient {
+    static __txAuditoria = txAuditoria;
     $connect = jest.fn();
     $disconnect = jest.fn();
+    $transaction = jest.fn((callback?: unknown) => {
+      if (typeof callback === 'function')
+        return (callback as (tx: typeof txAuditoria) => Promise<unknown>)(
+          txAuditoria
+        );
+      return Promise.resolve([]);
+    });
     $extends = jest.fn().mockImplementation(function (
       this: Record<string, unknown>,
       config: MockPrismaExtendsConfig
@@ -441,6 +455,47 @@ describe('PrismaService', () => {
           }) as unknown,
         })
       );
+    });
+
+    it('Debe escribir la auditoría con el cliente tx dentro de una transacción interactiva (AUD-F2)', async () => {
+      // Arrange: el mock de $transaction entrega un cliente transaccional con su propio audit_log.
+      const txAuditoria = (
+        PrismaClient as unknown as {
+          __txAuditoria: {
+            audit_log: { create: jest.Mock };
+            dummy_table: { findUnique: jest.Mock };
+          };
+        }
+      ).__txAuditoria;
+      txAuditoria.audit_log.create.mockClear();
+      const mockQuery = jest.fn().mockResolvedValue({ id: 'reg-1' });
+      let resultado: unknown;
+
+      // Act: ejecutar la extensión dentro del callback de la transacción.
+      await (
+        service as unknown as {
+          $transaction: (
+            callback: () => Promise<unknown>
+          ) => Promise<unknown>;
+        }
+      ).$transaction(async () => {
+        resultado = await mockAuditMiddleware({
+          model: 'dummy_table',
+          operation: 'create',
+          args: {},
+          query: mockQuery,
+        });
+        return resultado;
+      });
+
+      // Assert: el registro se escribe en tx y no en el cliente base.
+      expect(resultado).toEqual({ id: 'reg-1' });
+      expect(txAuditoria.audit_log.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ tabla_afectada: 'dummy_table' }),
+        })
+      );
+      expect(service.audit_log.create).not.toHaveBeenCalled();
     });
 
     it('Debe garantizar que no debe interrumpir la operación si la auditoría falla', async () => {

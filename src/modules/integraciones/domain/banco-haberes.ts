@@ -18,28 +18,59 @@ function textoBanco(valor: string, longitud: number): string {
     return textoFijo(normalizado, longitud);
 }
 
+type TipoCuentaAbono = 'A' | 'C' | 'M' | 'B';
+
+const TIPO_CUENTA_DEDUCIDO: Record<
+    NonNullable<FilaExportacionDto['tipo_cuenta_sueldo']>,
+    TipoCuentaAbono
+> = {
+    SUELDO: 'A',
+    AHORROS: 'A',
+    CORRIENTE: 'C',
+};
+
+// Deduce el tipo de cuenta desde los datos financieros cuando no viene en el request (INT-F4).
+function deducirTipoCuenta(fila: FilaExportacionDto): TipoCuentaAbono | undefined {
+    const tieneCuentaLocal = Boolean(fila.cuenta?.trim());
+    const tieneCci = Boolean(fila.cci?.trim());
+    if (!tieneCuentaLocal && tieneCci) return 'B';
+    if (fila.tipo_cuenta_sueldo) return TIPO_CUENTA_DEDUCIDO[fila.tipo_cuenta_sueldo];
+    return undefined;
+}
+
+function resolverTipoCuenta(
+    fila: FilaExportacionDto,
+    configuracion: ConfiguracionExportacionDto
+): TipoCuentaAbono {
+    const explicito = configuracion.tipos_cuenta_abono?.[fila.empleado_id];
+    if (explicito) return explicito;
+    const deducido = deducirTipoCuenta(fila);
+    if (!deducido)
+        throw new RangeError(
+            'Declare el tipo de cuenta de abono por empleado o registre el tipo de cuenta del colaborador.'
+        );
+    return deducido;
+}
+
+function longitudCuenta(tipo: TipoCuentaAbono): number {
+    if (tipo === 'B') return 20;
+    if (tipo === 'A') return 14;
+    return 13;
+}
+
 /**
  * Valida y retorna la cuenta de abono para un empleado específico según la configuración de exportación.
+ * Si no llega el mapa explícito, deduce el tipo desde `tipo_cuenta_sueldo` (`SUELDO`/`AHORROS` → `A`,
+ * `CORRIENTE` → `C`) o usa `B` cuando solo existe CCI (INT-F4).
  * @param fila - Objeto que representa la fila de exportación con información del empleado y su cuenta.
  * @param configuracion - Objeto que contiene la configuración de exportación, incluyendo los tipos de cuenta por empleado.
  * @returns Un objeto con el tipo de cuenta y la cuenta de abono correspondiente.
- * @throws RangeError si no se encuentra el tipo de cuenta para el empleado o si la cuenta no cumple con los requisitos de longitud y formato.
+ * @throws RangeError si no se puede determinar el tipo de cuenta para el empleado o si la cuenta no cumple con los requisitos de longitud y formato.
  */
 export function cuentaAbono(fila: FilaExportacionDto, configuracion: ConfiguracionExportacionDto) {
-    // Obtiene el tipo de cuenta de abono para el empleado desde la configuración, verificando que exista.
-    const tipo = configuracion.tipos_cuenta_abono?.[fila.empleado_id];
-    
-    // Si no se encuentra el tipo de cuenta para el empleado, lanza un error indicando que se debe declarar el tipo de cuenta.
-    if (!tipo)
-        throw new RangeError('Declare el tipo de cuenta de abono por empleado; SUELDO no identifica A/C/M/B.');
-
-    // Determina la longitud requerida de la cuenta según el tipo de cuenta (B, A o M) y valida que la cuenta cumpla con los requisitos de formato.
+    const tipo = resolverTipoCuenta(fila, configuracion);
     const cuenta = tipo === 'B' ? fila.cci : fila.cuenta;
-    let longitud = 13;
-
-    // Si el tipo de cuenta es 'B', la longitud requerida es 20; si es 'A', la longitud requerida es 14.
-    if (tipo === 'B') longitud = 20;
-    else if (tipo === 'A') longitud = 14;
+    const longitud = longitudCuenta(tipo);
 
     // Valida que la cuenta exista y cumpla con la longitud requerida, lanzando un error si no es así.
     if (!cuenta || !new RegExp(String.raw`^\d{${longitud}}$`).test(cuenta))

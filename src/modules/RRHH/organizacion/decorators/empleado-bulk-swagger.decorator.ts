@@ -60,7 +60,7 @@ export function ApiSwaggerValidateBulk() {
     ApiOperacionDocumentada({
       summary: 'Paso 1: Pre-validar archivo de carga masiva',
       description:
-        'Lee un archivo `.xlsx` o `.csv` sin escribir en base de datos, normaliza encabezados y valores, y valida cada fila con `CargaMasivaFilaSchema`. Devuelve conteos, errores por fila/columna y las filas válidas listas para confirmar.',
+        'Lee un archivo `.xlsx` o `.csv` sin escribir en base de datos, normaliza encabezados y valores, valida cada fila con `CargaMasivaFilaSchema` y la clasifica según el documento en base de datos como `nuevo`, `existe` o `cesado`. Los cesados se reportan como filas rechazadas con motivo claro; devuelve conteos, resumen de clasificación y las filas válidas listas para confirmar.',
       roles: ROLES_BULK,
       status: 201,
       respuesta: {
@@ -78,8 +78,35 @@ export function ApiSwaggerValidateBulk() {
               total_filas: { type: 'integer' },
               filas_validas: { type: 'integer' },
               filas_invalidas: { type: 'integer' },
+              total_errores: {
+                type: 'integer',
+                description: 'Cantidad real de errores detectados en el archivo.',
+              },
+              resumen_errores: {
+                type: 'array',
+                description: 'Conteo de errores agrupados por causa.',
+                items: {
+                  type: 'object',
+                  properties: {
+                    causa: { type: 'string' },
+                    cantidad: { type: 'integer' },
+                  },
+                },
+              },
+              paginacion_errores: {
+                type: 'object',
+                description:
+                  'Página actual de errores; usar pagina_errores y limite_errores (máx. 200).',
+                properties: {
+                  pagina: { type: 'integer' },
+                  limite: { type: 'integer' },
+                  total: { type: 'integer' },
+                  total_paginas: { type: 'integer' },
+                },
+              },
               errores_detalle: {
                 type: 'array',
+                description: 'Errores de la página solicitada (por defecto 100).',
                 items: {
                   type: 'object',
                   properties: {
@@ -90,9 +117,26 @@ export function ApiSwaggerValidateBulk() {
                   },
                 },
               },
+              resumen_clasificacion: {
+                type: 'object',
+                properties: {
+                  nuevo: { type: 'integer' },
+                  existe: { type: 'integer' },
+                  cesado: { type: 'integer' },
+                },
+              },
               filas_validas_data: {
                 type: 'array',
-                items: esquemaContrato(CargaMasivaFilaSchema),
+                items: {
+                  ...esquemaContrato(CargaMasivaFilaSchema),
+                  properties: {
+                    ...esquemaContrato(CargaMasivaFilaSchema).properties,
+                    clasificacion: {
+                      type: 'string',
+                      enum: ['nuevo', 'existe'],
+                    },
+                  },
+                },
               },
             },
           },
@@ -158,7 +202,30 @@ export function ApiSwaggerGetBulkStatus() {
               total_registros: { type: 'integer' },
               procesados: { type: 'integer' },
               fallidos: { type: 'integer' },
-              errores_detalle: { nullable: true },
+              total_errores: { type: 'integer' },
+              resumen_errores: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    causa: { type: 'string' },
+                    cantidad: { type: 'integer' },
+                  },
+                },
+              },
+              paginacion_errores: {
+                type: 'object',
+                properties: {
+                  pagina: { type: 'integer' },
+                  limite: { type: 'integer' },
+                  total: { type: 'integer' },
+                  total_paginas: { type: 'integer' },
+                },
+              },
+              errores_detalle: {
+                type: 'array',
+                description: 'Errores de la página solicitada (por defecto 100).',
+              },
               updated_at: { type: 'string', format: 'date-time' },
             },
           },

@@ -7,6 +7,7 @@ import { ResolverDiaAsistenciaSchema } from '@jyp/shared-contracts';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { bloquearEmpleado, transaccionAuditada } from '@/common/utils/transaccion-auditada.util';
 import { validarPeriodoEditable } from '@/modules/asistencia/helpers/periodo-editable.helper';
+import { invalidarResumenAsistencia } from '@/modules/asistencia/helpers/invalidar-resumen-asistencia.helper';
 import type { ActorOperacion } from '@/common/utils/actor-operacion.util';
 
 /**
@@ -57,7 +58,7 @@ export class ResolverDiaAsistenciaUseCase {
       const clave = { empleado_id_fecha_tipo: { empleado_id, fecha: ServerTime.desdeFechaSimple(fecha), tipo } };
 
       //Se realiza la operación de upsert en la tabla asistencia_decision para resolver la asistencia del empleado en el día específico.
-      return tx.asistencia_decision.upsert({
+      const decision = await tx.asistencia_decision.upsert({
         where: clave,
         create: {
           id: IdentityGenerator.generateId(),
@@ -70,6 +71,8 @@ export class ResolverDiaAsistenciaUseCase {
         },
         update: { datos, motivo, usuario_id: actor.id, version: { increment: 1 } },
       });
+      await invalidarResumenAsistencia(tx, empleado_id, fecha.slice(0, 7));
+      return decision;
     });
   }
 }

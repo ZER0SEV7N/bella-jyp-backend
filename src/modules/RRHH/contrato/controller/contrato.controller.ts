@@ -31,15 +31,15 @@ import * as fs from 'node:fs';
 import {
   CrearContratoSchema,
   EditarContratoSchema,
-  ListarContratosQuerySchema,
   RenovarContratoSchema,
 } from '@jyp/shared-contracts';
 import type {
   CrearContratoDto,
   EditarContratoDto,
-  ListarContratosQueryDto,
   RenovarContratoDto,
 } from '@jyp/shared-contracts';
+import { ListarContratosLocalQuerySchema } from '../schemas/listar-contratos.schema';
+import type { ListarContratosLocalQueryDto } from '../schemas/listar-contratos.schema';
 //Casos de Uso
 import { CrearContratoUseCase } from '../use-cases/crearContrato.useCase';
 import { EditarContratoUseCase } from '../use-cases/editarContrato.useCase';
@@ -209,8 +209,8 @@ export class ContratoController {
   @Get()
   @ApiSwaggerListarContratos()
   @Roles('ADMIN', 'RRHH', 'CONTADOR', 'ASISTENTE')
-  @UsePipes(new ZodValidationPipe(ListarContratosQuerySchema))
-  async listarContratos(@Query() query: ListarContratosQueryDto) {
+  @UsePipes(new ZodValidationPipe(ListarContratosLocalQuerySchema))
+  async listarContratos(@Query() query: ListarContratosLocalQueryDto) {
     return await this.listarContratoUseCase.execute(query);
   }
 
@@ -227,10 +227,10 @@ export class ContratoController {
   @Get('empleado/:empleadoId')
   @ApiSwaggerListarContratosEmpleado()
   @Roles('ADMIN', 'RRHH', 'CONTADOR', 'ASISTENTE')
-  @UsePipes(new ZodValidationPipe(ListarContratosQuerySchema))
+  @UsePipes(new ZodValidationPipe(ListarContratosLocalQuerySchema))
   async obtenerHistorialEmpleado(
     @Param('empleadoId', ParseUUIDPipe) empleadoId: string,
-    @Query() query: ListarContratosQueryDto
+    @Query() query: ListarContratosLocalQueryDto
   ) {
     return await this.listarContratoUseCase.execute({
       ...query,

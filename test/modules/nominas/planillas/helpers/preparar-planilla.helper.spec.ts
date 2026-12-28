@@ -189,6 +189,44 @@ describe('prepararPlanilla - reutilización de comunes', () => {
     }
   });
 
+  it('Debe tomar la configuración persistida de la empresa antes que las variables de entorno', async () => {
+    // Arrange: la base define microempresa y datos propios mientras el entorno dice GENERAL.
+    const anterior = { ...process.env };
+    process.env.EMPRESA_REGIMEN_LABORAL = 'GENERAL';
+    const txConConfiguracion = {
+      configuracion_empresa: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: '018f0000-0000-7000-8000-000000000001',
+          razon_social: 'J&P PERIFERICOS SAC',
+          ruc: '20545122520',
+          direccion: 'Jr. Emilio Fernández 160',
+          regimen_laboral: 'MICROEMPRESA',
+          cuenta_cargo: null,
+          updated_at: new Date('2026-12-28T15:00:00.000Z'),
+        }),
+      },
+    };
+
+    try {
+      // Act
+      const resultado = await prepararPlanilla(
+        txConConfiguracion as never,
+        'empleado',
+        '2026-09'
+      );
+
+      // Assert
+      expect(resultado.entrada.regimen_laboral).toBe('MICROEMPRESA');
+      expect(resultado.empresa).toMatchObject({
+        nombreEmpresa: 'J&P PERIFERICOS SAC',
+        ruc: '20545122520',
+        direccion: 'Jr. Emilio Fernández 160',
+      });
+    } finally {
+      process.env = anterior;
+    }
+  });
+
   it('Debe cambiar la fuente_hash cuando cambian las horas semanales de la empresa', async () => {
     // Arrange: la jornada del colaborador es de 8 h en un día.
     const anterior = process.env.EMPRESA_HORAS_SEMANA_ORDINARIA;
