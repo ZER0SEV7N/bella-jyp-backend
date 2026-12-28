@@ -13,8 +13,10 @@ import {
   DesactivarEmpleadoSchema,
   EditarEmpleadoSchema,
   EmpleadoDetalleSchema,
+  EmpleadoOpcionSchema,
   EmpleadoResumenSchema,
   ListarEmpleadosQuerySchema,
+  OpcionesEmpleadoQuerySchema,
   SchemaEmpleadoCompletoCrear,
 } from '@jyp/shared-contracts';
 import { applyDecorators } from '@nestjs/common';
@@ -222,6 +224,25 @@ export function ApiSwaggerListarEmpleados() {
         items: esquemaContrato(EmpleadoResumenSchema),
       },
       paginada: true,
+    })
+  );
+}
+
+/**
+ * Documenta `GET /api/v1/rrhh/empleado/opciones`.
+ */
+export function ApiSwaggerOpcionesEmpleado() {
+  return applyDecorators(
+    ApiContratoQuery(OpcionesEmpleadoQuerySchema),
+    ApiOperacionDocumentada({
+      summary: 'Listar opciones ligeras de colaboradores',
+      description:
+        'Devuelve un catálogo liviano (id, nombre_completo, nro_documento) para selectores. Filtra por búsqueda multi-palabra insensible a tildes sobre nombre, apellido y documento, activo, ids separados por comas y un límite de 1 a 500 (50 por defecto).',
+      roles: ROLES_LECTURA,
+      respuesta: {
+        type: 'array',
+        items: esquemaContrato(EmpleadoOpcionSchema),
+      },
     })
   );
 }

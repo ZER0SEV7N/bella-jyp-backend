@@ -24,6 +24,7 @@ import {
   DesactivarEmpleadoSchema,
   CambiarEstadoLaboralSchema,
   SchemaEmpleadoCompletoCrear,
+  OpcionesEmpleadoQuerySchema,
 } from '@jyp/shared-contracts';
 import type {
   CrearEmpleadoDto,
@@ -32,6 +33,7 @@ import type {
   DesactivarEmpleadoDto,
   CambiarEstadoLaboralDto,
   CrearSchemaEmpleadoCompletoDto,
+  OpcionesEmpleadoQueryDto,
 } from '@jyp/shared-contracts';
 //casos de uso
 import { CrearEmpleadoUseCase } from '../use-cases/empleado/crearEmpleado.useCase';
@@ -41,6 +43,7 @@ import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import { JwtAccessGuard } from '@/common/guards/jwt-access.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { ListarEmpleadosUseCase } from '../use-cases/empleado/listarEmpleados.useCase';
+import { ListarOpcionesEmpleadoUseCase } from '../use-cases/empleado/listarOpcionesEmpleado.useCase';
 import { Roles } from '@/common/decorators/roles.decorator';
 import {
   ApiSwaggerEmpleadosController,
@@ -49,6 +52,7 @@ import {
   ApiSwaggerDesactivarEmpleado,
   ApiSwaggerReactivarEmpleado,
   ApiSwaggerListarEmpleados,
+  ApiSwaggerOpcionesEmpleado,
   ApiDetalleEmpleado,
   ApiSwaggerCambiarEstadoLaboral,
   ApiSwaggerConfirmarDniDisponible,
@@ -66,6 +70,7 @@ import { CrearEmpladoCompletoUseCase } from '../use-cases/empleado/crearEmpleado
  * - POST   /api/v1/rrhh/empleado                                   : Registrar un empleado (solo el legajo).
  * - POST   /api/v1/rrhh/empleado/completo                          : Registrar un empleado completo (legajo, datos financieros y derechohabientes).
  * - GET    /api/v1/rrhh/empleado                                   : Listar empleados con paginación y filtros.
+ * - GET    /api/v1/rrhh/empleado/opciones                          : Catálogo liviano de colaboradores para selectores.
  * - GET    /api/v1/rrhh/empleado/:id                               : Obtener el detalle de un empleado.
  * - PUT    /api/v1/rrhh/empleado/:id                               : Actualizar un empleado existente.
  * - DELETE /api/v1/rrhh/empleado/:id/desactivar                    : Desactivar un empleado (soft delete).
@@ -83,6 +88,7 @@ export class EmpleadoController {
     private readonly editarEmpleadoUseCase: EditarEmpleadoUseCase,
     private readonly estadoEmpleadoUseCase: EstadoEmpleadoUseCase,
     private readonly listarEmpleadosUseCase: ListarEmpleadosUseCase,
+    private readonly listarOpcionesEmpleadoUseCase: ListarOpcionesEmpleadoUseCase,
     private readonly validarDniUseCase: ValidarDniUseCase,
     private readonly obtenerDatosReniecUseCase: ObtenerDatosReniecUseCase,
     private readonly crearEmpleadoCompletoUseCase: CrearEmpladoCompletoUseCase
@@ -190,6 +196,33 @@ export class EmpleadoController {
   @UsePipes(new ZodValidationPipe(ListarEmpleadosQuerySchema)) // Aplica validación a los Query Params
   async obtenerTodos(@Query() queryParams: ListarEmpleadosQueryDto) {
     return await this.listarEmpleadosUseCase.execute(queryParams);
+  }
+
+  /**
+   * Endpoint para obtener el catálogo liviano de colaboradores para selectores (EMP-M6).
+   * Devuelve solo id, nombre_completo y nro_documento. La búsqueda es multi-palabra e
+   * insensible a tildes sobre nombre, apellido y documento.
+   * @GET - /api/v1/rrhh/empleado/opciones
+   * @roles ADMIN, RRHH, CONTADOR, ASISTENTE - Solo usuarios con estos roles pueden acceder a este endpoint.
+   * @query queryParams : OpcionesEmpleadoQueryDto {
+   *    "search": "texto libre",
+   *    "activo": "true | false",
+   *    "ids": "uuid1,uuid2",
+   *    "limit": 50
+   * }
+   * @returns 200 OK - Lista de opciones con id, nombre_completo y nro_documento.
+   *          400 Bad Request - Parámetros de consulta inválidos o ids con UUID inválido.
+   *          401 Unauthorized - El usuario no tiene un token válido.
+   *          403 Forbidden - El usuario no tiene los permisos necesarios.
+   */
+  @Get('opciones')
+  @Roles('ADMIN', 'RRHH', 'CONTADOR', 'ASISTENTE')
+  @ApiSwaggerOpcionesEmpleado()
+  async listarOpciones(
+    @Query(new ZodValidationPipe(OpcionesEmpleadoQuerySchema))
+    query: OpcionesEmpleadoQueryDto
+  ) {
+    return await this.listarOpcionesEmpleadoUseCase.execute(query);
   }
 
   /**

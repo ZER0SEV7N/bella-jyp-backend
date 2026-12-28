@@ -22,6 +22,7 @@ import { ListarCargosUseCase } from './use-cases/cargos/listarCargos.useCase';
 // --- CASOS DE USO: EMPLEADO ---
 import { CrearEmpleadoUseCase } from './use-cases/empleado/crearEmpleado.useCase';
 import { ListarEmpleadosUseCase } from './use-cases/empleado/listarEmpleados.useCase';
+import { ListarOpcionesEmpleadoUseCase } from './use-cases/empleado/listarOpcionesEmpleado.useCase';
 import { EditarEmpleadoUseCase } from './use-cases/empleado/editarEmpleado.useCase';
 import { EstadoEmpleadoUseCase } from './use-cases/empleado/estadoEmpleado.useCase';
 // --- CASOS DE USO: CARGA MASIVA ---
@@ -77,6 +78,7 @@ import { ObtenerDatosReniecUseCase } from './use-cases/empleado/obtenerDatosReni
     //Empleados
     CrearEmpleadoUseCase,
     ListarEmpleadosUseCase,
+    ListarOpcionesEmpleadoUseCase,
     EditarEmpleadoUseCase,
     EstadoEmpleadoUseCase,
     ValidarDniUseCase,
