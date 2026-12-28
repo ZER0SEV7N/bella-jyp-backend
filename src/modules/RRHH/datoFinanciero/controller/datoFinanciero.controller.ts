@@ -3,8 +3,10 @@ import { Controller, Get, Post, Put, Param, Body, UseGuards, UsePipes, Req, Pars
 import { JwtAccessGuard } from "@/common/guards/jwt-access.guard";
 import { RolesGuard } from "@/common/guards/roles.guard";
 import { ZodValidationPipe } from "@/common/pipes/zod-validation.pipe";
-import { CrearDatoFinancieroSchema, ActualizarDatoFinancieroSchema } from "@jyp/shared-contracts";
-import type { CrearDatoFinancieroDto, ActualizarDatoFinancieroDto } from "@jyp/shared-contracts";
+import { CrearDatoFinancieroSchema } from "@jyp/shared-contracts";
+import type { CrearDatoFinancieroDto } from "@jyp/shared-contracts";
+import { ActualizarDatoFinancieroLocalSchema } from "../schemas/actualizar-dato-financiero.schema";
+import type { ActualizarDatoFinancieroLocalDto } from "../schemas/actualizar-dato-financiero.schema";
 //use cases
 import { AgregarDatoFinancieroUseCase } from "../use-case/agregarDatoFinanciero.useCase";
 import { EditarDatoFinancieroUseCase } from "../use-case/editarDatoFinanciero.useCase";
@@ -101,9 +103,9 @@ import { ApiSwaggerDatoFinancieroController, ApiSwaggerObtenerDatoFinanciero, Ap
     @Put('empleado/:idEmpleado')
     @ApiSwaggerActualizarDatoFinanciero()
     @Roles('ADMIN', 'CONTADOR', 'RRHH')
-    @UsePipes(new ZodValidationPipe(ActualizarDatoFinancieroSchema, true))
+    @UsePipes(new ZodValidationPipe(ActualizarDatoFinancieroLocalSchema, true))
     async actualizar(@Param('idEmpleado', ParseUUIDPipe) IdEmpleado: string,
-        @Body() payload: ActualizarDatoFinancieroDto,
+        @Body() payload: ActualizarDatoFinancieroLocalDto,
         @Req() req: FastifyRequest & { user: {id: string} }
     ) {
       return await this.editarDatoFinanciero.execute(IdEmpleado, payload, req.user.id);

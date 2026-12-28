@@ -19,15 +19,22 @@ export class ObtenerDatoFinancieroUseCase {
    * @throws NotFoundException si no se encuentran datos financieros para el empleado especificado.
    */
   async execute(idEmpleado: string) {
-    const datoFinanciero = await this.prisma.dato_financiero.findUnique({
-      where: { empleado_id: idEmpleado },
-      include: {
-        regimen_pension: { select: { nombre: true } },
-        tipo_afp: { select: { nombre: true } },
-        banco_sueldo: { select: { nombre: true } },
-        banco_cts: { select: { nombre: true } },
-      },
-    });
+    const [datoFinanciero, empleado] = await Promise.all([
+      this.prisma.dato_financiero.findUnique({
+        where: { empleado_id: idEmpleado },
+        include: {
+          regimen_pension: { select: { nombre: true } },
+          tipo_afp: { select: { nombre: true } },
+          banco_sueldo: { select: { nombre: true } },
+          banco_cts: { select: { nombre: true } },
+        },
+      }),
+      //FIN-M1: la fecha de afiliación AFP vive en el legajo pero viaja con la ficha financiera.
+      this.prisma.empleados.findUnique({
+        where: { id: idEmpleado },
+        select: { afp_fecha_filiacion: true },
+      }),
+    ]);
 
     if (datoFinanciero?.deleted_at !== null) 
       throw new NotFoundException({
@@ -47,6 +54,7 @@ export class ObtenerDatoFinancieroUseCase {
       afp_nombre: datoFinanciero.tipo_afp?.nombre ?? null,
       cuspp: this.desencriptarYEnmascarar(datoFinanciero.cuspp, 3),
       tipo_comision: datoFinanciero.tipo_comision,
+      afp_fecha_filiacion: empleado?.afp_fecha_filiacion ?? null,
       sueldo_basico: Number(datoFinanciero.sueldo_basico),
 
       // Cuenta de Abono de Sueldo
