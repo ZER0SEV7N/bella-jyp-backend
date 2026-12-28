@@ -65,6 +65,9 @@ function respuestaInterna(status: number): RespuestaRfc7807 {
   };
 }
 
+/** Estados de error de negocio que siempre exponen el mapa `errores` (COM-M1). */
+const ESTADOS_CON_ERRORES = new Set([400, 409, 422]);
+
 /**
  * Respuesta para una HttpException cuyo cuerpo es solo texto.
  * @param exception Excepción HTTP.
@@ -77,11 +80,15 @@ function respuestaTexto(
   status: number,
   respuesta: string
 ): RespuestaRfc7807 {
+  const detail = sanitizarDetalle(status, respuesta);
   return {
     status,
     title: exception.name,
-    detail: sanitizarDetalle(status, respuesta),
+    detail,
     type: `https://api.jyp.com/errors/${status}`,
+    ...(ESTADOS_CON_ERRORES.has(status)
+      ? { errores: { general: [detail] } }
+      : {}),
   };
 }
 
@@ -113,7 +120,8 @@ function textoDeCuerpo(
 }
 
 /**
- * Construye el mapa de errores por campo cuando el contrato lo declara (COM-M1).
+ * Construye el mapa de errores por campo de los errores de negocio 400/409/422 (COM-M1).
+ * Si la excepción no identifica un campo concreto, agrupa el detalle bajo `general`.
  */
 function erroresDeCampo(
   datos: CuerpoHttpAuditoria,
@@ -121,7 +129,9 @@ function erroresDeCampo(
   status: number
 ): Record<string, string[]> | undefined {
   if (datos.errores) return datos.errores;
-  return datos.campo && status < 500 ? { [datos.campo]: [detail] } : undefined;
+  if (datos.campo && status < 500) return { [datos.campo]: [detail] };
+  if (ESTADOS_CON_ERRORES.has(status)) return { general: [detail] };
+  return undefined;
 }
 
 /**

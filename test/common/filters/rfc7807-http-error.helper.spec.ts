@@ -17,12 +17,13 @@ describe('rfc7807-http-error.helper', () => {
       // Act: traducir la excepción al contrato RFC 7807.
       const respuesta = describirHttp(excepcion);
 
-      // Assert: conserva el detalle de negocio y genera el tipo estable.
+      // Assert: conserva el detalle de negocio, genera el tipo estable y expone `errores` (COM-M1).
       expect(respuesta).toEqual({
         status: HttpStatus.BAD_REQUEST,
         title: 'HttpException',
         detail: 'El periodo no es válido.',
         type: 'https://api.jyp.com/errors/400',
+        errores: { general: ['El periodo no es válido.'] },
       });
     });
 
@@ -41,13 +42,15 @@ describe('rfc7807-http-error.helper', () => {
       // Act: describir el error.
       const respuesta = describirHttp(excepcion);
 
-      // Assert: no reemplaza los datos que ya trae el contrato.
+      // Assert: no reemplaza los datos que ya trae el contrato y agrupa el detalle en `errores` (COM-M1).
       expect(respuesta.title).toBe('Novedad ya resuelta');
       expect(respuesta.type).toBe(
         'https://api.jyp.com/errors/novedad-resuelta'
       );
       expect(respuesta.codigo).toBe('NOVEDAD_YA_RESUELTA');
-      expect(respuesta.errores).toBeUndefined();
+      expect(respuesta.errores).toEqual({
+        general: ['La novedad ya fue aprobada.'],
+      });
     });
 
     it('Debe derivar el mapa de errores desde el campo cuando no hay errores explícitos', () => {

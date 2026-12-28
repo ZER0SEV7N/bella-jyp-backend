@@ -81,18 +81,32 @@ function validarAfp(
   const datosCompletos =
     entidades.tipoAfp && dto.cuspp && dto.tipo_comision && afiliacion;
 
-  if (esAfp && !datosCompletos)
-    throw new BadRequestException(
-      'AFP requiere administradora, CUSPP, comisión y fecha de afiliación en el legajo.'
-    );
+  if (esAfp && !datosCompletos) {
+    //COM-M1: identificar por campo cada dato AFP faltante para que el frontend los marque.
+    const errores: Record<string, string[]> = {};
+    if (!entidades.tipoAfp) errores.id_tipo_afp = ['Seleccione una AFP.'];
+    if (!dto.cuspp) errores.cuspp = ['Ingrese el CUSPP.'];
+    if (!dto.tipo_comision)
+      errores.tipo_comision = ['Seleccione el tipo de comisión.'];
+    if (!afiliacion)
+      errores.afp_fecha_filiacion = ['Registre la fecha de afiliación AFP.'];
+    throw new BadRequestException({
+      title: 'Datos AFP incompletos',
+      detail:
+        'AFP requiere administradora, CUSPP, comisión y fecha de afiliación en el legajo.',
+      errores,
+    });
+  }
 
   if (
     entidades.tipoAfp &&
     entidades.tipoAfp.id_regimen !== entidades.regimen.id
   )
-    throw new BadRequestException(
-      'La AFP no corresponde al régimen pensionario.'
-    );
+    throw new BadRequestException({
+      title: 'AFP inválida',
+      detail: 'La AFP no corresponde al régimen pensionario.',
+      campo: 'id_tipo_afp',
+    });
 }
 
 /**

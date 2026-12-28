@@ -29,7 +29,11 @@ export class AnularSolicitudUseCase {
         //Validar que el periodo de la solicitud sea editable
         const motivo = motivoAnulacion?.trim();
         if (!motivo || motivo.length < 5 || motivo.length > 3000)
-            throw new BadRequestException('Ingrese un motivo de anulación de 5 a 3000 caracteres.');
+            throw new BadRequestException({
+                title: 'Motivo de anulación requerido',
+                detail: 'Ingrese un motivo de anulación de 5 a 3000 caracteres.',
+                campo: 'motivo',
+            });
 
         //Validar que la solicitud exista y que "anular" esté permitida (COM-M4)
         const solicitud = await obtenerSolicitudOperativa(this.prisma, solicitudId);
