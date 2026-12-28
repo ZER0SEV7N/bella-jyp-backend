@@ -12,10 +12,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import type { SolicitarExportacionDto } from '@jyp/shared-contracts';
 import {
-  SolicitarExportacionSchema,
-  type SolicitarExportacionDto,
-} from '@jyp/shared-contracts';
+  SolicitarExportacionLocalSchema,
+  type SolicitarExportacionLocalDto,
+} from '../schemas/solicitar-exportacion.schema';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { JwtAccessGuard } from '@/common/guards/jwt-access.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -79,11 +80,14 @@ export class ExportacionesController {
   @Post('exportaciones')
   @HttpCode(202)
   solicitar(
-    @Body(new ZodValidationPipe(SolicitarExportacionSchema))
-    dto: SolicitarExportacionDto,
+    @Body(new ZodValidationPipe(SolicitarExportacionLocalSchema))
+    dto: SolicitarExportacionLocalDto,
     @Req() req: SolicitudAutenticada
   ) {
-    return this.crear.execute(dto, actorSolicitud(req));
+    return this.crear.execute(
+      dto as unknown as SolicitarExportacionDto,
+      actorSolicitud(req)
+    );
   }
 
   /**
