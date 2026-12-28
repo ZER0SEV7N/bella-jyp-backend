@@ -20,6 +20,7 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    $queryRaw: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -157,6 +158,38 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(query)).rejects.toThrow(Error);
       // Act: ejecutar la operación del componente.
+    });
+
+    it('Debe filtrar contratos por búsqueda multi-palabra sin tildes del colaborador (EMP-F5)', async () => {
+      // Arrange: el helper normalizado devuelve el empleado que coincide con el texto.
+      mockPrismaService.$queryRaw.mockResolvedValue([{ id: 'emp-busca' }]);
+      mockPrismaService.contratos.count.mockResolvedValue(0);
+      mockPrismaService.contratos.findMany.mockResolvedValue([]);
+
+      // Act: listar contratos buscando "Núñez Demo".
+      await useCase.execute({
+        page: 1,
+        limit: 10,
+        search: 'Núñez Demo',
+      } as ListarContratosQueryDto);
+
+      // Assert: el where combina las reglas de empleado activo con los IDs normalizados.
+      expect(mockPrismaService.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.$queryRaw.mock.calls[0][0].values).toEqual([
+        '%nunez%',
+        '%demo%',
+      ]);
+      expect(mockPrismaService.contratos.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            empleados: {
+              deleted_at: null,
+              activo: true,
+              id: { in: ['emp-busca'] },
+            },
+          }) as unknown,
+        })
+      );
     });
   });
 });

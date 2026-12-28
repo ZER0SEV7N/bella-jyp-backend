@@ -5,6 +5,7 @@ import { ListarPlanillasUseCase } from '@/modules/nomina/planillas/use-case/plan
 describe('ListarPlanillasUseCase', () => {
   const prisma = {
     historial_planillas: { count: jest.fn(), findMany: jest.fn() },
+    $queryRaw: jest.fn(),
   };
   const caso = new ListarPlanillasUseCase(prisma as never);
 
@@ -54,35 +55,68 @@ describe('ListarPlanillasUseCase', () => {
     );
   });
 
-  it('Debe filtrar por búsqueda de nombre/apellido/documento, estado y empleado (PLA-M5)', async () => {
-    // Arrange: búsqueda con espacios y filtros adicionales.
+  it('Debe filtrar por búsqueda de nombre/apellido/documento, estado y empleado (PLA-M5/EMP-F5)', async () => {
+    // Arrange: búsqueda con espacios y filtros adicionales; el helper devuelve IDs normalizados.
     prisma.historial_planillas.count.mockResolvedValue(1);
     prisma.historial_planillas.findMany.mockResolvedValue([]);
+    prisma.$queryRaw.mockResolvedValue([
+      { id: '019a0000-0001-7000-8000-000000000001' },
+    ]);
 
     // Act: listar con todos los filtros opcionales.
     await caso.execute({
       periodo: '2026-09',
       page: 1,
       limit: 20,
-      search: '  Ana  ',
+      search: 'Demo Contador',
       estado: 'CONGELADO',
       empleado_id: '019a0000-0001-7000-8000-000000000001',
     });
 
-    // Assert: se aplican los tres filtros sobre la consulta de historial_planillas.
+    // Assert: se aplican el estado, el empleado y la intersección con los IDs de búsqueda.
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$queryRaw.mock.calls[0][0].values).toEqual([
+      '%demo%',
+      '%contador%',
+    ]);
     expect(prisma.historial_planillas.count).toHaveBeenCalledWith({
       where: {
         periodo: '2026-09',
         deleted_at: null,
         estado: 'CONGELADO',
         empleado_id: '019a0000-0001-7000-8000-000000000001',
-        empleados: {
-          OR: [
-            { nombre: { contains: 'Ana', mode: 'insensitive' } },
-            { apellido: { contains: 'Ana', mode: 'insensitive' } },
-            { nro_documento: { contains: 'Ana', mode: 'insensitive' } },
-          ],
-        },
+        AND: [
+          {
+            empleado_id: {
+              in: ['019a0000-0001-7000-8000-000000000001'],
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('Debe filtrar por IDs normalizados cuando la búsqueda no envía empleado_id', async () => {
+    // Arrange: búsqueda de "Núñez"; el helper devuelve un único ID.
+    prisma.historial_planillas.count.mockResolvedValue(1);
+    prisma.historial_planillas.findMany.mockResolvedValue([]);
+    prisma.$queryRaw.mockResolvedValue([{ id: 'emp-nunez' }]);
+
+    // Act: listar solo con búsqueda normalizada.
+    await caso.execute({
+      periodo: '2026-09',
+      page: 1,
+      limit: 20,
+      search: 'Núñez',
+    });
+
+    // Assert: el filtro de empleado usa el ID normalizado sin tildes.
+    expect(prisma.$queryRaw.mock.calls[0][0].values).toEqual(['%nunez%']);
+    expect(prisma.historial_planillas.count).toHaveBeenCalledWith({
+      where: {
+        periodo: '2026-09',
+        deleted_at: null,
+        empleado_id: { in: ['emp-nunez'] },
       },
     });
   });

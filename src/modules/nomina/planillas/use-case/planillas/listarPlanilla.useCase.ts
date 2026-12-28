@@ -1,5 +1,6 @@
 //src/modules/nomina/planillas/use-case/listarPlanilla.useCase.ts
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { buscarEmpleadoIdsPorBusqueda } from '@/common/utils/busqueda-normalizada.util';
 import type { ListarPlanillasDto } from '@jyp/shared-contracts';
 import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -28,14 +29,14 @@ export class ListarPlanillasUseCase {
     if (query.estado) where.estado = query.estado;
     if (query.empleado_id) where.empleado_id = query.empleado_id;
     if (query.search?.trim()) {
-      const search = query.search.trim();
-      where.empleados = {
-        OR: [
-          { nombre: { contains: search, mode: 'insensitive' } },
-          { apellido: { contains: search, mode: 'insensitive' } },
-          { nro_documento: { contains: search, mode: 'insensitive' } },
-        ],
-      };
+      const ids = await buscarEmpleadoIdsPorBusqueda(this.prisma, query.search);
+      if (ids) {
+        if (query.empleado_id) {
+          where.AND = [{ empleado_id: { in: ids } }];
+        } else {
+          where.empleado_id = { in: ids };
+        }
+      }
     }
 
     const [total, data] = await Promise.all([

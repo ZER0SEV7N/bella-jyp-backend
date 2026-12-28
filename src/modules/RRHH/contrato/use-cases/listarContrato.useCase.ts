@@ -1,6 +1,7 @@
 //src/modules/RRHH/contrato/use-cases/listarContrato.useCase.ts
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { buscarEmpleadoIdsPorBusqueda } from '@/common/utils/busqueda-normalizada.util';
 import type { ListarContratosQueryDto } from '@jyp/shared-contracts';
 import dayjs from 'dayjs';
 import { Prisma, estado_contrato_enum } from '@prisma/client';
@@ -69,18 +70,15 @@ export class ListarContratoUseCase {
     }
 
     //Filtro anidado por colaborador / área
-    if (area_id || search) {
+    const idsEmpleadosBusqueda = search?.trim()
+      ? await buscarEmpleadoIdsPorBusqueda(this.prisma, search)
+      : null;
+    if (area_id || idsEmpleadosBusqueda) {
       where.empleados = {
         deleted_at: null,
         activo: true,
         ...(area_id && { area_id }),
-        ...(search && {
-          OR: [
-            { nombre: { contains: search.trim(), mode: 'insensitive' } },
-            { apellido: { contains: search.trim(), mode: 'insensitive' } },
-            { nro_documento: { contains: search.trim() } },
-          ],
-        }),
+        ...(idsEmpleadosBusqueda && { id: { in: idsEmpleadosBusqueda } }),
       };
     }
 

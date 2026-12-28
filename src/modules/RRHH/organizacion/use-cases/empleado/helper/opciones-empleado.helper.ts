@@ -1,10 +1,11 @@
 //src/modules/RRHH/organizacion/use-cases/empleado/helper/opciones-empleado.helper.ts
 import { Prisma } from '@prisma/client';
 import type { OpcionesEmpleadoQueryDto } from '@jyp/shared-contracts';
-
-//Expresión SQL normalizada: minúsculas y sin tildes sobre nombre, apellido y documento.
-//Incluye mayúsculas acentuadas por si la collation de la base no las convierte con lower().
-const TEXTO_BUSQUEDA_EMPLEADO = Prisma.sql`translate(lower(coalesce(e.nombre, '') || ' ' || coalesce(e.apellido, '') || ' ' || coalesce(e.nro_documento, '')), 'áàäâéèëêíìïîóòöôúùüûñçÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ', 'aaaaeeeeiiiioooouuuuncaaaaeeeeiiiioooouuuunc')`;
+import {
+  construirCondicionBusquedaEmpleado,
+  normalizarTokenBusqueda,
+  tokenizarBusqueda,
+} from '@/common/utils/busqueda-normalizada.util';
 
 /**
  * Normaliza un token de búsqueda para compararlo contra el texto SQL normalizado.
@@ -13,11 +14,7 @@ const TEXTO_BUSQUEDA_EMPLEADO = Prisma.sql`translate(lower(coalesce(e.nombre, ''
  * @returns Token normalizado o cadena vacía si no queda contenido útil.
  */
 export function normalizarTokenOpcionEmpleado(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+  return normalizarTokenBusqueda(texto);
 }
 
 /**
@@ -26,11 +23,7 @@ export function normalizarTokenOpcionEmpleado(texto: string): string {
  * @returns Lista de tokens no vacíos.
  */
 export function tokenizarBusquedaEmpleado(search?: string | null): string[] {
-  if (!search) return [];
-  return search
-    .split(/\s+/)
-    .map(normalizarTokenOpcionEmpleado)
-    .filter((token) => token.length > 0);
+  return tokenizarBusqueda(search);
 }
 
 /**
@@ -68,8 +61,9 @@ export function construirConsultaOpcionesEmpleado(
     filtros.push(Prisma.sql`e.id IN (${idsSql})`);
   }
 
-  for (const token of tokenizarBusquedaEmpleado(query.search)) {
-    filtros.push(Prisma.sql`${TEXTO_BUSQUEDA_EMPLEADO} LIKE ${`%${token}%`}`);
+  const tokens = tokenizarBusquedaEmpleado(query.search);
+  if (tokens.length > 0) {
+    filtros.push(construirCondicionBusquedaEmpleado(tokens));
   }
 
   const whereSql = filtros.length
