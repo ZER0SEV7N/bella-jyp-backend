@@ -2,7 +2,7 @@
 import { Roles } from '@/common/decorators/roles.decorator';
 import { JwtAccessGuard } from '@/common/guards/jwt-access.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { BadRequestException, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiSwaggerImportacionAsistenciaController, ApiSwaggerImportarMarcacionesExcel, ApiSwaggerValidarMarcacionesExcel } from '../decorator/importacion-asistencia-swagger.decorator';
 import { ImportarMarcacionesUseCase } from '../use-cases/asistencias/importarMarcaciones.useCase';
 import { ValidarImportacionMarcacionesUseCase } from '../use-cases/asistencias/validarImportacionMarcaciones.useCase';
@@ -36,8 +36,16 @@ export class ImportacionAsistenciaController {
      */
     @Post('validar-excel')
     @ApiSwaggerValidarMarcacionesExcel()
-    async validar(@Req() req: SolicitudAutenticada) {
-        return this.procesar(req, false);
+    async validar(
+        @Req() req: SolicitudAutenticada,
+        @Query('pagina_errores') paginaErrores?: string,
+        @Query('limite_errores') limiteErrores?: string
+    ) {
+        const archivo = await this.obtenerArchivo(req);
+        return this.validarImportacionMarcaciones.execute(archivo, {
+            pagina: this.parsearEntero(paginaErrores, 1),
+            limite: this.parsearEntero(limiteErrores, 100),
+        });
     }
 
     /**
@@ -63,9 +71,21 @@ export class ImportacionAsistenciaController {
      * @throws - BadRequestException si no se adjunta un archivo Excel en la solicitud.
      */
     private async procesar(req: SolicitudAutenticada, confirmar: boolean) {
-        const archivo = await req.file({ limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
-        if (!archivo) 
-            throw new BadRequestException('Adjunte un archivo XLSX en el campo archivo.');
+        const archivo = await this.obtenerArchivo(req);
         return confirmar ? this.importarMarcaciones.execute(archivo, actorSolicitud(req)) : this.validarImportacionMarcaciones.execute(archivo);
+    }
+
+    /** Obtiene el archivo XLSX del multipart o responde 400 si falta (ASI-M7). */
+    private async obtenerArchivo(req: SolicitudAutenticada) {
+        const archivo = await req.file({ limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+        if (!archivo)
+            throw new BadRequestException('Adjunte un archivo XLSX en el campo archivo.');
+        return archivo;
+    }
+
+    /** Convierte un parámetro de paginación a entero positivo o devuelve el valor por defecto. */
+    private parsearEntero(valor: string | undefined, porDefecto: number): number {
+        const numero = Number(valor);
+        return Number.isInteger(numero) && numero > 0 ? numero : porDefecto;
     }
 }

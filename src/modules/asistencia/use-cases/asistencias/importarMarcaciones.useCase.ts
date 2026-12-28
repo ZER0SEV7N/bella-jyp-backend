@@ -6,6 +6,10 @@ import { patronDashboardCache } from '@/common/config/redis/claves-cache';
 import type { MultipartFile } from '@fastify/multipart';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { prepararImportacion } from '../../helpers/preparar-importacion.helper';
+import {
+  paginarErroresImportacion,
+  resumirErroresImportacion,
+} from '../../helpers/resumen-errores-importacion.helper';
 import { ImportarMarcacionesService } from '../../services/importar-marcaciones.service';
 
 /**
@@ -39,13 +43,23 @@ export class ImportarMarcacionesUseCase {
   async execute(archivo: MultipartFile, actor: ActorOperacion) {
     const preparada = await prepararImportacion(this.prisma, archivo);
     const errores = preparada.vista.errores;
-    if (errores.length)
+    if (errores.length) {
+      //ASI-M7: el error de importación devuelve la primera página y el total real de errores.
+      const { errores: erroresPagina, paginacion } = paginarErroresImportacion(
+        errores,
+        1,
+        100
+      );
       throw new BadRequestException({
         title: 'Excel con errores',
         detail:
           'No se importó ninguna fila. Corrija los errores antes de confirmar.',
-        errores,
+        errores: erroresPagina,
+        total_errores: errores.length,
+        resumen_errores: resumirErroresImportacion(errores),
+        paginacion_errores: paginacion,
       });
+    }
     const resultado = await this.importador.guardar(preparada, actor);
     //La importación cambia las incidencias de asistencia: se invalida la caché del dashboard.
     await this.cache.invalidate(patronDashboardCache());

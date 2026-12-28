@@ -88,7 +88,7 @@ describe('Lectura de filas del Excel biométrico', () => {
     expect(resultado.errores[0].detalle).toContain('texto');
   });
 
-  it('Debe limitar el diagnóstico a cien errores y permitir un libro totalmente inválido', async () => {
+  it('Debe diagnosticar todos los errores de un libro totalmente inválido sin truncar (ASI-M7)', async () => {
     // Arrange: 101 documentos numéricos, sin filas válidas.
     cargarLibro([
       [
@@ -99,11 +99,11 @@ describe('Lectura de filas del Excel biométrico', () => {
       ],
     ]);
 
-    // Act: validar todas las filas sin construir una respuesta de tamaño ilimitado.
+    // Act: validar todas las filas conservando el total real de errores.
     const resultado = await leerMarcacionesExcel({} as never);
 
-    // Assert: se conserva el primer error y no se inventa un período.
-    expect(resultado.errores).toHaveLength(100);
+    // Assert: se conservan los 101 errores (la paginación se aplica al responder) y no se inventa un período.
+    expect(resultado.errores).toHaveLength(101);
     expect(resultado.periodo).toBeNull();
     expect(resultado.filas).toEqual([]);
   });
