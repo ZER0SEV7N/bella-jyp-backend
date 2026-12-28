@@ -676,10 +676,14 @@ CREATE TABLE "contratos" (
     "deleted_at" TIMESTAMPTZ(6),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "url" VARCHAR(225),
+    -- Fecha propia de subida del PDF; no se concatena dentro de observacion (CON-F4).
+    "archivo_subido_at" TIMESTAMPTZ(6),
     CONSTRAINT "contratos_pkey" PRIMARY KEY ("id")
 );
 
 COMMENT ON TABLE "contratos" IS 'Documento y vigencias de contratación. Conserva información de renovación, estado y archivo asociado.';
+
+COMMENT ON COLUMN "contratos"."archivo_subido_at" IS 'Fecha y hora en que se subió el PDF firmado del contrato; separa el metadato de la observación del usuario.';
 
 -- Índices de contratos. Las claves primarias se declararon dentro de CREATE TABLE.
 

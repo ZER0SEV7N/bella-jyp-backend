@@ -31,7 +31,7 @@ export class SubirContratoPdfUseCase {
       where: { id: idContrato },
     });
 
-    if (contrato?.deleted_at !== null)
+    if (!contrato || contrato.deleted_at !== null)
       throw new NotFoundException('Contrato no encontrado o ha sido anulado.');
 
     //Si el contrato ya tiene un PDF asociado, lanzar un error
@@ -48,14 +48,13 @@ export class SubirContratoPdfUseCase {
         'contratos'
       );
 
-      //Enlazar la ruta del archivo en la base de datos
+      //CON-F4: la fecha de subida se guarda en un campo propio sin modificar la observación del usuario.
+      const archivoSubidoAt = new Date();
       await this.prisma.contratos.update({
         where: { id: idContrato },
         data: {
           url: fileUrl,
-          observacion: contrato.observacion
-            ? `${contrato.observacion} | PDF adjunto el ${new Date().toISOString()}`
-            : `PDF adjunto el ${new Date().toISOString()}`,
+          archivo_subido_at: archivoSubidoAt,
         },
       });
 
@@ -63,6 +62,7 @@ export class SubirContratoPdfUseCase {
         message:
           'Documento subido y vinculado correctamente. El contrato ya no puede ser editado.',
         url: fileUrl,
+        archivo_subido_at: archivoSubidoAt,
       };
     } catch (error) {
       //COM-F4: si la base rechaza el enlace, el PDF recién escrito no debe quedar huérfano.

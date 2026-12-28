@@ -18,6 +18,7 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
     },
     contratos: {
       findMany: jest.fn(),
+      findUnique: jest.fn(),
       count: jest.fn(),
     },
     $queryRaw: jest.fn(),
@@ -62,6 +63,7 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
           fecha_inicio: new Date('2026-01-01'),
           fecha_fin: new Date('2026-12-31'),
           url: null,
+          archivo_subido_at: new Date('2026-12-20T15:30:00.000Z'),
           estado: 'VIGENTE',
           observacion: 'Contrato regular',
           empleados: {
@@ -95,6 +97,9 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       expect(result.data[0].colaborador).toBe('Carlos Mendoza');
       expect(result.data[0].nro_documento).toBe('72345678');
       expect(result.data[0].area).toBe('Tecnología');
+      expect(result.data[0].archivo_subido_at).toEqual(
+        new Date('2026-12-20T15:30:00.000Z')
+      );
       expect(result.meta.total).toBe(1);
       expect(result.meta.page).toBe(1);
       expect(result.meta.totalPages).toBe(1);
@@ -158,6 +163,29 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       // Assert: comprobar el resultado y las interacciones.
       await expect(useCase.execute(query)).rejects.toThrow(Error);
       // Act: ejecutar la operación del componente.
+    });
+
+    it('Debe exponer archivo_subido_at en el detalle del contrato (CON-F4)', async () => {
+      // Arrange: contrato con fecha propia de subida del PDF.
+      const subidoEn = new Date('2026-12-20T15:30:00.000Z');
+      mockPrismaService.contratos.findUnique.mockResolvedValue({
+        id: 'contrato-1',
+        url: '/archivos/contratos/contrato.pdf',
+        archivo_subido_at: subidoEn,
+      });
+
+      // Act
+      const resultado = await useCase.obtenerPorId('contrato-1');
+
+      // Assert
+      expect(mockPrismaService.contratos.findUnique).toHaveBeenCalledWith({
+        where: { id: 'contrato-1', deleted_at: null },
+        include: {
+          empleados: { select: { id: true, nombre: true, apellido: true } },
+          prorrogas: { where: { deleted_at: null } },
+        },
+      });
+      expect(resultado.archivo_subido_at).toEqual(subidoEn);
     });
 
     it('Debe filtrar contratos por búsqueda multi-palabra sin tildes del colaborador (EMP-F5)', async () => {

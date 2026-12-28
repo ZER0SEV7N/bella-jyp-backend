@@ -62,6 +62,7 @@ const propiedadesContratoBase: Record<string, SchemaObject> = {
   deleted_at: { type: 'string', format: 'date-time', nullable: true },
   created_at: { type: 'string', format: 'date-time' },
   url: { type: 'string', nullable: true },
+  archivo_subido_at: { type: 'string', format: 'date-time', nullable: true },
 };
 
 const respuestaContratoResumen: SchemaObject = {
@@ -86,8 +87,24 @@ const respuestaContratoResumen: SchemaObject = {
     contrato_origen_id: { type: 'string', format: 'uuid', nullable: true },
     es_prorroga: { type: 'boolean' },
     tiene_archivo: { type: 'boolean' },
+    archivo_subido_at: { type: 'string', format: 'date-time', nullable: true },
   },
 };
+
+const respuestaContratoDetalle: SchemaObject = (() => {
+  const base = esquemaContrato(ContratoDetalleSchema);
+  return {
+    ...base,
+    properties: {
+      ...(base.properties ?? {}),
+      archivo_subido_at: {
+        type: 'string',
+        format: 'date-time',
+        nullable: true,
+      },
+    },
+  };
+})();
 
 /**
  * Configura la etiqueta Swagger, la autenticación Bearer y los errores comunes para contratos.
@@ -191,7 +208,7 @@ export function ApiSwaggerListarContratos() {
     ApiOperacionDocumentada({
       summary: 'Listar contratos',
       description:
-        'Lista contratos no eliminados con filtros por empleado, estado, área, búsqueda textual y `por_vencer_dias` (contratos vigentes próximos a vencer), calculando `dias_restantes` y `alerta_vencimiento`.',
+        'Lista contratos no eliminados con filtros por empleado, estado, área, búsqueda textual y `por_vencer_dias` (contratos vigentes próximos a vencer), calculando `dias_restantes`, `alerta_vencimiento` y la fecha propia `archivo_subido_at` del PDF.',
       roles: ROLES_LECTURA,
       respuesta: { type: 'array', items: respuestaContratoResumen },
       paginada: true,
@@ -241,7 +258,7 @@ export function ApiSwaggerSubirPdf() {
     ApiOperacionDocumentada({
       summary: 'Subir PDF firmado de contrato',
       description:
-        'Guarda el archivo PDF en `archivos/contratos` (máx. 5 MB), vincula `url` y anota la fecha en `observacion`, impidiendo futuras ediciones. Rechaza con 400 si ya tenía PDF o el archivo no es PDF válido.',
+        'Guarda el archivo PDF en `archivos/contratos` (máx. 5 MB), vincula `url` y registra la fecha en `archivo_subido_at`, sin modificar la `observacion` del usuario e impidiendo futuras ediciones. Rechaza con 400 si ya tenía PDF o el archivo no es PDF válido.',
       roles: ROLES_ESCRITURA,
       status: 201,
       respuesta: {
@@ -249,6 +266,11 @@ export function ApiSwaggerSubirPdf() {
         properties: {
           message: { type: 'string' },
           url: { type: 'string' },
+          archivo_subido_at: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+          },
         },
       },
     }),
@@ -296,9 +318,9 @@ export function ApiSwaggerListarContratosPorId() {
     ApiOperacionDocumentada({
       summary: 'Obtener detalle de contrato',
       description:
-        'Recupera un contrato no eliminado por su UUID junto con los datos básicos del colaborador y sus prórrogas.',
+        'Recupera un contrato no eliminado por su UUID junto con los datos básicos del colaborador, sus prórrogas y `archivo_subido_at`.',
       roles: ROLES_ESCRITURA,
-      respuesta: esquemaContrato(ContratoDetalleSchema),
+      respuesta: respuestaContratoDetalle,
     })
   );
 }

@@ -136,6 +136,7 @@ export class ListarContratoUseCase {
         contrato_origen_id: c.contrato_origen_id,
         es_prorroga: Boolean(c.contrato_origen_id),
         tiene_archivo: Boolean(c.url),
+        archivo_subido_at: c.archivo_subido_at ?? null,
       };
     });
 
