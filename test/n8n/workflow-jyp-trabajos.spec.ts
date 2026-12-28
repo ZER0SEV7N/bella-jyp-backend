@@ -1,5 +1,6 @@
 // test/n8n/workflow-jyp-trabajos.spec.ts
-import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
@@ -87,5 +88,89 @@ describe('Workflow jyp-trabajos.json (INF-F5)', () => {
 
     // Assert
     expect(habilitada).toBe(true);
+  });
+
+  it('Debe copiar el workflow y el importador en la imagen n8n (INF-F6)', () => {
+    // Arrange
+    const dockerfile = leer('n8n/Dockerfile');
+
+    // Act y Assert
+    expect(dockerfile).toContain('COPY n8n/workflows /opt/jyp/n8n/workflows');
+    expect(dockerfile).toContain(
+      'COPY n8n/importar-workflow.cjs /opt/jyp/n8n/importar-workflow.cjs'
+    );
+  });
+
+  it('Debe importar y activar el workflow antes de iniciar n8n desde Compose (INF-F6)', () => {
+    // Arrange
+    const compose = leer(RUTA_COMPOSE);
+
+    // Act y Assert
+    expect(compose).toMatch(/n8n-workflow:/);
+    expect(compose).toContain('node /opt/jyp/n8n/importar-workflow.cjs');
+    expect(compose).toMatch(
+      /n8n-workflow:\s*\n\s*condition:\s*service_completed_successfully/
+    );
+  });
+
+  it('Debe importar y activar el workflow de forma idempotente (INF-F6)', () => {
+    // Arrange: CLI simulada con almacenamiento en memoria y archivo de exportación temporal.
+    const cargar = createRequire(resolve(process.cwd(), 'package.json'));
+    const { importarYActivar } = cargar(
+      resolve(process.cwd(), 'n8n/importar-workflow.cjs')
+    ) as {
+      importarYActivar: (opciones: {
+        archivo: string;
+        ejecutar: (bin: string, args: string[]) => string;
+      }) => { id: string; name: string; actualizado: boolean };
+    };
+    const workflows: Array<Record<string, unknown>> = [];
+    const ejecutar = (_bin: string, args: string[]) => {
+      const ruta = args
+        .find((arg) => arg.startsWith('--output=') || arg.startsWith('--input='))
+        ?.split('=')[1];
+      if (args[0] === 'export:workflow' && ruta) {
+        writeFileSync(ruta, JSON.stringify(workflows));
+      } else if (args[0] === 'import:workflow' && ruta) {
+        const importado = JSON.parse(readFileSync(ruta, 'utf8')) as Record<
+          string,
+          unknown
+        >;
+        const existente = workflows.findIndex(
+          (workflow) =>
+            (importado.id && workflow.id === importado.id) ||
+            workflow.name === importado.name
+        );
+        if (existente >= 0)
+          workflows[existente] = { ...workflows[existente], ...importado };
+        else workflows.push({ ...importado, id: 'wf-jyp-trabajos-1' });
+      } else if (args[0] === 'publish:workflow') {
+        const id = args.find((arg) => arg.startsWith('--id='))?.split('=')[1];
+        const workflow = workflows.find((item) => item.id === id);
+        if (workflow) workflow.active = true;
+      }
+      return '';
+    };
+
+    // Act: ejecutar dos veces la importación.
+    const primera = importarYActivar({
+      archivo: resolve(process.cwd(), RUTA_WORKFLOW),
+      ejecutar,
+    });
+    const segunda = importarYActivar({
+      archivo: resolve(process.cwd(), RUTA_WORKFLOW),
+      ejecutar,
+    });
+
+    // Assert: se actualiza el mismo workflow, queda activo y no se duplica.
+    expect(primera.actualizado).toBe(false);
+    expect(segunda.actualizado).toBe(true);
+    expect(segunda.id).toBe(primera.id);
+    expect(workflows).toHaveLength(1);
+    expect(workflows[0]).toMatchObject({
+      id: 'wf-jyp-trabajos-1',
+      name: 'JYP - Archivos y correos locales',
+      active: true,
+    });
   });
 });

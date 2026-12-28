@@ -145,6 +145,29 @@ services:
   # 5. N8N: editor y ejecución de automatizaciones. Los workflows se configuran aparte.
   # Mantiene su misma versión; esta revisión no actualiza ni ejecuta contenedores.
   # --------------------------------------------------------------------------
+  # Importa y activa jyp-trabajos.json de forma idempotente antes de iniciar n8n (INF-F6).
+  n8n-workflow:
+    build:
+      context: .
+      dockerfile: n8n/Dockerfile
+    image: jyp-n8n-local:2.44.6
+    restart: "no"
+    depends_on:
+      n8n-postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - "n8n db:migrate && node /opt/jyp/n8n/importar-workflow.cjs"
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD:?Defina una contraseña propia para n8n}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Defina una llave estable para n8n}
+    networks: [planillas_net]
+
   n8n:
     build:
       context: .
@@ -156,6 +179,8 @@ services:
         condition: service_completed_successfully
       n8n-postgres:
         condition: service_healthy # Espera su propia base, no la base de la aplicación.
+      n8n-workflow:
+        condition: service_completed_successfully # Deja el workflow importado y activo al arrancar.
     environment:
       # El workflow ejecuta únicamente el script propio mediante Execute Command.
       # En n8n 2 este nodo está deshabilitado por defecto; el editor es solo para administradores JYP.
