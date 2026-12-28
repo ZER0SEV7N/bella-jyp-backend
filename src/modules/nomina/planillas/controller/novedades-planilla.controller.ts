@@ -38,10 +38,10 @@ export class NovedadesPlanillaController {
     constructor(private readonly crearNovedadPlanilla: CrearNovedadPlanillaUseCase, private readonly resolverNovedadPlanilla: ResolverNovedadPlanillaUseCase, private readonly listarNovedadesPlanilla: ListarNovedadesPlanillaUseCase, private readonly listarNovedadesGlobales: ListarNovedadesGlobalesUseCase) {}
 
     /**
-     * Endpoint para listar las novedades de todos los colaboradores (PLA-F5).
+     * Endpoint para listar las novedades de todos los colaboradores (PLA-F5/PLA-M11).
      * @Get /api/v1/nomina/planillas/novedades
-     * @param query - Filtros opcionales (empleado_id, periodo, estado) y paginación.
-     * @returns Novedades paginadas con el nombre del colaborador.
+     * @param query - Filtros opcionales (empleado_id, periodo, estado, tipo, search) y paginación.
+     * @returns Novedades paginadas ordenadas por apellido/nombre, con versión, evidencia, estado de planilla y flag editable.
      */
     @Get()
     @ApiSwaggerListarNovedadesGlobales()

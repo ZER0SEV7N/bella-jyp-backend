@@ -15,6 +15,14 @@ export const ListarNovedadesGlobalesQuerySchema = z.object({
   estado: z
     .enum(['PENDIENTE', 'APROBADO', 'RECHAZADO', 'ANULADO'])
     .optional(),
+  tipo: z
+    .enum([
+      'BONO_EXTRAORDINARIO_REMUNERATIVO',
+      'DESCUENTO_AUTORIZADO',
+      'DESCUENTO_DSO',
+    ])
+    .optional(),
+  search: z.string().trim().max(150).optional(),
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });

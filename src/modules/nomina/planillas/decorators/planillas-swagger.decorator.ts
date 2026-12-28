@@ -380,7 +380,7 @@ export function ApiSwaggerListarNovedadesGlobales() {
     ApiOperacionDocumentada({
       summary: 'Listar novedades de todos los colaboradores',
       description:
-        'Devuelve las novedades de planilla de forma paginada, con filtros opcionales de `empleado_id`, `periodo` y `estado`, e incluye el nombre del colaborador.',
+        'Devuelve las novedades de planilla de forma paginada, ordenadas por apellido y nombre del colaborador, con filtros opcionales de `empleado_id`, `periodo`, `estado`, `tipo` y `search` multi-palabra sin tildes. Cada fila incluye `version`, `referencia_evidencia`, `planilla_estado` del período y `editable` para resolverla desde la lista.',
       roles: operadores,
       paginada: true,
       respuesta: {
@@ -396,6 +396,14 @@ export function ApiSwaggerListarNovedadesGlobales() {
             monto: { type: 'string' },
             estado: { type: 'string' },
             motivo: { type: 'string' },
+            referencia_evidencia: { type: 'string' },
+            version: { type: 'integer' },
+            planilla_estado: {
+              type: 'string',
+              enum: ['ABIERTO', 'EN_REVISION', 'CONGELADO', 'DECLARADO'],
+              nullable: true,
+            },
+            editable: { type: 'boolean' },
             created_at: { type: 'string', format: 'date-time' },
           },
         },
