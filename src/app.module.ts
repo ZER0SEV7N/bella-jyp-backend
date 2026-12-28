@@ -13,6 +13,7 @@ import { AuthModule } from './modules/core/auth/auth.module';
 import { AuditModule } from './modules/core/audit/audit.module';
 import { UsuariosModule } from './modules/core/usuarios/usuarios.module';
 import { CatalogosModule } from './modules/core/catalogos/catalogos.module';
+import { EmpresaModule } from './modules/core/empresa/empresa.module';
 import { OrganizacionModule } from './modules/RRHH/organizacion/organizacion.module';
 import { TareasModule } from './modules/RRHH/tareas/tareas.module';
 import { ContratoModule } from './modules/RRHH/contrato/contrato.module';
@@ -50,6 +51,7 @@ import { IntegracionesModule } from './modules/integraciones/integraciones.modul
     AuditModule,
     UsuariosModule,
     CatalogosModule,
+    EmpresaModule,
     OrganizacionModule,
     TareasModule,
     ContratoModule,

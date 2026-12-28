@@ -203,6 +203,34 @@ describe('preparar-entrada-planilla.helper', () => {
       }
     });
 
+    it('Debe priorizar la configuración recibida de la empresa sobre el entorno', () => {
+      // Arrange: configuración persistida y variables de entorno distintas.
+      const anterior = { ...process.env };
+      process.env.EMPRESA_NOMBRE = 'ENTORNO SAC';
+      process.env.EMPRESA_RUC = '20111111111';
+      process.env.EMPRESA_DIRECCION = 'Otra dirección';
+
+      try {
+        // Act
+        const empresa = construirEmpresaPlanilla('MICROEMPRESA', 'SIS_MYPE', {
+          razon_social: 'J&P PERIFERICOS SAC',
+          ruc: '20545122520',
+          direccion: 'Jr. Emilio Fernández 160',
+        });
+
+        // Assert
+        expect(empresa).toEqual({
+          nombreEmpresa: 'J&P PERIFERICOS SAC',
+          ruc: '20545122520',
+          direccion: 'Jr. Emilio Fernández 160',
+          regimen_laboral: 'MICROEMPRESA',
+          salud_microempresa: 'SIS_MYPE',
+        });
+      } finally {
+        process.env = anterior;
+      }
+    });
+
     it('Debe devolver null cuando la empresa no está configurada', () => {
       // Arrange: variables de entorno ausentes.
       const anterior = { ...process.env };

@@ -177,6 +177,19 @@ model parametro_legal {
   @@map("parametro_legal")
 }
 
+model configuracion_empresa {
+  id              String                        @id @db.Uuid
+  razon_social    String                        @db.VarChar(200)
+  ruc             String                        @db.VarChar(11)
+  direccion       String                        @db.VarChar(255)
+  regimen_laboral regimen_laboral_empresa_enum  @default(GENERAL)
+  cuenta_cargo    String?                       @db.VarChar(20)
+  created_at      DateTime                      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime                      @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@map("configuracion_empresa")
+}
+
 // =========================================================================
 // MÓDULO DEL COLABORADOR Y EXPEDIENTE
 // =========================================================================
@@ -1147,4 +1160,10 @@ enum estado_integracion_enum {
   PROCESANDO
   COMPLETADO
   FALLIDO
+}
+
+enum regimen_laboral_empresa_enum {
+  GENERAL
+  PEQUENA_EMPRESA
+  MICROEMPRESA
 }

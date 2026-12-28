@@ -12,14 +12,18 @@ import { IdentityGenerator } from '@/common/utils/uuid.util';
 import { CryptoUtil } from '@/common/utils/crypto.util';
 import { ServerTime } from '@/common/utils/server-time';
 import { jsonCanonicalize } from '@/common/utils/firma-m2m.util';
+import { obtenerConfiguracionEmpresa } from '@/modules/core/empresa/helpers/configuracion-empresa.helper';
 
 type TipoTrabajoIntegracion = SolicitarExportacionDto['tipo'] | 'RESET_PASSWORD';
 
-// Toma la cuenta de cargo de la configuración de empresa cuando el request no la envía (INT-F4).
-function resolverConfiguracion(dto: SolicitarExportacionDto): ConfiguracionExportacionDto {
+// Toma la cuenta de cargo de la configuración de empresa (base o entorno) cuando el request no la envía (INT-F4, PLA-M7).
+function resolverConfiguracion(
+    dto: SolicitarExportacionDto,
+    cuentaCargoEmpresa: string | null
+): ConfiguracionExportacionDto {
     const configuracion: ConfiguracionExportacionDto = { ...dto.configuracion };
     if (dto.tipo === 'BCP_HABERES' && !configuracion.cuenta_cargo) {
-        const respaldo = process.env.EMPRESA_CUENTA_CARGO?.trim();
+        const respaldo = cuentaCargoEmpresa?.trim();
         if (respaldo && /^\d{13}$/.test(respaldo)) configuracion.cuenta_cargo = respaldo;
     }
     return configuracion;
@@ -69,7 +73,11 @@ export class CrearTrabajoIntegracionUseCase {
      */
     async execute(dto: SolicitarExportacionDto, actor: ActorOperacion) {
         ServerTime.validarPeriodo(dto.periodo);
-        const configuracion = resolverConfiguracion(dto);
+        const configuracionEmpresa = await obtenerConfiguracionEmpresa(this.prisma);
+        const configuracion = resolverConfiguracion(
+            dto,
+            configuracionEmpresa.cuenta_cargo
+        );
         
         // Validaciones específicas según el tipo de integración
         // TODO: BBVA_HABERES e INTERBANK_HABERES requieren homologación de diseño de registros, no se permite sustituir por el formato BCP.

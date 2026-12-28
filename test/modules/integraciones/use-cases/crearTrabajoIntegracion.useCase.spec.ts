@@ -222,6 +222,46 @@ describe('CrearTrabajoIntegracionUseCase: límites y datos de cada canal', () =>
     expect(solicitud.configuracion.cuenta_cargo).toBe('1910000000099');
   });
 
+  it('Debe usar la cuenta de cargo persistida de la empresa antes que el entorno', async () => {
+    // Arrange: la configuración de empresa guarda una cuenta distinta a la del entorno.
+    process.env.EMPRESA_CUENTA_CARGO = '1910000000099';
+    const prismaConConfiguracion = {
+      $transaction: jest.fn((fn) => fn(tx)),
+      configuracion_empresa: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: '018f0000-0000-7000-8000-000000000001',
+          razon_social: 'J&P PERIFERICOS SAC',
+          ruc: '20545122520',
+          direccion: 'Lima',
+          regimen_laboral: 'GENERAL',
+          cuenta_cargo: '1910000000001',
+          updated_at: new Date('2026-12-28T15:00:00.000Z'),
+        }),
+      },
+    };
+    const casoConConfiguracion = new CrearTrabajoIntegracionUseCase(
+      prismaConConfiguracion as never
+    );
+    const datos = {
+      ...dto,
+      tipo: 'BCP_HABERES',
+      configuracion: {
+        tipo_cuenta_cargo: 'C',
+        fecha_pago: '2026-10-30',
+        referencia: 'PRUEBA',
+      },
+    };
+
+    // Act
+    const resultado = await casoConConfiguracion.execute(datos as never, actor);
+
+    // Assert
+    expect(resultado.estado).toBe('PENDIENTE');
+    const guardada = tx.integracionTrabajo.create.mock.calls[0][0].data;
+    const solicitud = JSON.parse(CryptoUtil.decrypt(guardada.solicitud_cifrada)!);
+    expect(solicitud.configuracion.cuenta_cargo).toBe('1910000000001');
+  });
+
   it('Debe admitir la fecha de pago BCP de hoy', async () => {
     // Arrange: la fecha está justo en el límite permitido, calculado en Lima.
     const datos = {

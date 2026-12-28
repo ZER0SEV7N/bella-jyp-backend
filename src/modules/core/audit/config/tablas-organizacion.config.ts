@@ -85,4 +85,26 @@ export const TABLAS_AUDITORIA_ORGANIZACION: Record<string, TablaAuditoriaConfig>
       ELIMINACION: 'Quitó el área {area_id} de la jornada {afectado}',
     },
   },
+  configuracion_empresa: {
+    moduloEtiqueta: 'Empresa',
+    afectado: { tipo: 'empresa', origen: 'ninguno' },
+    campos: {
+      razon_social: texto('Razón social'),
+      ruc: texto('RUC'),
+      direccion: texto('Dirección'),
+      regimen_laboral: opcion('Régimen laboral', {
+        GENERAL: 'General',
+        PEQUENA_EMPRESA: 'Pequeña empresa',
+        MICROEMPRESA: 'Microempresa',
+      }),
+      cuenta_cargo: texto('Cuenta de cargo'),
+    },
+    resumen: {
+      CREACION: 'Configuró los datos de la empresa',
+      EDICION: 'Actualizó la configuración de la empresa: {campos}',
+      BAJA: 'Dio de baja la configuración de la empresa',
+      REACTIVACION: 'Reactivó la configuración de la empresa',
+      ELIMINACION: 'Eliminó la configuración de la empresa',
+    },
+  },
 };

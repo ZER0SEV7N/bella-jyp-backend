@@ -201,6 +201,13 @@ CREATE TYPE "estado_contrato_enum" AS ENUM ('VIGENTE', 'RENOVADO', 'VENCIDO', 'A
 
 CREATE TYPE "estado_integracion_enum" AS ENUM ('PARCIAL', 'PENDIENTE', 'PROCESANDO', 'COMPLETADO', 'FALLIDO');
 
+-- ------------------------------------------------------------------------------------------------
+-- 1.26. regimen_laboral_empresa_enum
+-- Régimen laboral de la empresa configurada (PLA-M7).
+-- ------------------------------------------------------------------------------------------------
+
+CREATE TYPE "regimen_laboral_empresa_enum" AS ENUM ('GENERAL', 'PEQUENA_EMPRESA', 'MICROEMPRESA');
+
 -- ================================================================================================
 -- 2. CATÁLOGOS BASE
 -- ================================================================================================
@@ -526,6 +533,37 @@ CREATE INDEX "idx_parametro_busqueda" ON "parametro_legal" (
 -- Unicidad de (codigo, vigente_desde): impide duplicados para esa combinación.
 
 CREATE UNIQUE INDEX "uq_parametro_codigo_vigencia" ON "parametro_legal" ("codigo", "vigente_desde");
+
+-- ------------------------------------------------------------------------------------------------
+-- 4.4. configuracion_empresa — Datos y cuenta de cargo de la empresa (PLA-M7)
+-- Configuración editable por ADMIN antes de incorporar la tabla multiempresa del SaaS. Se usa un
+-- registro único con id fijo; si no existe, la aplicación usa las variables EMPRESA_* del entorno.
+-- ------------------------------------------------------------------------------------------------
+
+CREATE TABLE "configuracion_empresa" (
+    "id" UUID NOT NULL,
+    -- Razón social que aparece en boletas y exportaciones.
+    "razon_social" VARCHAR(200) NOT NULL,
+    -- RUC peruano de once dígitos.
+    "ruc" VARCHAR(11) NOT NULL,
+    -- Dirección fiscal de la empresa.
+    "direccion" VARCHAR(255) NOT NULL,
+    -- Régimen laboral usado por el motor de planillas.
+    "regimen_laboral" "regimen_laboral_empresa_enum" NOT NULL DEFAULT 'GENERAL',
+    -- Cuenta bancaria de cargo de trece dígitos; NULL si aún no se configura.
+    "cuenta_cargo" VARCHAR(20),
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "configuracion_empresa_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "ck_configuracion_empresa_ruc" CHECK ("ruc" ~ '^[0-9]{11}$'),
+    CONSTRAINT "ck_configuracion_empresa_cuenta_cargo" CHECK ("cuenta_cargo" IS NULL OR "cuenta_cargo" ~ '^[0-9]{13}$')
+);
+
+COMMENT ON TABLE "configuracion_empresa" IS 'Datos de la empresa editables por ADMIN (PLA-M7): razón social, RUC, dirección, régimen laboral y cuenta de cargo bancaria.';
+
+COMMENT ON COLUMN "configuracion_empresa"."regimen_laboral" IS 'Régimen laboral aplicado por el motor de planillas: GENERAL, PEQUENA_EMPRESA o MICROEMPRESA.';
+
+COMMENT ON COLUMN "configuracion_empresa"."cuenta_cargo" IS 'Cuenta bancaria de cargo de 13 dígitos para las exportaciones; NULL si no está configurada.';
 
 -- ================================================================================================
 -- 5. LEGAJO, CONTRATOS Y DERECHOHABIENTES
