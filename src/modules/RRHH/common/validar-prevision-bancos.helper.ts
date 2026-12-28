@@ -104,6 +104,7 @@ function validarAfp(
   )
     throw new BadRequestException({
       title: 'AFP inválida',
+      message: 'La AFP no corresponde al régimen pensionario.',
       detail: 'La AFP no corresponde al régimen pensionario.',
       campo: 'id_tipo_afp',
     });
