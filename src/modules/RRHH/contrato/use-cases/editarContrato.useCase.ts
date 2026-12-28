@@ -12,6 +12,7 @@ import {
   validarModalidadContrato,
 } from '../helpers/modalidad-contrato.helper';
 import { validarRangoFechasContrato } from '../helpers/fechas-contrato.helper';
+import { motivoEditarContrato } from '../helpers/acciones-contrato.helper';
 
 /**
  * Caso de uso para editar un contrato en el módulo de RRHH.
@@ -52,10 +53,8 @@ export class EditarContratoUseCase {
       throw new NotFoundException(
         'El contrato especificado no existe o ha sido eliminado.'
       );
-    if (contrato.url !== null)
-      throw new BadRequestException(
-        'El contrato ya cuenta con un documento PDF firmado y sellado. No es editable.'
-      );
+    const motivoEdicion = motivoEditarContrato(contrato);
+    if (motivoEdicion) throw new BadRequestException(motivoEdicion);
 
     //Normalizar fechas de inicio y fin si se proporcionan
     const fechaInicio =

@@ -23,6 +23,7 @@ import {
   verificarCargoActivo,
   verificarJornadaActiva,
 } from '@/modules/RRHH/common/verificacciones-rrhh.helper';
+import { motivoReactivarEmpleado } from './helper/acciones-empleado.helper';
 
 /**
  * Caso de uso para gestionar el estado de un empleado, incluyendo la baja laboral (soft delete) y la reactivación del legajo.
@@ -132,10 +133,11 @@ export class EstadoEmpleadoUseCase {
       });
     }
 
-    if (empleado.activo && empleado.deleted_at === null) {
+    const motivoReactivacion = motivoReactivarEmpleado(empleado);
+    if (motivoReactivacion) {
       throw new BadRequestException({
         title: 'Colaborador ya activo',
-        detail: `El colaborador con documento ${empleado.nro_documento} ya se encuentra activo.`,
+        detail: motivoReactivacion,
       });
     }
 

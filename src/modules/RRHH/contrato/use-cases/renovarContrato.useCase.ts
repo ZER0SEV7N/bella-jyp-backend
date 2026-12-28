@@ -17,10 +17,7 @@ import {
   compararFechasContrato,
   validarRangoFechasContrato,
 } from '../helpers/fechas-contrato.helper';
-import {
-  puedeTransicionarContrato,
-  type EstadoContrato,
-} from '../domain/transiciones-contrato';
+import { motivoRenovarContrato } from '../helpers/acciones-contrato.helper';
 
 /**
  * Caso de uso para renovar un contrato en el módulo de RRHH.
@@ -52,23 +49,13 @@ export class RenovarContratoUseCase {
       throw new NotFoundException(
         'El contrato previo a renovar no existe o ha sido eliminado.'
       );
-    if (!contratoViejo.empleados?.activo)
-      throw new BadRequestException(
-        'No se puede prorrogar un contrato para un colaborador inactivo o cesado.'
-      );
-    if (contratoViejo.estado === estado_contrato_enum.RENOVADO)
-      throw new BadRequestException(
-        'Este contrato ya fue renovado previamente por otra adenda.'
-      );
-    if (
-      !puedeTransicionarContrato(
-        contratoViejo.estado as EstadoContrato,
-        estado_contrato_enum.RENOVADO
-      )
-    )
-      throw new BadRequestException(
-        `No se puede renovar un contrato en estado ${contratoViejo.estado}.`
-      );
+    const motivoRenovacion = motivoRenovarContrato({
+      ...contratoViejo,
+      empleado_activo: contratoViejo.empleados?.activo ?? null,
+    });
+    //La falta de fecha de fin se informa en su validación específica más abajo.
+    if (motivoRenovacion && motivoRenovacion.includes('fecha de fin') === false)
+      throw new BadRequestException(motivoRenovacion);
 
     //Normalizar fechas de inicio y fin del nuevo contrato
     const nuevaFechaInicio = sanitizarFecha(dto.fecha_inicio);

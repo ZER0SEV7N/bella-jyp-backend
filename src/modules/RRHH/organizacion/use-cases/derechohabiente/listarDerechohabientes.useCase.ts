@@ -1,6 +1,7 @@
 //src/modules/RRHH/organizacion/use-cases/derechohabiente/listarDerechohabientes.useCase.ts
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { calcularAccionesDerechohabiente } from './helper/acciones-derechohabiente.helper';
 
 /**
  * Caso de uso para listar los derechohabientes asociados a un empleado titular.
@@ -18,6 +19,13 @@ export class ListarDerechohabientesUseCase {
    * @returns - Una lista de derechohabientes asociados al empleado titular, incluyendo información de tipo de documento y sustentos documentales.
    */
   async listarPorEmpleado(empleadoId: string, incluirInactivos = false) {
+    const titular = await this.prisma.empleados.findUnique({
+      where: { id: empleadoId },
+      select: { activo: true, deleted_at: true },
+    });
+    const titularActivo = titular
+      ? Boolean(titular.activo) && !titular.deleted_at
+      : false;
     const derechohabientes = await this.prisma.derechohabientes.findMany({
       where: {
         empleado_id: empleadoId,
@@ -40,10 +48,17 @@ export class ListarDerechohabientesUseCase {
     });
 
     // DH-F3: con `incluir_inactivos` el cliente distingue las bajas lógicas sin recibir `deleted_at`.
-    return derechohabientes.map(({ deleted_at, ...derechohabiente }) => ({
-      ...derechohabiente,
-      activo: deleted_at === null,
-    }));
+    return derechohabientes.map(({ deleted_at, ...derechohabiente }) => {
+      const activo = deleted_at === null;
+      return {
+        ...derechohabiente,
+        activo,
+        acciones: calcularAccionesDerechohabiente({
+          activo,
+          titular_activo: titularActivo,
+        }),
+      };
+    });
   }
 
   /**
@@ -58,6 +73,19 @@ export class ListarDerechohabientesUseCase {
       },
     });
     if (!elemento) throw new NotFoundException('Registro no encontrado.');
-    return elemento;
+    const titular = await this.prisma.empleados.findUnique({
+      where: { id: elemento.empleado_id },
+      select: { activo: true, deleted_at: true },
+    });
+    const titularActivo = titular
+      ? Boolean(titular.activo) && !titular.deleted_at
+      : false;
+    return {
+      ...elemento,
+      acciones: calcularAccionesDerechohabiente({
+        activo: elemento.deleted_at === null && elemento.activo,
+        titular_activo: titularActivo,
+      }),
+    };
   }
 }

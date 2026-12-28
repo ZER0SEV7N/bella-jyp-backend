@@ -42,6 +42,8 @@ describe('ListarEmpleadosUseCase', () => {
         id: '1',
         nombre: 'Juan',
         apellido: 'Pérez',
+        activo: true,
+        estado_laboral: 'ACTIVO',
         jornada: null,
         jornadas_asistencia: [],
       },
@@ -49,6 +51,8 @@ describe('ListarEmpleadosUseCase', () => {
         id: '2',
         nombre: 'Ana',
         apellido: 'Díaz',
+        activo: true,
+        estado_laboral: 'ACTIVO',
         jornada: null,
         jornadas_asistencia: [],
       },
@@ -61,8 +65,34 @@ describe('ListarEmpleadosUseCase', () => {
 
     // Assert: Verificamos que la respuesta sea la esperada y que Prisma haya sido llamado correctamente
     expect(result.data).toEqual([
-      { id: '1', nombre_completo: 'Juan Pérez', jornada: null },
-      { id: '2', nombre_completo: 'Ana Díaz', jornada: null },
+      {
+        id: '1',
+        nombre_completo: 'Juan Pérez',
+        activo: true,
+        estado_laboral: 'ACTIVO',
+        jornada: null,
+        acciones: {
+          editar: null,
+          desactivar: null,
+          reactivar: 'El colaborador ya se encuentra activo.',
+          cambiar_estado: null,
+          registrar_derechohabiente: null,
+        },
+      },
+      {
+        id: '2',
+        nombre_completo: 'Ana Díaz',
+        activo: true,
+        estado_laboral: 'ACTIVO',
+        jornada: null,
+        acciones: {
+          editar: null,
+          desactivar: null,
+          reactivar: 'El colaborador ya se encuentra activo.',
+          cambiar_estado: null,
+          registrar_derechohabiente: null,
+        },
+      },
     ]);
     expect(result.meta.total).toBe(15);
     expect(result.meta.totalPages).toBe(2);

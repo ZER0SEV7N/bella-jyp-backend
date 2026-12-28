@@ -6,10 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { estado_contrato_enum } from '@prisma/client';
-import {
-  puedeTransicionarContrato,
-  type EstadoContrato,
-} from '../domain/transiciones-contrato';
+import { motivoAnularContrato } from '../helpers/acciones-contrato.helper';
 
 /**
  * Caso de uso para anular un contrato en el módulo de RRHH.
@@ -32,25 +29,10 @@ export class AnularContratoUseCase {
       where: { id: idContrato },
     });
 
-    if (contrato?.deleted_at !== null)
+    if (!contrato || contrato.deleted_at !== null)
       throw new NotFoundException('Contrato no encontrado o ya anulado.');
-    if (contrato.estado === estado_contrato_enum.ANULADO)
-      throw new BadRequestException(
-        'El contrato ya se encuentra en estado ANULADO.'
-      );
-    if (contrato.url != null && contrato.url !== '')
-      throw new BadRequestException(
-        'El contrato ya cuenta con un PDF firmado adjunto y no puede anularse.'
-      );
-    if (
-      !puedeTransicionarContrato(
-        contrato.estado as EstadoContrato,
-        estado_contrato_enum.ANULADO
-      )
-    )
-      throw new BadRequestException(
-        `No se puede anular un contrato en estado ${contrato.estado}.`
-      );
+    const motivoAnulacion = motivoAnularContrato(contrato);
+    if (motivoAnulacion) throw new BadRequestException(motivoAnulacion);
 
     return await this.prisma.$transaction(async (tx) => {
       const anulado = await tx.contratos.update({

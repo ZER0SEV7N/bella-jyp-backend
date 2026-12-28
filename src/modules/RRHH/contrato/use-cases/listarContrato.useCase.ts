@@ -5,6 +5,7 @@ import { buscarEmpleadoIdsPorBusqueda } from '@/common/utils/busqueda-normalizad
 import type { ListarContratosQueryDto } from '@jyp/shared-contracts';
 import dayjs from 'dayjs';
 import { Prisma, estado_contrato_enum } from '@prisma/client';
+import { calcularAccionesContrato } from '../helpers/acciones-contrato.helper';
 
 //Definición de los posibles estados de alerta para el vencimiento de un contrato
 type AlertaVencimiento = 'VENCIDO' | 'CRITICO' | 'PREVENTIVO' | 'REGULAR';
@@ -99,6 +100,7 @@ export class ListarContratoUseCase {
               nombre: true,
               apellido: true,
               nro_documento: true,
+              activo: true,
               area: { select: { id: true, nombre: true } },
               cargo: { select: { id: true, nombre: true } },
             },
@@ -137,6 +139,14 @@ export class ListarContratoUseCase {
         es_prorroga: Boolean(c.contrato_origen_id),
         tiene_archivo: Boolean(c.url),
         archivo_subido_at: c.archivo_subido_at ?? null,
+        //COM-M4: acciones permitidas según estado, archivo y situación del empleado.
+        acciones: calcularAccionesContrato({
+          estado: c.estado,
+          url: c.url,
+          fecha_fin: c.fecha_fin,
+          deleted_at: c.deleted_at,
+          empleado_activo: c.empleados?.activo ?? null,
+        }),
       };
     });
 
@@ -173,11 +183,22 @@ export class ListarContratoUseCase {
     const contrato = await this.prisma.contratos.findUnique({
       where: { id, deleted_at: null },
       include: {
-        empleados: { select: { id: true, nombre: true, apellido: true } },
+        empleados: {
+          select: { id: true, nombre: true, apellido: true, activo: true },
+        },
         prorrogas: { where: { deleted_at: null } },
       },
     });
     if (!contrato) throw new NotFoundException('Contrato no encontrado.');
-    return contrato;
+    return {
+      ...contrato,
+      acciones: calcularAccionesContrato({
+        estado: contrato.estado,
+        url: contrato.url,
+        fecha_fin: contrato.fecha_fin,
+        deleted_at: contrato.deleted_at,
+        empleado_activo: contrato.empleados?.activo ?? null,
+      }),
+    };
   }
 }

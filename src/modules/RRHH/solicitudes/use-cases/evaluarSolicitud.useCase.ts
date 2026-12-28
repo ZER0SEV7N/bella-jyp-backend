@@ -9,9 +9,9 @@ import type { EvaluarSolicitudDto } from '@jyp/shared-contracts';
 import {
   SOLICITUD_INCLUDE,
   obtenerSolicitudOperativa,
-  validarResponsable,
   verificarRevisorActivo,
 } from '../helpers/validacionesSolicitud.helper';
+import { validarAccionSolicitud } from '../helpers/acciones-solicitud.helper';
 import { Prisma } from '@prisma/client';
 import {
   transaccionAuditada,
@@ -64,16 +64,9 @@ export class EvaluarSolicitudUseCase {
     //Verificar que el usuario evaluador esté activo y tenga permisos para evaluar solicitudes
     await verificarRevisorActivo(this.prisma, usuarioEvaluadorId);
 
-    //Validar que la solicitud exista y esté en un estado que permita la evaluación
+    //Validar que la solicitud exista y que "aprobar" esté permitida (COM-M4)
     const solicitud = await obtenerSolicitudOperativa(this.prisma, solicitudId);
-    if (solicitud.estado !== 'PENDIENTE' && solicitud.estado !== 'EN_REVISION')
-      throw new ConflictException({
-        title: 'Solicitud finalizada',
-        detail: `La solicitud ${solicitud.codigo} se encuentra en estado ${solicitud.estado}.`,
-      });
-
-    //Validar que el usuario evaluador sea el responsable de la solicitud.
-    validarResponsable(solicitud, usuarioEvaluadorId);
+    validarAccionSolicitud(solicitud, 'aprobar', usuarioEvaluadorId);
 
     //Se intenta actualizar la solicitud con el nuevo estado y observación, manejando posibles conflictos de concurrencia.
     try {

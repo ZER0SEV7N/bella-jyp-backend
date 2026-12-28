@@ -10,6 +10,7 @@ import {
   validarEdadSegunVinculo,
 } from './helper/validarDerechoHabiente.helper';
 import { recalcularAsignacionFamiliar } from './helper/asignacion-familiar.helper';
+import { motivoReactivarDerechohabiente } from './helper/acciones-derechohabiente.helper';
 
 /**
  * Caso de uso para cambiar el estado de un derechohabiente, permitiendo su desactivación
@@ -80,10 +81,14 @@ export class EstadoDerechohabienteUseCase {
         detail: 'El registro especificado no existe.',
       });
 
-    if (familiar.activo && familiar.deleted_at === null)
+    const motivoReactivacion = motivoReactivarDerechohabiente({
+      activo: familiar.activo && familiar.deleted_at === null,
+      titular_activo: true,
+    });
+    if (motivoReactivacion)
       throw new BadRequestException({
         title: 'Derechohabiente ya activo',
-        detail: 'El familiar ya se encuentra activo en el sistema.',
+        detail: motivoReactivacion,
       });
 
     //Mismas validaciones de negocio que el registro inicial

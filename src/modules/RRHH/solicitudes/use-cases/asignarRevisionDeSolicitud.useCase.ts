@@ -2,6 +2,7 @@
 import { Injectable, ConflictException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { SOLICITUD_INCLUDE, obtenerSolicitudOperativa, verificarRevisorActivo } from '../helpers/validacionesSolicitud.helper';
+import { validarAccionSolicitud } from '../helpers/acciones-solicitud.helper';
 import { Prisma } from '@prisma/client';
 import { transaccionAuditada  } from '@/common/utils/transaccion-auditada.util';
 
@@ -22,16 +23,9 @@ export class AsignarRevisionDeSolicitudUseCase {
         //Verificar que el revisor esté activo y tenga permisos para revisar solicitudes
         await verificarRevisorActivo(this.prisma, usuarioId);
 
-        //Validar que la solicitud exista y esté en un estado que permita la asignación de revisión
+        //Validar que la solicitud exista y que la acción "tomar" esté permitida (COM-M4)
         const solicitud = await obtenerSolicitudOperativa(this.prisma, solicitudId);
-        if (solicitud.estado !== 'PENDIENTE' && solicitud.estado !== 'EN_REVISION') throw new ConflictException({
-            title: 'Solicitud finalizada',
-            detail: `La solicitud ${solicitud.codigo} se encuentra en estado ${solicitud.estado}.`,
-        });
-
-        //Verificar si la solicitud ya tiene un responsable asignado y si es diferente al usuario que intenta tomarla
-        if (solicitud.responsable_id && solicitud.responsable_id !== usuarioId)
-            throw new ConflictException('La solicitud ya se encuentra tomada por otro revisor.');
+        validarAccionSolicitud(solicitud, 'tomar', usuarioId);
 
         //Repetir la toma por el mismo revisor no genera otra actualización ni otro evento de auditoría.
         if (solicitud.estado === 'EN_REVISION' && solicitud.responsable_id === usuarioId)

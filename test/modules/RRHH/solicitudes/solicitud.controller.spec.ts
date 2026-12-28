@@ -316,7 +316,8 @@ describe('SolicitudController - Pruebas Unitarias Exhaustivas', () => {
         expect(mockObtenerDetalleUC.execute).toHaveBeenCalledWith(
           mockSolicitudId,
           mockEmpleadoId,
-          'RRHH'
+          'RRHH',
+          mockUsuarioId
         );
         expect(resultado).toEqual(detalleEsperado);
       });
@@ -338,7 +339,8 @@ describe('SolicitudController - Pruebas Unitarias Exhaustivas', () => {
         expect(mockObtenerDetalleUC.execute).toHaveBeenCalledWith(
           codigo,
           mockEmpleadoId,
-          'RRHH'
+          'RRHH',
+          mockUsuarioId
         );
         expect(resultado.codigo).toBe(codigo);
       });

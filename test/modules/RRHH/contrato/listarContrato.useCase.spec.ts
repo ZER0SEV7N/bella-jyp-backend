@@ -181,11 +181,19 @@ describe('ListarContratoUseCase - Pruebas Unitarias Exhaustivas', () => {
       expect(mockPrismaService.contratos.findUnique).toHaveBeenCalledWith({
         where: { id: 'contrato-1', deleted_at: null },
         include: {
-          empleados: { select: { id: true, nombre: true, apellido: true } },
+          empleados: {
+            select: { id: true, nombre: true, apellido: true, activo: true },
+          },
           prorrogas: { where: { deleted_at: null } },
         },
       });
       expect(resultado.archivo_subido_at).toEqual(subidoEn);
+      expect(resultado.acciones).toEqual(
+        expect.objectContaining({
+          editar: expect.stringContaining('PDF firmado'),
+          subir_pdf: expect.stringContaining('PDF'),
+        })
+      );
     });
 
     it('Debe filtrar contratos por búsqueda multi-palabra sin tildes del colaborador (EMP-F5)', async () => {

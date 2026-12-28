@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { buscarEmpleadoIdsPorBusqueda } from '@/common/utils/busqueda-normalizada.util';
 import { ListarEmpleadosQueryDto } from '@jyp/shared-contracts';
+import { calcularAccionesEmpleado } from './helper/acciones-empleado.helper';
 
 /**
  * Caso de uso para listar empleados con soporte para paginación, filtrado y búsqueda.
@@ -104,6 +105,7 @@ export class ListarEmpleadosUseCase {
           ...e,
           nombre_completo: `${nombre} ${apellido}`.trim(),
           jornada: jornadas_asistencia[0]?.jornada ?? e.jornada,
+          acciones: calcularAccionesEmpleado(e),
         })
       ),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
@@ -152,6 +154,7 @@ export class ListarEmpleadosUseCase {
       ...empleado,
       nombre_completo: `${empleado.nombre} ${empleado.apellido}`.trim(),
       jornada: vigente?.jornada ?? empleado.jornada,
+      acciones: calcularAccionesEmpleado(empleado),
     };
   }
 }

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { FileStorageUtil } from '@/common/utils/fileStorage.util';
+import { motivoSubirPdfContrato } from '../helpers/acciones-contrato.helper';
 
 /**
  * Caso de uso para subir un archivo PDF de contrato en el módulo de RRHH
@@ -35,10 +36,8 @@ export class SubirContratoPdfUseCase {
       throw new NotFoundException('Contrato no encontrado o ha sido anulado.');
 
     //Si el contrato ya tiene un PDF asociado, lanzar un error
-    if (contrato.url !== null)
-      throw new BadRequestException(
-        'El contrato ya tiene un PDF asociado. No se puede subir otro.'
-      );
+    const motivoSubida = motivoSubirPdfContrato(contrato);
+    if (motivoSubida) throw new BadRequestException(motivoSubida);
 
     let fileUrl: string | undefined;
     try {
